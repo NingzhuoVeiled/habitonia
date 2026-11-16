@@ -21,7 +21,18 @@ const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const SEP = '\u0000';
 const DEL_W = 88;
 const CFG_KEY = 'lift:cfg';
-const NOTE_PREF_KEY = 'lift:notePrefs';
+const PREF_KEY = 'lift:prefs';
+const OLD_PREF_KEY = 'lift:notePrefs'; // 早先只存了笔记的字号 / 行距
+
+/** 强调色：故意不给绿色，绿色留给"心情 5"，两者不能撞 */
+const ACCENTS = [
+    ['Purple', '#af52de'],
+    ['Blue', '#0a84ff'],
+    ['Teal', '#30b0c7'],
+    ['Pink', '#ff2d55'],
+    ['Orange', '#ff9f0a'],
+    ['Graphite', '#636366'],
+];
 
 const DEFAULT_EXERCISES = [
     'Squat',
@@ -52,10 +63,11 @@ const state = {
     months: {}, // habit 月文件
     workouts: {}, // workout 月文件
     note: '',
-    notePrefs: { size: 15.5, lh: 1.6 },
+    prefs: { size: 15.5, lh: 1.6, accent: ACCENTS[0][1] },
     byDate: new Map(),
     sessions: [],
     rows: [],
+    woMonth: null,
     weightEditing: false,
     editingHabit: null,
     weightPick: null,
@@ -293,7 +305,7 @@ async function reload() {
 
 /* ───────────── 每个习惯的状态与心得 ───────────── */
 
-const MOOD_COLOR = ['#ef4444', '#f97316', '#eab308', '#22b8cf', '#3b82f6'];
+const MOOD_COLOR = ['#ff5a5f', '#ff9f0a', '#ffd60a', '#8fd14f', '#34c759'];
 const MOOD_EMOJI = ['😖', '😕', '😐', '🙂', '😄'];
 const MOOD_LABEL = ['Bad', 'Meh', 'Okay', 'Good', 'Great'];
 
@@ -527,7 +539,7 @@ function renderStats() {
                     const color = checked
                         ? mood
                             ? MOOD_COLOR[mood - 1]
-                            : 'color-mix(in srgb, var(--accent) 55%, var(--sep))'
+                            : 'var(--done)'
                         : 'var(--sep)';
 
                     cells.push(
@@ -739,7 +751,7 @@ function renderHabits() {
                     const color = checked
                         ? mood
                             ? MOOD_COLOR[mood - 1]
-                            : 'color-mix(in srgb, var(--accent) 55%, var(--sep))'
+                            : 'var(--done)'
                         : 'var(--sep)';
                     return `<span class="dot${d === state.today ? ' today' : ''}" style="background:${color}"></span>`;
                 })
@@ -999,6 +1011,95 @@ function recordWeight(value) {
     renderFoot();
 }
 
+/* ───────────── 训练月度热力图 ───────────── */
+
+/** 从最早一次训练到本月，逐月，新的在后 */
+function workoutMonths() {
+    const cur = state.today.slice(0, 7);
+    let first = cur;
+    for (const s of state.sessions) {
+        const m = s.date.slice(0, 7);
+        if (m < first) first = m;
+    }
+    const out = [cur];
+    let m = cur;
+    while (m > first && out.length < 240) {
+        m = monthBefore(m);
+        out.unshift(m);
+    }
+    return out;
+}
+
+function sessionCounts(month) {
+    const map = new Map();
+    for (const s of state.sessions) {
+        if (s.date.slice(0, 7) !== month) continue; // 一天练了几个动作就是几
+        map.set(s.date, s.items.length);
+    }
+    return map;
+}
+
+function renderTrainingCard() {
+    const months = workoutMonths();
+    const cur = state.today.slice(0, 7);
+    if (!state.woMonth || !months.includes(state.woMonth)) state.woMonth = cur;
+    const month = state.woMonth;
+
+    const [y, m] = month.split('-').map(Number);
+    const total = new Date(y, m, 0).getDate();
+    const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; // 周一开始
+    const counts = sessionCounts(month);
+    const max = Math.max(1, ...counts.values());
+
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span class="wocell"></span>');
+    for (let d = 1; d <= total; d++) {
+        const date = `${month}-${String(d).padStart(2, '0')}`;
+        const n = counts.get(date) ?? 0;
+        // 深浅按当月最满的一天做基准，这样练一个动作的一天也看得出来
+        const lvl = n === 0 ? 0 : Math.max(1, Math.round((n / max) * 5));
+        const cls = [
+            'wocell',
+            lvl ? `l${lvl}` : '',
+            date > state.today ? 'future' : '',
+            date === state.today ? 'today' : '',
+        ]
+            .filter(Boolean)
+            .join(' ');
+        cells.push(`<span class="${cls}">${d}</span>`);
+    }
+    while (cells.length % 7 !== 0) cells.push('<span class="wocell"></span>');
+
+    const idx = months.indexOf(month);
+    const sessions = counts.size;
+    const exercises = [...counts.values()].reduce((a, b) => a + b, 0);
+    const sameYear = y === Number(state.today.slice(0, 4));
+    const label = `${MONTH[m - 1]}${sameYear ? '' : ` ${y}`}`;
+    const caption =
+        sessions === 0
+            ? 'No training this month'
+            : `${sessions} ${sessions === 1 ? 'session' : 'sessions'} · ${exercises} exercises`;
+
+    return `
+      <div class="card wocard">
+        <div class="weighthead">
+          <span class="wlabel">Training</span>
+          <div class="womonth">
+            <button class="wobtn" data-wo="-1" aria-label="Previous month"${idx <= 0 ? ' disabled' : ''}>‹</button>
+            <span class="wolabel">${label}</span>
+            <button class="wobtn" data-wo="1" aria-label="Next month"${idx >= months.length - 1 ? ' disabled' : ''}>›</button>
+          </div>
+        </div>
+        <div class="wobody">
+          <div class="woweek">${['M', 'T', 'W', 'T', 'F', 'S', 'S']
+              .map((d) => `<span>${d}</span>`)
+              .join('')}</div>
+          <div class="wogrid">${cells.join('')}</div>
+          <div class="wocap">${caption}</div>
+        </div>
+      </div>`;
+}
+
 function renderWorkout() {
     const rowsHtml = state.rows
         .map(
@@ -1064,6 +1165,7 @@ function renderWorkout() {
 
     $('view').innerHTML = `
       ${renderWeightCard()}
+      ${renderTrainingCard()}
       <div class="section">Today</div>
       <div class="card">${body}</div>
       ${history}
@@ -1253,32 +1355,56 @@ const NOTE_SIZE_MAX = 20;
 const NOTE_LH_MIN = 1.2;
 const NOTE_LH_MAX = 2.2;
 
-function loadNotePrefs() {
+function loadPrefs() {
+    const base = { size: 15.5, lh: 1.6, accent: ACCENTS[0][1] };
+    for (const key of [PREF_KEY, OLD_PREF_KEY]) {
+        try {
+            const p = JSON.parse(localStorage.getItem(key) ?? 'null');
+            if (!p) continue;
+            return {
+                size: typeof p.size === 'number' ? p.size : base.size,
+                lh: typeof p.lh === 'number' ? p.lh : base.lh,
+                accent: ACCENTS.some(([, c]) => c === p.accent) ? p.accent : base.accent,
+            };
+        } catch {
+            /* 坏数据就当没存过 */
+        }
+    }
+    return base;
+}
+
+function savePrefs() {
     try {
-        const p = JSON.parse(localStorage.getItem(NOTE_PREF_KEY) ?? 'null');
-        if (p && typeof p.size === 'number' && typeof p.lh === 'number') return p;
+        localStorage.setItem(PREF_KEY, JSON.stringify(state.prefs));
     } catch {
         /* ignore */
     }
-    return { size: 15.5, lh: 1.6 };
 }
 
-function saveNotePrefs() {
-    try {
-        localStorage.setItem(NOTE_PREF_KEY, JSON.stringify(state.notePrefs));
-    } catch {
-        /* ignore */
-    }
+/** 强调色写在 :root 上，--done / 进度条 / 体重曲线 / 训练热力图都会跟着变 */
+function applyPrefs() {
+    document.documentElement.style.setProperty('--accent', state.prefs.accent);
 }
 
-function stepNotePref(key, dir) {
-    const p = state.notePrefs;
+function setAccent(color) {
+    if (!ACCENTS.some(([, c]) => c === color)) return;
+    state.prefs.accent = color;
+    savePrefs();
+    applyPrefs();
+
+    const snap = snapshotForm();
+    renderConnect();
+    restoreForm(snap);
+}
+
+function stepPref(key, dir) {
+    const p = state.prefs;
     if (key === 'size') {
         p.size = Math.min(NOTE_SIZE_MAX, Math.max(NOTE_SIZE_MIN, +(p.size + dir * 0.5).toFixed(1)));
     } else {
         p.lh = Math.min(NOTE_LH_MAX, Math.max(NOTE_LH_MIN, +(p.lh + dir * 0.1).toFixed(1)));
     }
-    saveNotePrefs();
+    savePrefs();
 
     const snap = snapshotForm();
     renderConnect();
@@ -1298,7 +1424,7 @@ function renderNote() {
              <button class="editbtn" id="editNote">Edit</button>
            </div>`;
 
-    const { size, lh } = state.notePrefs;
+    const { size, lh } = state.prefs;
 
     const body = editing
         ? `<textarea id="noteText" class="noteedit" spellcheck="false"
@@ -1406,13 +1532,27 @@ function renderConnect() {
         These are the exercises shown on the Workout page, in this order.
       </p>
 
+      <div class="section">Colour</div>
+      <div class="card">
+        <div class="swatches">
+          ${ACCENTS.map(
+              ([label, c]) =>
+                  `<button class="swatch${c === state.prefs.accent ? ' on' : ''}" data-accent="${c}" style="--s:${c}" aria-label="${label}"></button>`,
+          ).join('')}
+        </div>
+      </div>
+      <p class="hint" style="padding:8px 4px 0">
+        Drives done-without-a-mood dots, the progress bar, the weight chart and the training
+        heatmap. No green on purpose — green means a 5/5 day.
+      </p>
+
       <div class="section">Note</div>
       <div class="card">
         <div class="field">
           <span>Text size</span>
           <div class="stepper">
             <button class="stepbtn" data-step="size" data-dir="-1" aria-label="Smaller">−</button>
-            <b>${state.notePrefs.size}</b>
+            <b>${state.prefs.size}</b>
             <button class="stepbtn" data-step="size" data-dir="1" aria-label="Larger">+</button>
           </div>
         </div>
@@ -1420,7 +1560,7 @@ function renderConnect() {
           <span>Line spacing</span>
           <div class="stepper">
             <button class="stepbtn" data-step="lh" data-dir="-1" aria-label="Tighter">−</button>
-            <b>${state.notePrefs.lh.toFixed(1)}</b>
+            <b>${state.prefs.lh.toFixed(1)}</b>
             <button class="stepbtn" data-step="lh" data-dir="1" aria-label="Looser">+</button>
           </div>
         </div>
@@ -1713,9 +1853,15 @@ function bind() {
                 return;
             }
 
+            const swatch = ev.target.closest('.swatch');
+            if (swatch && swatch.dataset.accent) {
+                setAccent(swatch.dataset.accent);
+                return;
+            }
+
             const step = ev.target.closest('.stepbtn');
             if (step) {
-                stepNotePref(step.dataset.step, Number(step.dataset.dir));
+                stepPref(step.dataset.step, Number(step.dataset.dir));
                 return;
             }
             return;
@@ -1761,6 +1907,17 @@ function bind() {
             const row = ev.target.closest('.row[data-name]');
             if (!row) return;
             toggleHabit(row.dataset.name);
+            return;
+        }
+
+        const wo = ev.target.closest('[data-wo]');
+        if (wo && !wo.disabled) {
+            const months = workoutMonths();
+            const i = months.indexOf(state.woMonth ?? months[months.length - 1]) + Number(wo.dataset.wo);
+            if (months[i]) {
+                state.woMonth = months[i];
+                renderWorkout();
+            }
             return;
         }
 
@@ -1850,7 +2007,8 @@ function bind() {
 
 async function boot() {
     state.cfg = loadCfg();
-    state.notePrefs = loadNotePrefs();
+    state.prefs = loadPrefs();
+    applyPrefs();
     bind();
     await reload();
 }
