@@ -11,6 +11,7 @@ const SHELL = [
     './sync.mjs',
     './manifest.webmanifest',
     './core/habit-log.mjs',
+    './core/markdown.mjs',
     './core/merge.mjs',
     './core/workout-table.mjs',
     './core/workout-names.mjs',

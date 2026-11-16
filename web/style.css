@@ -665,6 +665,13 @@ table.history td:last-child {
     flex: 0 0 auto;
 }
 
+.prose mark {
+    background: color-mix(in srgb, #ffd60a 42%, transparent);
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 4px;
+}
+
 .prose code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     font-size: 0.84em;

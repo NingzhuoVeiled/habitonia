@@ -15,6 +15,7 @@ import {
 } from './core/habit-log.mjs';
 import { loadDev } from './dev-data.mjs';
 import { createRepo, repoFromConfig, memStorage } from './sync.mjs';
+import { esc, mdToHtml } from './core/markdown.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -103,14 +104,6 @@ function lastMonths(ym, n) {
     return out;
 }
 
-function esc(s) {
-    return String(s).replace(/[&<>"]/g, (c) => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-    })[c]);
-}
 
 function stripUnit(w) {
     return String(w ?? '').replace(/\s*kg$/i, '');
@@ -1242,111 +1235,10 @@ function syncWorkout() {
     renderFoot();
 }
 
-/* ───────────── 笔记页 ───────────── */
-
 function saveNoteText() {
     state.repo.set('notes.md', state.note);
 }
 
-/** 极简 Markdown：标题 / 列表 / 任务 / 引用 / 代码 / 分隔线 / 粗斜体 / 行内代码 / 链接 */
-function mdToHtml(md) {
-    const lines = String(md).replace(/\r\n?/g, '\n').split('\n');
-    const out = [];
-    let list = null;
-
-    const closeList = () => {
-        if (list) {
-            out.push(`</${list}>`);
-            list = null;
-        }
-    };
-    const openList = (tag) => {
-        if (list !== tag) {
-            closeList();
-            out.push(`<${tag}>`);
-            list = tag;
-        }
-    };
-    const inline = (s) => {
-        let t = esc(s);
-        t = t.replace(/`([^`]+)`/g, '<code>$1</code>');
-        t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-        t = t.replace(
-            /\[([^\]]+)\]\(([^)\s]+)\)/g,
-            '<a href="$2" rel="noopener">$1</a>',
-        );
-        return t;
-    };
-
-    for (let i = 0; i < lines.length; i++) {
-        const line = lines[i];
-
-        if (/^```/.test(line)) {
-            closeList();
-            const buf = [];
-            i++;
-            while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
-            out.push(`<pre><code>${esc(buf.join('\n'))}</code></pre>`);
-            continue;
-        }
-
-        if (!line.trim()) {
-            closeList();
-            continue;
-        }
-
-        const h = line.match(/^(#{1,6})\s+(.*)$/);
-        if (h) {
-            closeList();
-            const n = h[1].length;
-            out.push(`<h${n}>${inline(h[2])}</h${n}>`);
-            continue;
-        }
-
-        if (/^\s*(---+|\*\*\*+)\s*$/.test(line)) {
-            closeList();
-            out.push('<hr>');
-            continue;
-        }
-
-        if (/^>\s?/.test(line)) {
-            closeList();
-            out.push(`<blockquote>${inline(line.replace(/^>\s?/, ''))}</blockquote>`);
-            continue;
-        }
-
-        const task = line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.*)$/);
-        if (task) {
-            openList('ul');
-            const done = task[1].toLowerCase() === 'x';
-            out.push(
-                `<li class="task"><span class="box">${done ? '✓' : '○'}</span>${inline(task[2])}</li>`,
-            );
-            continue;
-        }
-
-        const ul = line.match(/^\s*[-*]\s+(.*)$/);
-        if (ul) {
-            openList('ul');
-            out.push(`<li>${inline(ul[1])}</li>`);
-            continue;
-        }
-
-        const ol = line.match(/^\s*\d+\.\s+(.*)$/);
-        if (ol) {
-            openList('ol');
-            out.push(`<li>${inline(ol[1])}</li>`);
-            continue;
-        }
-
-        closeList();
-        out.push(`<p>${inline(line)}</p>`);
-    }
-
-    closeList();
-    return out.join('\n');
-}
 
 /* ───────────── 笔记显示偏好 ───────────── */
 
