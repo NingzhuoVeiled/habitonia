@@ -7,9 +7,8 @@
     --muted: #8e8e93;
     --faint: #c7c7cc;
     --sep: #e5e5ea;
-    /* 强调色由设置里的 Colour 覆盖；--done 是"完成了但没选心情"的那个中间色 */
+    /* 强调色由设置里的 Colour 覆盖 */
     --accent: #af52de;
-    --done: color-mix(in srgb, var(--accent) 62%, var(--sep));
     --defer: #f06292;
     --radius: 14px;
     --tap: 52px;
@@ -242,19 +241,44 @@ body {
     white-space: nowrap;
 }
 
-.moodbadge {
+/* 右侧的坚持天数：完成了就能点开心情/心得，没完成只是个数字 */
+/* 右侧：大号的累计天数 + 下面一行小字标签 */
+.total,
+.totalbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
     flex: 0 0 auto;
-    width: 28px;
-    height: 28px;
+    min-width: 54px;
     padding: 0;
-    border-radius: 50%;
-    border: 1.5px solid var(--m);
-    background: color-mix(in srgb, var(--m) 16%, transparent);
-    font-size: 15px;
-    line-height: 1;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    font: inherit;
+    cursor: default;
+}
+
+.totalbtn {
     cursor: pointer;
+}
+
+.total b,
+.totalbtn b {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.total i,
+.totalbtn i {
+    font-style: normal;
+    font-size: 9.5px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    margin-top: 1px;
 }
 
 .row.on .name {
@@ -765,6 +789,34 @@ table.history td:last-child {
 
 /* ── 每个习惯的近 7 天 ── */
 
+/* 日期行：和下面点列共用同一套宽度，数字才刚好落在每个圈上方 */
+.h7head {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 10px 14px 4px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.h7head .spacer {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.h7days {
+    display: flex;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
+.h7days span {
+    width: 14px;
+    text-align: center;
+}
+
 .h7row {
     display: flex;
     align-items: center;
@@ -787,28 +839,15 @@ table.history td:last-child {
 
 .h7dots {
     display: flex;
-    gap: 7px;
+    gap: 8px;
     flex: 0 0 auto;
 }
 
 .h7dots .dot {
-    width: 10px;
-    height: 10px;
+    width: 14px;
+    height: 14px;
     border-radius: 50%;
     background: var(--sep);
-}
-
-.h7dots .dot.today {
-    outline: 2px solid color-mix(in srgb, var(--text) 22%, transparent);
-    outline-offset: 3px;
-}
-
-.h7streak {
-    flex: 0 0 34px;
-    text-align: right;
-    font-size: 12px;
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
 }
 
 .hatedit {
@@ -854,34 +893,8 @@ table.history td:last-child {
     font-weight: 600;
 }
 
-.hstats {
-    display: flex;
-    gap: 16px;
-    margin-top: 6px;
-}
-
-.hstats span {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-}
-
-.hstats b {
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-}
-
-.hstats i {
-    font-style: normal;
-    font-size: 9.5px;
-    color: var(--muted);
-    letter-spacing: 0.03em;
-}
-
 .hmapwrap {
-    padding: 10px 14px 14px;
+    padding: 10px 14px 12px;
     overflow-x: auto;
 }
 
@@ -911,63 +924,41 @@ table.history td:last-child {
     border: 0;
     border-radius: 3px;
     background: var(--sep);
-    cursor: pointer;
 }
 
+/* 只表示做没做，不跟心情走色 */
 .hcell.on {
-    background: var(--c);
+    background: var(--accent);
 }
 
 .hcell.blank {
     background: transparent;
-    cursor: default;
 }
 
-.hlegend {
-    padding: 2px 0 10px;
-    text-align: center;
+/* 热力图下面的两个汇总：总完成次数 / 当前连击 */
+.hfoot {
+    display: flex;
+    gap: 28px;
+    padding: 0 14px 14px;
+}
+
+.hfoot span {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+}
+
+.hfoot b {
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.hfoot i {
+    font-style: normal;
     font-size: 11px;
     color: var(--muted);
-}
-
-/* 补打卡的完成开关 */
-
-.donetoggle {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    width: 100%;
-    margin-top: 14px;
-    padding: 10px 12px;
-    border: 0;
-    border-radius: 12px;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 15px;
-    cursor: pointer;
-}
-
-.donetoggle .dtbox {
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 1.5px solid var(--faint);
-    display: grid;
-    place-items: center;
-    font-size: 12px;
-    color: transparent;
-    transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.donetoggle.on {
-    background: color-mix(in srgb, var(--accent) 12%, var(--bg));
-}
-
-.donetoggle.on .dtbox {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
 }
 
 /* ── 每日状态弹层 ── */

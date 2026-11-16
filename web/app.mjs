@@ -214,8 +214,16 @@ async function loadLive(cfg) {
     const month = state.today.slice(0, 7);
     const day = Number(state.today.slice(8, 10));
 
-    // 体重曲线要看历史，所以多拉几个月（每月文件只有几 KB）
-    const habitPaths = lastMonths(month, 6).map((m) => `habit/${m}.md`);
+    // 累计天数要准，所以拉全部习惯月份，不只最近几个月（每月文件只有几 KB）
+    let habitPaths = [];
+    try {
+        habitPaths = await repo.list('habit');
+    } catch {
+        habitPaths = [];
+    }
+    if (habitPaths.length === 0) {
+        habitPaths = lastMonths(month, 6).map((m) => `habit/${m}.md`);
+    }
 
     let workoutPaths = [];
     try {
@@ -433,39 +441,25 @@ function habitDone(habit, date) {
     return !!entryOf(habit, date)?.checked;
 }
 
-/** 日志里最早有记录的那天：算"今年完成率"时从这天起算，别拿没记录的月份摊薄 */
-function earliestDataDate() {
-    let min = null;
-    for (const text of Object.values(state.months)) {
-        for (const e of parse(text).entries) {
-            if (!e.date) continue;
-            if (min === null || e.date < min) min = e.date;
-        }
+/** 这个习惯一共完成过多少天（按已加载的全部月份统计，含改名前的老名字） */
+function habitTotalDays(habit) {
+    const names = new Set([habit.name, ...(habit.aliases ?? [])]);
+    let n = 0;
+    for (const list of state.byDate.values()) {
+        if (list.some((e) => e.checked && names.has(e.name))) n++;
     }
-    return min;
+    return n;
 }
 
-function habitStats(habit) {
+/** 当前连击：今天还没打就从昨天往前数，打了就含今天 */
+function habitStreak(habit) {
     let streak = 0;
     let d = habitDone(habit, state.today) ? state.today : shiftDate(state.today, -1);
     while (habitDone(habit, d) && streak < 3650) {
         streak++;
         d = shiftDate(d, -1);
     }
-
-    const rate = (n) => {
-        if (n <= 0) return 0;
-        let c = 0;
-        for (let i = 0; i < n; i++) if (habitDone(habit, shiftDate(state.today, -i))) c++;
-        return Math.round((c / n) * 100);
-    };
-
-    const yearStart = `${state.today.slice(0, 4)}-01-01`;
-    const first = earliestDataDate();
-    const from = first && first > yearStart ? first : yearStart;
-    const ytd = Math.max(1, Math.round((Date.parse(state.today) - Date.parse(from)) / 86400000) + 1);
-
-    return { streak, r7: rate(7), r30: rate(30), rY: rate(ytd) };
+    return streak;
 }
 
 /** 统计页要看整年，缺的月份按需补拉 */
@@ -505,7 +499,7 @@ function renderStats() {
     if (state.habits.length === 0) {
         $('view').innerHTML = '<div class="card"><div class="empty">No habits</div></div>';
         $('progress').classList.add('hidden');
-        $('sub').textContent = 'Stats';
+        $('sub').textContent = '';
         return;
     }
 
@@ -513,8 +507,7 @@ function renderStats() {
     const start = shiftDate(startOfWeek(state.today), -7 * (COLS - 1));
 
     const cards = state.habits
-        .map((h, hi) => {
-            const st = habitStats(h);
+        .map((h) => {
             const cells = [];
             const labels = [];
             let lastMonth = null;
@@ -527,17 +520,9 @@ function renderStats() {
                         continue;
                     }
 
+                    // 只表达"做了 / 没做"，不跟随心情上色
                     const checked = habitDone(h, date);
-                    const mood = moodOf(h, date);
-                    const color = checked
-                        ? mood
-                            ? MOOD_COLOR[mood - 1]
-                            : 'var(--done)'
-                        : 'var(--sep)';
-
-                    cells.push(
-                        `<button class="hcell${checked ? ' on' : ''}" data-h="${hi}" data-date="${date}" style="--c:${color}" aria-label="${date}"></button>`,
-                    );
+                    cells.push(`<span class="hcell${checked ? ' on' : ''}"></span>`);
 
                     if (r === 0) {
                         const label = MONTH[Number(date.slice(5, 7)) - 1];
@@ -553,12 +538,6 @@ function renderStats() {
       <div class="card hcard">
         <div class="hhead">
           <div class="hname">${esc(h.name)}</div>
-          <div class="hstats">
-            <span><b>${st.streak}</b><i>streak</i></span>
-            <span><b>${st.r7}%</b><i>7 days</i></span>
-            <span><b>${st.r30}%</b><i>30 days</i></span>
-            <span><b>${st.rY}%</b><i>this year</i></span>
-          </div>
         </div>
         <div class="hmapwrap">
           <div class="hmonths" style="grid-template-columns:repeat(${COLS},13px)">
@@ -568,136 +547,19 @@ function renderStats() {
             ${cells.join('')}
           </div>
         </div>
+        <div class="hfoot">
+          <span><b>${habitTotalDays(h)}</b><i>total</i></span>
+          <span><b>${habitStreak(h)}</b><i>streak</i></span>
+        </div>
       </div>`;
         })
         .join('');
 
-    $('view').innerHTML = `${cards}
-      <div class="hlegend">Tap a cell to view or edit that day</div>`;
-
+    $('view').innerHTML = cards;
     $('progress').classList.add('hidden');
-    $('sub').textContent = 'Stats';
+    $('sub').textContent = '';
 }
 
-/** 某天某习惯：补打卡 / 改状态 / 改心得 */
-function saveHabitDay(habit, date, { done, mood, note }) {
-    const month = date.slice(0, 7);
-    if (state.months[month] === undefined) return;
-
-    const path = `habit/${month}.md`;
-    const clean = String(note ?? '')
-        .replace(/\]/g, '）')
-        .replace(/\s+/g, ' ')
-        .trim();
-
-    let text = ensureDay(state.months[month] ?? '', {
-        date,
-        habits: [{ name: habit.name }],
-    });
-
-    const parsed = parse(text);
-    let target = null;
-    for (const n of [habit.name, ...(habit.aliases ?? [])]) {
-        target = findEntry(parsed, date, n);
-        if (target) break;
-    }
-    if (!target) return;
-
-    text = setEntry(text, {
-        date,
-        name: target.name,
-        checked: done,
-        valueKey: 'mood',
-        value: mood ? String(mood) : null,
-    });
-    text = setEntry(text, {
-        date,
-        name: target.name,
-        checked: done,
-        valueKey: 'note',
-        value: clean || null,
-    });
-
-    state.months[month] = text;
-    state.repo.set(path, text);
-    refreshDerived();
-    render();
-}
-
-function openDaySheet(habit, date) {
-    const host = $('overlay');
-    if (!host) return;
-    host.replaceChildren();
-
-    let done = habitDone(habit, date);
-    let mood = moodOf(habit, date);
-
-    const wrap = document.createElement('div');
-    wrap.className = 'overlay';
-    wrap.innerHTML = `
-      <div class="sheet" role="dialog" aria-label="${esc(date)}">
-        <div class="sheet-title">${esc(shortDate(date))}</div>
-        <div class="sheet-sub">${esc(habit.name)}</div>
-
-        <button class="donetoggle" id="doneToggle">
-          <span class="dtbox">✓</span>
-          <span>Done</span>
-        </button>
-
-        <div class="moods">
-          ${MOOD_COLOR.map(
-              (c, i) =>
-                  `<button class="mood" data-mood="${i + 1}" style="--m:${c}" aria-label="${MOOD_LABEL[i]}">${MOOD_EMOJI[i]}</button>`,
-          ).join('')}
-        </div>
-        <div class="moodlabels"><span>Bad</span><span>Great</span></div>
-        <textarea id="stateNote" class="statenote" rows="3"
-          placeholder="Note (optional)">${esc(noteOf(habit, date))}</textarea>
-        <div class="sheet-actions">
-          <button class="savebtn" id="saveState">Save</button>
-          <button class="editbtn muted" id="closeState">Cancel</button>
-        </div>
-      </div>`;
-
-    const paint = () => {
-        for (const b of wrap.querySelectorAll('.mood')) {
-            b.classList.toggle('sel', Number(b.dataset.mood) === mood);
-        }
-        const t = wrap.querySelector('#doneToggle');
-        if (t) t.classList.toggle('on', done);
-    };
-
-    const close = () => wrap.remove();
-
-    wrap.addEventListener('click', (ev) => {
-        const m = ev.target.closest('.mood');
-        if (m) {
-            const n = Number(m.dataset.mood);
-            mood = mood === n ? null : n;
-            paint();
-            return;
-        }
-        if (ev.target.closest('#doneToggle')) {
-            done = !done;
-            paint();
-            return;
-        }
-        if (ev.target.closest('#closeState')) {
-            close();
-            return;
-        }
-        if (ev.target.closest('#saveState')) {
-            const note = wrap.querySelector('#stateNote').value;
-            close();
-            saveHabitDay(habit, date, { done, mood, note });
-            return;
-        }
-        if (ev.target === wrap) close();
-    });
-
-    host.appendChild(wrap);
-    paint();
-}
 
 function renderHabits() {
     const habits = state.habits;
@@ -713,8 +575,13 @@ function renderHabits() {
                 (t) => h.numeric && t.key === (h.valueKey ?? 'weight'),
             )?.value;
 
-            const mood = moodOf(h);
             const note = noteOf(h).trim();
+            const total = habitTotalDays(h);
+            const stat = `<b>${total}</b><i>Total Days</i>`;
+            // 完成之后这块可以点开心情/心得；没完成就只是一块统计
+            const badge = on
+                ? `<button class="totalbtn" data-state-for="${esc(h.name)}" aria-label="Total days, edit mood and note">${stat}</button>`
+                : `<span class="total">${stat}</span>`;
 
             return `
         <div class="row${on ? ' on' : ''}" role="button" tabindex="0" data-name="${esc(h.name)}">
@@ -726,7 +593,7 @@ function renderHabits() {
             ${note ? `<span class="subnote">${esc(note)}</span>` : ''}
           </span>
           ${value ? `<span class="val">${esc(value)}</span>` : ''}
-          ${mood ? `<button class="moodbadge" data-mood-for="${esc(h.name)}" style="--m:${MOOD_COLOR[mood - 1]}" aria-label="${MOOD_LABEL[mood - 1]}">${MOOD_EMOJI[mood - 1]}</button>` : ''}
+          ${badge}
           ${skipped ? '<span class="skip">✗</span>' : ''}
         </div>`;
         })
@@ -735,27 +602,28 @@ function renderHabits() {
     const days = [];
     for (let i = 6; i >= 0; i--) days.push(shiftDate(state.today, -i));
 
+    const weekHead = `
+      <div class="h7head">
+        <span class="spacer"></span>
+        <span class="h7days">${days
+            .map((d) => `<span>${Number(d.slice(8))}</span>`)
+            .join('')}</span>
+      </div>`;
+
     const weekRows = habits
         .map((h) => {
             const dots = days
                 .map((d) => {
-                    const checked = habitDone(h, d);
-                    const mood = moodOf(h, d);
-                    const color = checked
-                        ? mood
-                            ? MOOD_COLOR[mood - 1]
-                            : 'var(--done)'
-                        : 'var(--sep)';
-                    return `<span class="dot${d === state.today ? ' today' : ''}" style="background:${color}"></span>`;
+                    // 和热力图一致：只表达做没做，不跟心情上色
+                    const color = habitDone(h, d) ? 'var(--accent)' : 'var(--sep)';
+                    return `<span class="dot" style="background:${color}"></span>`;
                 })
                 .join('');
-            const streak = habitStats(h).streak;
 
             return `
         <div class="h7row">
           <span class="h7name">${esc(h.name)}</span>
           <span class="h7dots">${dots}</span>
-          <span class="h7streak">${streak ? `${streak}d` : '—'}</span>
         </div>`;
         })
         .join('');
@@ -763,7 +631,7 @@ function renderHabits() {
     $('view').innerHTML = `
       <div class="card">${rows}</div>
       <div class="section">Last 7 days</div>
-      <div class="card">${weekRows}</div>
+      <div class="card">${weekHead}${weekRows}</div>
     `;
 
     $('progress').classList.remove('hidden');
@@ -1165,7 +1033,7 @@ function renderWorkout() {
     `;
 
     $('progress').classList.add('hidden');
-    $('sub').textContent = `${state.rows.length} exercises`;
+    $('sub').textContent = '';
 }
 
 function historyColumns(sessions) {
@@ -1273,7 +1141,7 @@ function savePrefs() {
     }
 }
 
-/** 强调色写在 :root 上，--done / 进度条 / 体重曲线 / 训练热力图都会跟着变 */
+/** 强调色写在 :root 上，进度条 / 体重曲线 / 训练热力图 / 打卡圆点都会跟着变 */
 function applyPrefs() {
     document.documentElement.style.setProperty('--accent', state.prefs.accent);
 }
@@ -1781,18 +1649,13 @@ function bind() {
             return;
         }
 
-        if (state.page === 'stats') {
-            const cell = ev.target.closest('.hcell[data-date]');
-            if (cell) {
-                openDaySheet(state.habits[Number(cell.dataset.h)], cell.dataset.date);
-            }
-            return;
-        }
+        // 统计页现在纯展示，格子点不动
+        if (state.page === 'stats') return;
 
         if (state.page === 'habit') {
-            const badge = ev.target.closest('.moodbadge');
+            const badge = ev.target.closest('.totalbtn');
             if (badge) {
-                const h = state.habits.find((x) => x.name === badge.dataset.moodFor);
+                const h = state.habits.find((x) => x.name === badge.dataset.stateFor);
                 if (h) openStateSheet(h);
                 return;
             }
