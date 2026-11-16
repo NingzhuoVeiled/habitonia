@@ -38,6 +38,9 @@ body {
     padding: 0;
     background: var(--bg);
     color: var(--text);
+    /* 别让 iOS Safari 按容器宽度自己放大字号，那会把固定排版挤爆 */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
 }
 
 body {
@@ -88,6 +91,21 @@ body {
     transition: background 0.15s ease, color 0.15s ease;
 }
 
+/* 320–360 这种窄屏：顶栏的三个块要一起收一点，否则日期会贴边 */
+@media (max-width: 360px) {
+    .seg button {
+        padding: 5px 9px;
+    }
+
+    .notebtn {
+        margin-left: 8px;
+    }
+
+    .date {
+        font-size: 15px;
+    }
+}
+
 .seg button[aria-selected="true"] {
     background: var(--card);
     color: var(--text);
@@ -134,6 +152,9 @@ body {
     font-weight: 600;
     letter-spacing: -0.01em;
     white-space: nowrap;
+    /* 窄屏上宁可省略也不能把整页顶宽 —— 一旦横向滚动，底部抽屉会被推出屏幕 */
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .sub {
@@ -1016,12 +1037,16 @@ table.history td:last-child {
 }
 
 .mood {
+    /* min-width:0 + padding:0 才允许被压缩，否则按钮的 min-content（emoji + 浏览器默认内边距）
+       会把整行顶出屏幕 —— 窄屏上第五个就是这么跑出去的 */
     flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
     aspect-ratio: 1;
     border-radius: 50%;
     border: 1.5px solid transparent;
     background: transparent;
-    font-size: 30px;
+    font-size: clamp(22px, 7.6vw, 30px);
     line-height: 1;
     display: grid;
     place-items: center;
