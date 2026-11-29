@@ -177,6 +177,10 @@ body {
     transition: background 0.15s ease;
 }
 
+.syncdot[data-tone="ok"]::before {
+    background: #34c759;
+}
+
 .syncdot[data-tone="idle"]::before {
     background: var(--faint);
 }
