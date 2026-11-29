@@ -15,10 +15,10 @@
 | 页面 | 打开方式 | 内容 |
 | --- | --- | --- |
 | Habits | 底部 Tab | 今天每个习惯一行，点圆点完成（完成后可补心情 1–5 和一句备注）；行下方按顺序用 `- ` 列表显示最小要求 / 启动步骤 / 批注；下方是 Last 7 days，右侧 `Year ›` 点开 Stats |
-| Workout | 底部 Tab | 体重卡（折线 + 点击取点）、当月训练热力图（可翻月，格子内显示当天体重）、今天的动作表（自动保存）、全部历史 |
+| Workout | 底部 Tab | 体重卡（折线 + 点击取点）、当月训练热力图（可翻月，格子内显示当天体重）、今天的动作表（自动保存；抗阻动作填重量 kg + 组数×次数，非抗阻动作只有一个自由字段）、全部历史 |
 | Note | 底部 Tab | 单个 markdown 笔记文件，点 `Edit` 才进编辑 |
 | Stats | 点顶部日期，或 Habits 的 `Year ›` | 每个习惯一张 20 周 GitHub 式热力图 + 累计 / 连击 |
-| Settings | 点右上角齿轮（或同步圆点） | 连接、习惯增删改与排序、习惯批注编辑、动作增删与排序、强调色、笔记字号与行距 |
+| Settings | 点右上角齿轮（或同步圆点） | 连接、习惯增删改与排序、习惯批注编辑、动作增删改与排序（点名字改类型）、强调色、笔记字号与行距 |
 
 ## 数据格式
 
@@ -64,6 +64,13 @@ habits.json          唯一的配置源：有哪些习惯、有哪些动作
 
 自重动作没有 `weight` 字段。`reps` 两种写法：`5x5` 表示组数 × 次数（每组相同），`7,5,5` 表示逐组次数。重量一律带 `kg`。
 
+动作分两类，决定 Workout 页每天问什么：
+
+- **抗阻训练**（默认）— 两个输入：重量（固定 `kg`）+ 组数×次数。写出来就是上面那种带 `[weight::]` 和 `[reps::]` 的行。
+- **非抗阻训练** — 一个自由输入，单位写在值里：`5km`、`30min`、`3组` 都行。写出来只有 `[reps:: 5km]`，不写 `weight`。
+
+类型是动作的定义，不是某一行的属性：在设置里点动作名就能改，改完从下一次渲染起生效，历史行不动。
+
 ### 配置
 
 ```json
@@ -73,7 +80,11 @@ habits.json          唯一的配置源：有哪些习惯、有哪些动作
   "workout": {
     "file": "workout",
     "linkHabit": null,
-    "exercises": ["Squat", "Bench Press", "Pull-up"]
+    "exercises": [
+      "Squat",
+      { "name": "Pull-up", "type": "simple" },
+      { "name": "Running", "type": "simple", "aliases": ["Jog"] }
+    ]
   },
   "habits": [
     { "name": "get up before 7:30" },
@@ -92,7 +103,7 @@ habits.json          唯一的配置源：有哪些习惯、有哪些动作
 - `habits[].minimum` — 最小要求（可选）。Habits 行列表的第一行，也显示在月度页的 About 里
 - `habits[].launcher` — 启动步骤（可选，一行一步）。Habits 行按顺序逐条显示，也显示在月度页的 About 里
 - `habits[].annotation` — 自由 markdown 批注（可选）。Habits 行只显示第一行（去掉 markdown 记号），完整的在月度页 About 里
-- `workout.exercises` — Workout 页按这个顺序出空行，跟历史无关
+- `workout.exercises` — Workout 页按这个顺序出空行，跟历史无关。写字符串就是抗阻训练；写对象可以带 `type: "simple"`（单字段）和 `aliases`（改名留下的老名字，历史列会并到现名下）
 - 习惯和动作的顺序就是数组顺序，设置页的 `↑ ↓` 直接改它
 - 其余字段（`logDir`、`deferColor`、`weekendStreak`、`weekendRest`、`linkHabit`）是历史遗留，当前代码不读
 
@@ -139,7 +150,7 @@ habits.json          唯一的配置源：有哪些习惯、有哪些动作
 需要 Node 20+，零依赖。
 
 ```bash
-npm test                 # 57 个测试，node:test，无框架
+npm test                 # 79 个测试，node:test，无框架
 node scripts/dev-server.mjs   # http://127.0.0.1:8787/web/
 ```
 
@@ -176,12 +187,13 @@ Token 是 GitHub fine-grained PAT：`Only select repositories` 里**只勾数据
 
 ```
 web/
-  index.html            骨架：顶栏、分段控件、铅笔按钮
+  index.html            骨架：顶栏、底部 Tab、浮层容器
   app.mjs               全部界面逻辑（~2200 行）
   style.css             样式，含深浅色
   core/                 纯函数，零依赖，全部有测试
     habit-log.mjs         解析 / 生成 `- [x] name [date:: …]` 行、改单行
     habit-config.mjs      习惯定义：排序、最小要求 / 启动步骤 / 批注、改名与 alias
+    workout-config.mjs    动作定义：字符串 / 对象归一化、两类输入、改名与 alias
     workout-table.mjs     旧宽表 → 行日志（迁移脚本和预览模式用，已跑完迁移）
     workout-names.mjs     中文动作名 → 英文
     merge.mjs             冲突时的三方合并

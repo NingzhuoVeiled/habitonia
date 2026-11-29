@@ -21,7 +21,14 @@ import {
     moveItem,
     parseLauncher,
     updateHabit,
+    findHabitByName,
 } from './core/habit-config.mjs';
+import {
+    canonicalName,
+    normalizeExercises,
+    serializeExercises,
+    updateExercise,
+} from './core/workout-config.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1165,12 +1172,10 @@ function toggleHabit(name) {
 
 /* ───────────── 训练页 ───────────── */
 
-/** 训练页显示哪些动作：由设置里的 workout.exercises 决定 */
+/** 训练页显示哪些动作：由设置里的 workout.exercises 决定（统一成 {name,type,aliases}） */
 function configuredExercises() {
-    const list = state.config?.workout?.exercises;
-    return Array.isArray(list) && list.length > 0
-        ? [...list]
-        : [...DEFAULT_EXERCISES];
+    const list = normalizeExercises(state.config?.workout?.exercises);
+    return list.length > 0 ? list : normalizeExercises(DEFAULT_EXERCISES);
 }
 
 /**
@@ -1179,19 +1184,38 @@ function configuredExercises() {
  */
 function seedRows() {
     const todaySession = state.sessions.find((s) => s.date === state.today);
-    const done = new Map((todaySession?.items ?? []).map((i) => [i.name, i]));
-    const names = configuredExercises();
+    const items = todaySession?.items ?? [];
+    const exercises = configuredExercises();
 
-    // 今天记录里有、但配置里已经删掉的动作，也显示出来，别把数据藏了
-    for (const it of todaySession?.items ?? []) {
-        if (!names.includes(it.name)) names.push(it.name);
+    // 记录里的名字可能还是改名前的老名字，按现名对齐
+    const done = new Map();
+    for (const it of items) {
+        const key = canonicalName(exercises, it.name);
+        if (!done.has(key) || it.name === key) done.set(key, it);
     }
 
-    return names.map((name) => ({
-        name,
-        weight: stripUnit(done.get(name)?.weight ?? ''),
-        reps: done.get(name)?.reps ?? '',
+    const rows = exercises.map((e) => ({
+        name: e.name,
+        type: e.type,
+        weight: stripUnit(done.get(e.name)?.weight ?? ''),
+        reps: done.get(e.name)?.reps ?? '',
     }));
+
+    // 今天记录里有、但配置里已经删掉的动作，也显示出来，别把数据藏了
+    const known = new Set(exercises.flatMap((e) => [e.name, ...e.aliases]));
+    const seen = new Set(rows.map((r) => r.name));
+    for (const it of items) {
+        if (known.has(it.name) || seen.has(it.name)) continue;
+        seen.add(it.name);
+        rows.push({
+            name: it.name,
+            type: 'weighted',
+            weight: stripUnit(it.weight ?? ''),
+            reps: it.reps ?? '',
+        });
+    }
+
+    return rows;
 }
 
 function repsDisplay(reps) {
@@ -1455,17 +1479,24 @@ function renderTrainingCard() {
 }
 
 function renderWorkout() {
+    const exercises = configuredExercises();
     const rowsHtml = state.rows
         .map(
             (r, i) => `
       <div class="wrow">
         <div class="wrow-slide">
           <span class="wname">${esc(r.name)}</span>
-          <input class="win w" data-i="${i}" data-k="weight" inputmode="decimal"
-                 value="${esc(r.weight ?? '')}" placeholder="—" aria-label="Weight in kg">
-          <span class="unit">kg</span>
-          <input class="win r" data-i="${i}" data-k="reps"
-                 value="${esc(r.reps ?? '')}" placeholder="—" aria-label="Reps">
+          ${
+              r.type === 'simple'
+                  ? `<input class="win s" data-i="${i}" data-k="reps"
+                            value="${esc(r.reps ?? '')}" placeholder="—"
+                            aria-label="Reps, time or distance">`
+                  : `<input class="win w" data-i="${i}" data-k="weight" inputmode="decimal"
+                            value="${esc(r.weight ?? '')}" placeholder="—" aria-label="Weight in kg">
+                     <span class="unit">kg</span>
+                     <input class="win r" data-i="${i}" data-k="reps"
+                            value="${esc(r.reps ?? '')}" placeholder="—" aria-label="Reps">`
+          }
         </div>
       </div>`,
         )
@@ -1493,7 +1524,12 @@ function renderWorkout() {
             const year = s.date.slice(0, 4);
             if (prevYear !== null && year !== prevYear) rows.push(yearRow(prevYear));
 
-            const map = new Map(s.items.map((i) => [i.name, i]));
+            // 改过名的动作用现名归并到同一列
+            const map = new Map();
+            for (const it of s.items) {
+                const key = canonicalName(exercises, it.name);
+                if (!map.has(key) || it.name === key) map.set(key, it);
+            }
             const cells = cols
                 .map((c) => {
                     const it = map.get(c);
@@ -1528,10 +1564,12 @@ function renderWorkout() {
 }
 
 function historyColumns(sessions) {
+    const exercises = configuredExercises();
     const seen = [];
     for (const s of [...sessions].reverse()) {
         for (const it of s.items) {
-            if (!seen.includes(it.name)) seen.push(it.name);
+            const name = canonicalName(exercises, it.name);
+            if (!seen.includes(name)) seen.push(name);
         }
     }
     return seen;
@@ -1563,6 +1601,44 @@ function upsertDay(text, date, lines) {
     return `${out.join('\n')}\n`;
 }
 
+/**
+ * 训练日志里有当天的动作行 = 这个习惯当天算完成。
+ * 由 habits.json 的 workout.linkHabit 指定是哪个习惯（写老名字也认得）。
+ * 只往 habit 文件里补完成标记，不动 mood/note，也不回头取消已有的勾。
+ */
+function markLinkedHabitDone() {
+    const link = state.config?.workout?.linkHabit;
+    if (!link) return;
+    const habit = findHabitByName(state.habits, link);
+    if (!habit || habitDone(habit, state.today)) return;
+
+    const month = state.today.slice(0, 7);
+    const path = `habit/${month}.md`;
+    let text = ensureDay(state.months[month] ?? '', {
+        date: state.today,
+        habits: [habit],
+    });
+    const parsed = parse(text);
+    const target = [habit.name, ...(habit.aliases ?? [])]
+        .map((name) => findEntry(parsed, state.today, name))
+        .find(Boolean);
+    if (!target) return;
+
+    text = setEntry(text, {
+        date: state.today,
+        name: target.name,
+        checked: true,
+        skip: false,
+    });
+    state.months[month] = text;
+    state.repo.set(path, text);
+    refreshDerived();
+
+    // 正在训练页时不重绘，免把输入中的动作表冲掉；切回习惯页时自然是最新的
+    if (state.page === 'habit') renderHabits();
+    else if (state.page === 'habit-stat') renderHabitStat();
+}
+
 /** 训练页每次改动都直接写进今天的记录；推送的防抖交给 sync 层 */
 function syncWorkout() {
     const month = state.today.slice(0, 7);
@@ -1570,13 +1646,13 @@ function syncWorkout() {
 
     const lines = state.rows
         .filter((r) => {
-            const w = stripUnit(r.weight).trim();
+            const w = r.type === 'simple' ? '' : stripUnit(r.weight ?? '').trim();
             const reps = String(r.reps ?? '').trim();
             return r.name.trim() && (w || reps);
         })
         .map((r) => {
             const fields = [];
-            const w = stripUnit(r.weight).trim();
+            const w = r.type === 'simple' ? '' : stripUnit(r.weight ?? '').trim();
             if (w) fields.push(`[weight:: ${w}kg]`);
             const reps = String(r.reps ?? '').trim();
             if (reps) fields.push(`[reps:: ${reps}]`);
@@ -1591,6 +1667,7 @@ function syncWorkout() {
     state.workouts[month] = text;
     state.repo.set(path, text);
     refreshDerived();
+    if (lines.length > 0) markLinkedHabitDone();
     renderStatus();
 }
 
@@ -1761,26 +1838,30 @@ function renderConnect() {
       <div class="card">
         ${exercises
             .map(
-                (name, i) => `
+                (e, i) => `
           <div class="exrow">
-            <span class="exname">${esc(name)}</span>
-            <button class="orderbtn" data-ex-up="${esc(name)}" aria-label="Move up"${
+            <button class="exname hatedit" data-ex-edit="${esc(e.name)}" aria-label="Edit ${esc(
+                e.name,
+            )}">${esc(e.name)}<span class="exmeta">${
+                e.type === 'simple' ? 'single' : 'kg + reps'
+            }</span></button>
+            <button class="orderbtn" data-ex-up="${esc(e.name)}" aria-label="Move up"${
                 i === 0 ? ' disabled' : ''
             }>${ARROW_UP}</button>
-            <button class="orderbtn" data-ex-down="${esc(name)}" aria-label="Move down"${
+            <button class="orderbtn" data-ex-down="${esc(e.name)}" aria-label="Move down"${
                 i === exercises.length - 1 ? ' disabled' : ''
             }>${ARROW_DOWN}</button>
-            <button class="exdel" data-ex="${esc(name)}" aria-label="Remove">×</button>
+            <button class="exdel" data-ex="${esc(e.name)}" aria-label="Remove">×</button>
           </div>`,
             )
             .join('')}
         <div class="exadd">
-          <input id="newEx" placeholder="New exercise" autocapitalize="off" autocorrect="off">
-          <button class="exaddbtn" id="addEx">Add</button>
+          <button class="exaddbtn wide" id="addEx">Add exercise</button>
         </div>
       </div>
       <p class="hint" style="padding:8px 4px 0">
-        These are the exercises shown on the Workout page, in this order. ↑ ↓ reorders them.
+        Tap a name to edit it or switch between two inputs (kg + reps) and one free field.
+        ↑ ↓ reorders the Workout page.
       </p>
 
       <div class="section">Colour</div>
@@ -1842,7 +1923,10 @@ function persistConfig() {
 
 function persistWorkoutConfig(list) {
     if (!state.config) return;
-    state.config.workout = { ...(state.config.workout ?? {}), exercises: list };
+    state.config.workout = {
+        ...(state.config.workout ?? {}),
+        exercises: serializeExercises(list),
+    };
     persistConfig();
 }
 
@@ -1872,7 +1956,8 @@ function moveHabit(name, delta) {
 
 function moveExercise(name, delta) {
     const list = configuredExercises();
-    const next = moveItem(list, list.indexOf(name), delta);
+    const i = list.findIndex((e) => e.name === name);
+    const next = moveItem(list, i, delta);
     if (!next) return;
     persistWorkoutConfig(next);
 }
@@ -1983,22 +2068,110 @@ function restoreForm(values) {
     }
 }
 
-function addExercise() {
-    const input = $('newEx');
-    const name = input ? input.value.trim() : '';
-    if (!name) return;
+/** 新增 / 编辑训练动作：名字 + 输入类型（两个字段 / 一个自由字段） */
+function openExerciseSheet(exercise) {
+    const host = $('overlay');
+    if (!host) return;
+    host.replaceChildren();
 
-    const list = configuredExercises();
-    if (list.some((n) => n.toLowerCase() === name.toLowerCase())) {
-        flash('Already in the list', true);
-        return;
-    }
-    list.push(name);
-    persistWorkoutConfig(list);
+    const editing = !!exercise;
+    let type = exercise?.type === 'simple' ? 'simple' : 'weighted';
+    const hintFor = (t) =>
+        t === 'simple'
+            ? 'One field: type the value and its unit, e.g. 5km, 30min, 5×10.'
+            : 'Two fields: weight in kg, then sets × reps (5x5) or per-set reps (7,5,5).';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = `
+      <div class="sheet editsheet" role="dialog" aria-label="${editing ? 'Edit exercise' : 'New exercise'}">
+        <div class="sheet-title">${editing ? 'Edit exercise' : 'New exercise'}</div>
+        <div class="sheet-sub">${
+            editing
+                ? "Renaming keeps the old name as an alias, so today's row and history still match."
+                : 'Pick what the Workout page asks for each day.'
+        }</div>
+        <label class="sheetfield"><span>Name</span>
+          <input id="eeName" value="${esc(exercise?.name ?? '')}" autocapitalize="off" autocorrect="off">
+        </label>
+        <div class="sheetfield"><span>Type</span>
+          <div class="seg2" id="eeType">
+            <button type="button" data-type="weighted" class="${
+                type === 'weighted' ? 'on' : ''
+            }">kg + reps</button>
+            <button type="button" data-type="simple" class="${
+                type === 'simple' ? 'on' : ''
+            }">Single field</button>
+          </div>
+          <p class="fieldhint" id="eeHint">${hintFor(type)}</p>
+        </div>
+        <p class="formerror" id="eeError"></p>
+        <div class="sheet-actions">
+          <button class="savebtn" id="saveExercise">${editing ? 'Save' : 'Add'}</button>
+          <button class="editbtn muted" id="closeExercise">Cancel</button>
+        </div>
+      </div>`;
+
+    const close = () => wrap.remove();
+
+    wrap.addEventListener('click', (ev) => {
+        const seg = ev.target.closest('#eeType button[data-type]');
+        if (seg) {
+            type = seg.dataset.type === 'simple' ? 'simple' : 'weighted';
+            for (const b of wrap.querySelectorAll('#eeType button')) {
+                b.classList.toggle('on', b.dataset.type === type);
+            }
+            wrap.querySelector('#eeHint').textContent = hintFor(type);
+            return;
+        }
+        if (ev.target.closest('#closeExercise')) {
+            close();
+            return;
+        }
+        if (ev.target.closest('#saveExercise')) {
+            const name = wrap.querySelector('#eeName').value.trim();
+            const err = wrap.querySelector('#eeError');
+            if (!name) {
+                err.textContent = 'Name is required';
+                return;
+            }
+            const list = configuredExercises();
+            const dup = list.some(
+                (e) =>
+                    e.name !== exercise?.name &&
+                    [e.name, ...e.aliases].some((n) => n.toLowerCase() === name.toLowerCase()),
+            );
+            if (dup) {
+                err.textContent = 'An exercise with that name already exists';
+                return;
+            }
+            if (!state.config) {
+                err.textContent = 'Config not loaded';
+                return;
+            }
+
+            if (editing) {
+                const next = updateExercise(list, exercise.name, { name, type });
+                if (!next) {
+                    err.textContent = 'Exercise not found';
+                    return;
+                }
+                close();
+                persistWorkoutConfig(next);
+            } else {
+                close();
+                persistWorkoutConfig([...list, { name, type, aliases: [] }]);
+            }
+            return;
+        }
+        if (ev.target === wrap) close();
+    });
+
+    host.appendChild(wrap);
 }
 
 function removeExercise(name) {
-    const list = configuredExercises().filter((n) => n !== name);
+    const list = configuredExercises().filter((e) => e.name !== name);
     persistWorkoutConfig(list);
 }
 
@@ -2182,7 +2355,13 @@ function bind() {
                 return;
             }
             if (ev.target.closest('#addEx')) {
-                addExercise();
+                openExerciseSheet(null);
+                return;
+            }
+            const exEdit = ev.target.closest('[data-ex-edit]');
+            if (exEdit) {
+                const ex = configuredExercises().find((e) => e.name === exEdit.dataset.exEdit);
+                if (ex) openExerciseSheet(ex);
                 return;
             }
 
@@ -2358,12 +2537,7 @@ function bind() {
         if (ev.target.matches('#weightInput') && ev.key === 'Enter') {
             ev.preventDefault();
             recordWeight(ev.target.value);
-            return;
         }
-        if (!ev.target.matches('#newEx')) return;
-        if (ev.key !== 'Enter') return;
-        ev.preventDefault();
-        addExercise();
     });
 
     document.addEventListener('visibilitychange', () => {
