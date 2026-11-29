@@ -29,7 +29,9 @@ import {
 } from './core/habit-config.mjs';
 import {
     canonicalName,
+    exerciseByName,
     normalizeExercises,
+    parseExerciseNumber,
     serializeExercises,
     stripUnitSuffix,
     updateExercise,
@@ -81,7 +83,7 @@ const ARROW_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 
 const $ = (id) => document.getElementById(id);
 
-/** 地址栏 → { page, name }；#h/<名字> 是单个习惯的月度统计页 */
+/** 地址栏 → { page, name }；#h/<名字> 是单个习惯的月度页，#w/<名字> 是单个动作的统计页 */
 function readHash() {
     const h = location.hash || '';
     if (h.startsWith('#h/')) {
@@ -93,6 +95,15 @@ function readHash() {
         }
         return { page: 'habit-stat', name };
     }
+    if (h.startsWith('#w/')) {
+        let name = h.slice(3);
+        try {
+            name = decodeURIComponent(name);
+        } catch {
+            /* 同上 */
+        }
+        return { page: 'workout-stat', name };
+    }
     if (h === '#workout') return { page: 'workout', name: '' };
     if (h === '#note') return { page: 'note', name: '' };
     if (h === '#stats') return { page: 'stats', name: '' };
@@ -103,7 +114,8 @@ const START = readHash();
 
 const state = {
     page: START.page,
-    habitName: START.name,
+    habitName: START.page === 'habit-stat' ? START.name : '',
+    exerciseName: START.page === 'workout-stat' ? START.name : '',
     today: todayISO(),
     cfg: null,
     repo: null,
@@ -120,6 +132,8 @@ const state = {
     woMonth: null,
     hstatMonth: null,
     hstatStreak: 'current',
+    wstatMonth: null,
+    wstatWeight: false,
     weightEditing: false,
     weightPick: null,
     noteEditing: false,
@@ -1498,7 +1512,8 @@ function renderWorkout() {
             (r, i) => `
       <div class="wrow">
         <div class="wrow-slide">
-          <span class="wname">${esc(r.name)}</span>
+          <button class="wname namebtn" data-ex-stat="${esc(r.name)}"
+                  aria-label="Stats for ${esc(r.name)}">${esc(r.name)}</button>
           ${
               r.type === 'simple'
                   ? `<input class="win s" data-i="${i}" data-k="reps"
@@ -1587,6 +1602,364 @@ function historyColumns(sessions) {
         }
     }
     return seen;
+}
+
+/* ───────────── 单个动作的统计页 ───────────── */
+
+function openExerciseStat(name) {
+    state.page = 'workout-stat';
+    state.exerciseName = name;
+    state.wstatMonth = null; // 默认本月
+    state.connectOpen = false;
+    location.hash = `#w/${encodeURIComponent(name)}`;
+    render();
+}
+
+function backToWorkout() {
+    state.page = 'workout';
+    state.exerciseName = '';
+    location.hash = '#workout';
+    render();
+}
+
+/** 配置里找不到（动作被删了）就从记录推一个类型出来，照常出图 */
+function resolveExercise(name) {
+    const exercises = configuredExercises();
+    const found = exerciseByName(exercises, name);
+    if (found) return found;
+
+    const hasWeight = state.sessions.some((s) =>
+        s.items.some(
+            (it) =>
+                canonicalName(exercises, it.name) === name && String(it.weight ?? '').trim(),
+        ),
+    );
+    return { name, type: hasWeight ? 'weighted' : 'simple', unit: '', aliases: [] };
+}
+
+/**
+ * 这个动作的历史：每天一条（同一天多条保留最后一条）。
+ * 抗阻动作取 [weight::]，单字段动作取 reps 开头的数字。
+ */
+function exerciseSeries(exercise) {
+    const exercises = configuredExercises();
+    const byDate = new Map();
+    for (const s of state.sessions) {
+        for (const it of s.items) {
+            if (canonicalName(exercises, it.name) !== exercise.name) continue;
+            const value =
+                exercise.type === 'weighted'
+                    ? Number.parseFloat(String(it.weight ?? '').replace(/kg/i, ''))
+                    : parseExerciseNumber(it.reps);
+            if (!Number.isFinite(value)) continue;
+            byDate.set(s.date, value);
+        }
+    }
+    return [...byDate.entries()]
+        .map(([date, value]) => ({ date, value }))
+        .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** 有数据的月份，从最早到本月 */
+function exerciseMonths(points) {
+    const cur = state.today.slice(0, 7);
+    let first = cur;
+    for (const p of points) {
+        const m = p.date.slice(0, 7);
+        if (m < first) first = m;
+    }
+
+    const out = [];
+    let [y, m] = first.split('-').map(Number);
+    for (let guard = 0; guard < 600; guard++) {
+        const key = `${y}-${String(m).padStart(2, '0')}`;
+        out.push(key);
+        if (key === cur) break;
+        m++;
+        if (m > 12) {
+            m = 1;
+            y++;
+        }
+    }
+    return out;
+}
+
+function dayNumber(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+}
+
+function monthEnd(month) {
+    const [y, m] = month.split('-').map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${month}-${String(last).padStart(2, '0')}`;
+}
+
+const fmtNum = (v) => String(Math.round(v * 10) / 10);
+
+/**
+ * 按日期画折线：横轴是真日期（有记录才有点），纵轴是值。
+ * second 是第二条线（体重），自己有独立的纵轴刻度，画成虚线。
+ */
+function chartSvg({ points, second, start, end, ticks, height = 118, label }) {
+    const W = 340;
+    const H = height;
+    const P = 10;
+    const BOTTOM = H - 16;
+    const span = Math.max(1, dayNumber(end) - dayNumber(start));
+    const x = (date) => P + ((dayNumber(date) - dayNumber(start)) / span) * (W - P * 2);
+
+    const scaleOf = (list) => {
+        const vs = list.map((p) => p.value);
+        const min = Math.min(...vs);
+        const max = Math.max(...vs);
+        const pad = (max - min || Math.max(1, Math.abs(max) * 0.15)) * 0.18;
+        return { min: min - pad, max: max + pad };
+    };
+    const y = (v, s) => BOTTOM - ((v - s.min) / (s.max - s.min)) * (BOTTOM - P);
+    const path = (list, s) =>
+        list
+            .map(
+                (p, i) =>
+                    `${i === 0 ? 'M' : 'L'}${x(p.date).toFixed(1)} ${y(p.value, s).toFixed(1)}`,
+            )
+            .join(' ');
+
+    let body = '';
+    if (points.length > 0) {
+        const s = scaleOf(points);
+        const line = path(points, s);
+        if (points.length > 1) {
+            body += `<path class="warea" d="${line} L${x(points.at(-1).date).toFixed(1)} ${BOTTOM} L${x(
+                points[0].date,
+            ).toFixed(1)} ${BOTTOM} Z"/>`;
+        }
+        body += `<path class="wline" d="${line}"/>`;
+        // 点太密时只留最后一个，免得年度图糊成一团
+        const dots = points.length <= 60 ? points : points.slice(-1);
+        body += dots
+            .map(
+                (p) =>
+                    `<circle class="wdot" cx="${x(p.date).toFixed(1)}" cy="${y(
+                        p.value,
+                        s,
+                    ).toFixed(1)}" r="2.2"/>`,
+            )
+            .join('');
+        const last = points.at(-1);
+        body += `<circle class="wdot" cx="${x(last.date).toFixed(1)}" cy="${y(
+            last.value,
+            s,
+        ).toFixed(1)}" r="3.6"/>`;
+    }
+
+    if (second && second.length > 0) {
+        const s2 = scaleOf(second);
+        body += `<path class="wline2" d="${path(second, s2)}"/>`;
+        body += second
+            .map(
+                (p) =>
+                    `<circle class="wdot2" cx="${x(p.date).toFixed(1)}" cy="${y(
+                        p.value,
+                        s2,
+                    ).toFixed(1)}" r="1.8"/>`,
+            )
+            .join('');
+    }
+
+    const tickHtml = ticks
+        .map(
+            (t) =>
+                `<text class="ctick" x="${x(t.date).toFixed(1)}" y="${H - 3}" text-anchor="${
+                    t.anchor ?? 'middle'
+                }">${esc(t.label)}</text>`,
+        )
+        .join('');
+
+    return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(
+        label,
+    )}">${body}${tickHtml}</svg>`;
+}
+
+function renderWorkoutStat() {
+    const exercise = resolveExercise(state.exerciseName);
+    const points = exerciseSeries(exercise);
+    const isSimple = exercise.type === 'simple';
+    const unit = isSimple ? exercise.unit : 'kg';
+
+    const months = exerciseMonths(points);
+    let month = state.wstatMonth && months.includes(state.wstatMonth)
+        ? state.wstatMonth
+        : state.today.slice(0, 7);
+    if (!months.includes(month)) month = months.at(-1);
+    state.wstatMonth = month;
+    const [my] = month.split('-').map(Number);
+
+    const weightsOn = isSimple && state.wstatWeight;
+    const weight = weightsOn ? weightPoints() : null;
+
+    const monthLabel = `${MONTH[Number(month.slice(5, 7)) - 1]}${
+        my === Number(state.today.slice(0, 4)) ? '' : ` ${my}`
+    }`;
+
+    const monthCard = (() => {
+        const list = points.filter((p) => p.date.startsWith(month));
+        const monthWeight = weightsOn
+            ? weight.filter((p) => p.date.startsWith(month))
+            : null;
+        const sum = list.reduce((a, p) => a + p.value, 0);
+        const caption = list.length
+            ? `${list.length} ${list.length === 1 ? 'session' : 'sessions'} · ${fmtNum(sum)}${unit}`
+            : 'No records this month';
+        const days = Number(monthEnd(month).slice(8));
+        const ticks = [1, 10, 20, days]
+            .filter((d, i, arr) => d <= days && arr.indexOf(d) === i)
+            .map((d, i, arr) => ({
+                date: `${month}-${String(d).padStart(2, '0')}`,
+                label: String(d),
+                anchor: i === 0 ? 'start' : i === arr.length - 1 ? 'end' : 'middle',
+            }));
+        const idx = months.indexOf(month);
+
+        return `
+      <div class="card weightcard">
+        <div class="weighthead">
+          <span class="wlabel">Monthly</span>
+          <div class="womonth">
+            <button class="wobtn" data-wmon="-1" aria-label="Previous month"${
+                idx <= 0 ? ' disabled' : ''
+            }>‹</button>
+            <span class="wolabel">${monthLabel}</span>
+            <button class="wobtn" data-wmon="1" aria-label="Next month"${
+                idx >= months.length - 1 ? ' disabled' : ''
+            }>›</button>
+          </div>
+        </div>
+        <div class="weightbody">
+          ${
+              list.length
+                  ? chartSvg({
+                        points: list,
+                        second: monthWeight,
+                        start: `${month}-01`,
+                        end: monthEnd(month),
+                        ticks,
+                        label: `${exercise.name}, ${monthLabel}`,
+                    })
+                  : '<div class="empty">No records this month</div>'
+          }
+          ${weightsOn && list.length ? legendHtml({ unit, points: list, second: monthWeight }) : ''}
+          <div class="wcaption">${caption}</div>
+        </div>
+      </div>`;
+    })();
+
+    const year = month.slice(0, 4);
+    const yearCard = (() => {
+        const list = points.filter((p) => p.date.startsWith(year));
+        const yearWeight = weightsOn ? weight.filter((p) => p.date.startsWith(year)) : null;
+        const sum = list.reduce((a, p) => a + p.value, 0);
+        const caption = list.length
+            ? `${list.length} ${list.length === 1 ? 'session' : 'sessions'} · ${fmtNum(sum)}${unit}`
+            : 'No records this year';
+        const ticks = [1, 4, 7, 10].map((m, i) => ({
+            date: `${year}-${String(m).padStart(2, '0')}-01`,
+            label: MONTH[m - 1],
+            anchor: i === 0 ? 'start' : 'middle',
+        }));
+
+        return `
+      <div class="card weightcard" style="margin-top:10px">
+        <div class="weighthead">
+          <span class="wlabel">Year · ${year}</span>
+        </div>
+        <div class="weightbody">
+          ${
+              list.length
+                  ? chartSvg({
+                        points: list,
+                        second: yearWeight,
+                        start: `${year}-01-01`,
+                        end: `${year}-12-31`,
+                        ticks,
+                        height: 126,
+                        label: `${exercise.name}, ${year}`,
+                    })
+                  : '<div class="empty">No records this year</div>'
+          }
+          ${weightsOn && list.length ? legendHtml({ unit, points: list, second: yearWeight }) : ''}
+          <div class="wcaption">${caption}</div>
+        </div>
+      </div>`;
+    })();
+
+    const allTimeCard = (() => {
+        const first = points[0]?.date ?? state.today;
+        const last = points.at(-1)?.date ?? state.today;
+        const caption = points.length
+            ? `${points.length} sessions · ${fmtNum(points[0].value)} → ${fmtNum(
+                  points.at(-1).value,
+              )}kg`
+            : 'No records yet';
+        const ticks = [
+            { date: first, label: shortDate(first), anchor: 'start' },
+            { date: last, label: shortDate(last), anchor: 'end' },
+        ];
+        return `
+      <div class="card weightcard">
+        <div class="weighthead">
+          <span class="wlabel">All time</span>
+        </div>
+        <div class="weightbody">
+          ${
+              points.length
+                  ? chartSvg({
+                        points,
+                        start: first,
+                        end: last === first ? shiftDate(first, 1) : last,
+                        ticks,
+                        height: 132,
+                        label: `${exercise.name}, all time`,
+                    })
+                  : '<div class="empty">No records yet</div>'
+          }
+          <div class="wcaption">${caption}</div>
+        </div>
+      </div>`;
+    })();
+
+    $('view').innerHTML = `
+      <div class="pushhead">
+        <button class="backbtn" id="backWorkout" aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>
+        </button>
+        <span class="pushtitle">${esc(exercise.name)}</span>
+        ${
+            isSimple
+                ? `<button class="kgbtn" id="wstatWeight" aria-pressed="${weightsOn}"
+                           aria-label="Toggle bodyweight line">kg</button>`
+                : '<span class="pushspacer"></span>'
+        }
+      </div>
+      ${isSimple ? monthCard + yearCard : allTimeCard}
+    `;
+}
+
+function legendHtml({ unit, points, second }) {
+    const range = (list) => {
+        if (!list || list.length === 0) return '';
+        const vs = list.map((p) => p.value);
+        const min = Math.min(...vs);
+        const max = Math.max(...vs);
+        return min === max ? fmtNum(min) : `${fmtNum(min)}–${fmtNum(max)}`;
+    };
+    const parts = [];
+    const r1 = range(points);
+    if (r1) parts.push(`<span><i class="sw sw1"></i>${esc(unit || 'value')} · ${r1}</span>`);
+    const r2 = range(second);
+    if (r2) parts.push(`<span><i class="sw sw2"></i>kg · ${r2}</span>`);
+    return `<div class="elegend">${parts.join('')}</div>`;
 }
 
 /** 把某一天的训练行整块替换（同一天重复保存 = 覆盖） */
@@ -2238,11 +2611,13 @@ function renderHeader() {
           ? 'Habits'
           : state.page === 'habit-stat'
             ? state.habitName
-            : state.page === 'workout'
-              ? 'Workout'
-              : state.page === 'stats'
-                ? 'Stats'
-                : 'Note';
+            : state.page === 'workout-stat'
+              ? state.exerciseName
+              : state.page === 'workout'
+                ? 'Workout'
+                : state.page === 'stats'
+                  ? 'Stats'
+                  : 'Note';
     $('pageTitle').textContent = title;
     document.title = title;
 }
@@ -2277,9 +2652,10 @@ function renderStatus() {
 }
 
 function applyShell() {
-    // 习惯月度页是"推进去"的一层：顶栏和底部 Tab 都让位给返回键 + 习惯名；
-    // 从月度页打开设置时，设置页仍是普通页面，外壳要回来
-    const pushed = state.page === 'habit-stat' && !state.connectOpen;
+    // 习惯月度页 / 动作统计页是"推进去"的一层：顶栏和底部 Tab 都让位给返回键 + 名字；
+    // 从这些页打开设置时，设置页仍是普通页面，外壳要回来
+    const pushed =
+        (state.page === 'habit-stat' || state.page === 'workout-stat') && !state.connectOpen;
     const editingNote =
         !state.connectOpen && state.page === 'note' && state.noteEditing;
     $('topbar').style.display = pushed ? 'none' : '';
@@ -2293,6 +2669,7 @@ function render() {
     if (state.connectOpen) renderConnect();
     else if (state.page === 'habit') renderHabits();
     else if (state.page === 'habit-stat') renderHabitStat();
+    else if (state.page === 'workout-stat') renderWorkoutStat();
     else if (state.page === 'workout') renderWorkout();
     else if (state.page === 'stats') renderStats();
     else renderNote();
@@ -2518,6 +2895,36 @@ function bind() {
             return;
         }
 
+        if (state.page === 'workout-stat') {
+            if (ev.target.closest('#backWorkout')) {
+                backToWorkout();
+                return;
+            }
+            if (ev.target.closest('#wstatWeight')) {
+                state.wstatWeight = !state.wstatWeight;
+                renderWorkoutStat();
+                return;
+            }
+            const wm = ev.target.closest('[data-wmon]');
+            if (wm && !wm.disabled) {
+                const sums = exerciseMonths(
+                    exerciseSeries(resolveExercise(state.exerciseName)),
+                );
+                const i = sums.indexOf(state.wstatMonth) + Number(wm.dataset.wmon);
+                if (sums[i]) {
+                    state.wstatMonth = sums[i];
+                    renderWorkoutStat();
+                }
+            }
+            return;
+        }
+
+        const exStat = ev.target.closest('[data-ex-stat]');
+        if (exStat) {
+            openExerciseStat(exStat.dataset.exStat);
+            return;
+        }
+
         const wo = ev.target.closest('[data-wo]');
         if (wo && !wo.disabled) {
             const months = workoutMonths();
@@ -2588,9 +2995,12 @@ function bind() {
 
     window.addEventListener('hashchange', () => {
         const { page, name } = readHash();
-        if (page === state.page && name === state.habitName && !state.connectOpen) return;
+        const current = page === 'workout-stat' ? state.exerciseName : state.habitName;
+        if (page === state.page && name === current && !state.connectOpen) return;
         state.page = page;
-        state.habitName = name;
+        state.habitName = page === 'habit-stat' ? name : '';
+        if (page === 'workout-stat' && name !== state.exerciseName) state.wstatMonth = null;
+        state.exerciseName = page === 'workout-stat' ? name : '';
         state.connectOpen = false;
         state.noteEditing = false;
         render();

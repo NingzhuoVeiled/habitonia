@@ -9,6 +9,7 @@ import {
     serializeExercises,
     stripUnitSuffix,
     withUnitSuffix,
+    parseExerciseNumber,
 } from '../web/core/workout-config.mjs';
 
 /* ───────────── 读配置 ───────────── */
@@ -69,6 +70,17 @@ test('withUnitSuffix 补单位，已经带了就不重复', () => {
 test('单位里的正则特殊字符按字面处理', () => {
     assert.equal(stripUnitSuffix('5m/s', 'm/s'), '5');
     assert.equal(withUnitSuffix('5', 'm/s'), '5m/s');
+});
+
+test('parseExerciseNumber 取开头的数字，带单位也认', () => {
+    assert.equal(parseExerciseNumber('5km'), 5);
+    assert.equal(parseExerciseNumber('30 min'), 30);
+    assert.equal(parseExerciseNumber('0.5h'), 0.5);
+    assert.equal(parseExerciseNumber('5x5'), 5);
+    assert.equal(parseExerciseNumber(' 12 '), 12);
+    assert.equal(parseExerciseNumber(''), null);
+    assert.equal(parseExerciseNumber('abc'), null);
+    assert.equal(parseExerciseNumber(null), null);
 });
 
 /* ───────────── 名字解析 ───────────── */

@@ -27,6 +27,14 @@ export function withUnitSuffix(value, unit) {
     return v.toLowerCase().endsWith(u.toLowerCase()) ? v : `${v}${u}`;
 }
 
+/** 单字段动作的值 → 折线图用的数字。"5km" / "30 min" → 5 / 30；认不出来返回 null。 */
+export function parseExerciseNumber(text) {
+    const m = String(text ?? '').trim().match(/^(-?\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    const v = Number(m[1]);
+    return Number.isFinite(v) ? v : null;
+}
+
 export function normalizeExercises(list) {
     if (!Array.isArray(list)) return [];
     const out = [];

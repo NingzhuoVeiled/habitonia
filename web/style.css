@@ -645,6 +645,18 @@ table.history td:last-child {
     font-size: 15px;
 }
 
+/* 动作名现在可点：按下进这个动作的统计页 */
+.namebtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    padding: 0;
+    cursor: pointer;
+}
+
 .win {
     appearance: none;
     -webkit-appearance: none;
@@ -1193,6 +1205,29 @@ table.history td:last-child {
     flex: 0 0 auto;
     width: 36px;
     height: 36px;
+}
+
+/* 动作统计页右上角：体重叠加开关 */
+.kgbtn {
+    appearance: none;
+    border: 0;
+    background: var(--bg);
+    color: var(--muted);
+    width: 38px;
+    height: 38px;
+    margin-right: -4px;
+    padding: 0;
+    border-radius: 50%;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.kgbtn[aria-pressed='true'] {
+    background: var(--accent);
+    color: #fff;
 }
 
 /* 标题真正居中：按钮和占位各占一边 */
@@ -1943,6 +1978,55 @@ table.history td:last-child {
 
 .wchart .wdot {
     fill: var(--accent);
+}
+
+/* 叠加的体重线：虚线 + 自己独立的纵轴刻度，颜色和主数据分开 */
+.wchart .wline2 {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.4;
+    stroke-dasharray: 4 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    opacity: 0.9;
+}
+
+.wchart .wdot2 {
+    fill: var(--muted);
+}
+
+.wchart .ctick {
+    font-size: 10px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.elegend {
+    display: flex;
+    gap: 14px;
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.elegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.elegend .sw {
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.elegend .sw1 {
+    background: var(--accent);
+}
+
+.elegend .sw2 {
+    background: var(--muted);
 }
 
 .wcaption {
