@@ -65,6 +65,17 @@ function normalizeLauncher(value) {
     return parseLauncher(value);
 }
 
+/** 按名字（含别名）找习惯定义；配置里写的是老名字也能命中 */
+export function findHabitByName(habits, name) {
+    const wanted = String(name ?? '').trim();
+    if (!wanted) return null;
+    const list = Array.isArray(habits) ? habits : [];
+    return (
+        list.find((h) => [h?.name, ...(h?.aliases ?? [])].includes(wanted)) ??
+        null
+    );
+}
+
 /**
  * 更新一个习惯的定义字段。改名时把旧名字补进 aliases，
  * 空字段直接删掉，habit 本身不被修改。

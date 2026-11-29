@@ -6,6 +6,7 @@ import {
     parseLauncher,
     habitMetaLines,
     updateHabit,
+    findHabitByName,
 } from '../web/core/habit-config.mjs';
 
 /* ───────────── 顺序 ───────────── */
@@ -61,6 +62,26 @@ test('habitMetaLines 去掉 annotation 的 markdown 记号，只取第一行', (
 test('habitMetaLines 空习惯返回空数组', () => {
     assert.deepEqual(habitMetaLines({}), []);
     assert.deepEqual(habitMetaLines({ minimum: '  ', launcher: [], annotation: '  ' }), []);
+});
+
+/* ───────────── 按名字找定义 ───────────── */
+
+test('findHabitByName 认得别名和首尾空格', () => {
+    const habits = [
+        { name: 'workout', aliases: ['exercise'] },
+        { name: 'read' },
+    ];
+    assert.equal(findHabitByName(habits, 'workout')?.name, 'workout');
+    assert.equal(findHabitByName(habits, 'exercise')?.name, 'workout');
+    assert.equal(findHabitByName(habits, ' read ')?.name, 'read');
+});
+
+test('findHabitByName 找不到或名字为空返回 null', () => {
+    const habits = [{ name: 'read' }];
+    assert.equal(findHabitByName(habits, 'run'), null);
+    assert.equal(findHabitByName(habits, ''), null);
+    assert.equal(findHabitByName(habits, null), null);
+    assert.equal(findHabitByName(null, 'read'), null);
 });
 
 /* ───────────── 更新习惯定义 ───────────── */
