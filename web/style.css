@@ -53,7 +53,7 @@ body {
     margin: 0 auto;
     min-height: 100dvh;
     padding: calc(env(safe-area-inset-top) + 10px) 16px
-        calc(env(safe-area-inset-bottom) + 16px);
+        calc(env(safe-area-inset-bottom) + 76px);
     display: flex;
     flex-direction: column;
 }
@@ -62,106 +62,164 @@ body {
 
 .topbar {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
+    justify-content: space-between;
     gap: 12px;
-    min-height: 44px;
+    min-height: 40px;
+    padding: 2px 0 14px;
 }
 
-.seg {
-    display: inline-flex;
-    padding: 2px;
-    background: var(--sep);
-    border-radius: 9px;
+.datebtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    padding: 0;
+    min-width: 0;
+    max-width: 100%;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+/* 日期后面一个小箭头，提示点开是 Stats；Stats 页用 ‹ 返回，不再画箭头 */
+.datebtn::after {
+    content: '';
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-left: 7px;
+    border-right: 1.8px solid var(--muted);
+    border-bottom: 1.8px solid var(--muted);
+    transform: translateY(-2px) rotate(45deg);
+    vertical-align: middle;
+}
+
+.datebtn[data-stats="true"]::after {
+    display: none;
+}
+
+.topactions {
     flex: 0 0 auto;
-    margin-top: 4px;
+    display: flex;
+    align-items: center;
+    gap: 2px;
 }
 
-.seg button {
+.iconbtn {
     appearance: none;
     border: 0;
     background: transparent;
     color: var(--muted);
-    font: inherit;
-    font-size: 14px;
-    font-weight: 600;
-    padding: 5px 12px;
-    border-radius: 7px;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-}
-
-/* 320–360 这种窄屏：顶栏的三个块要一起收一点，否则日期会贴边 */
-@media (max-width: 360px) {
-    .seg button {
-        padding: 5px 9px;
-    }
-
-    .notebtn {
-        margin-left: 8px;
-    }
-
-    .date {
-        font-size: 15px;
-    }
-}
-
-.seg button[aria-selected="true"] {
-    background: var(--card);
-    color: var(--text);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-}
-
-/* 笔记入口：和分段控件隔开，独立一颗 */
-.notebtn {
-    appearance: none;
-    border: 0;
-    flex: 0 0 auto;
     width: 34px;
     height: 34px;
-    margin: 4px 0 0 12px;
     padding: 0;
     border-radius: 50%;
-    background: transparent;
-    color: var(--muted);
     display: grid;
     place-items: center;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
 }
 
-.notebtn svg {
-    width: 19px;
-    height: 19px;
+.iconbtn svg {
+    width: 20px;
+    height: 20px;
 }
 
-.notebtn[aria-pressed="true"] {
+.iconbtn[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+
+/* 同步状态：一个小圆点，点开进设置看完整文字 */
+.syncdot {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.syncdot::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.15s ease;
+}
+
+.syncdot[data-tone="idle"]::before {
+    background: var(--faint);
+}
+
+.syncdot[data-tone="warn"]::before {
+    background: #ff9f0a;
+}
+
+.syncdot[data-tone="error"]::before {
+    background: #ff3b30;
+}
+
+/* ── 底部 Tab ── */
+
+.tabbar {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    z-index: 40;
+    width: 100%;
+    max-width: 480px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
     background: var(--card);
-    color: var(--text);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    border-top: 1px solid var(--sep);
 }
 
-.headline {
-    flex: 1 1 auto;
-    min-width: 0;
-    text-align: right;
-}
-
-.date {
-    font-size: 17px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    white-space: nowrap;
-    /* 窄屏上宁可省略也不能把整页顶宽 —— 一旦横向滚动，底部抽屉会被推出屏幕 */
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.sub {
-    font-size: 13px;
+.tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
     color: var(--muted);
-    font-variant-numeric: tabular-nums;
-    margin-top: 2px;
-    white-space: nowrap;
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 54px;
+    padding: 0;
+    cursor: pointer;
+    transition: color 0.15s ease;
+}
+
+.tab svg {
+    width: 21px;
+    height: 21px;
+}
+
+.tab span {
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+.tab[aria-current="page"] {
+    color: var(--accent);
 }
 
 /* ── 进度条 ── */
@@ -170,7 +228,6 @@ body {
     height: 4px;
     border-radius: 2px;
     background: var(--sep);
-    margin: 12px 0 18px;
     overflow: hidden;
 }
 
@@ -183,8 +240,24 @@ body {
     transition: width 0.28s cubic-bezier(0.34, 1.36, 0.64, 1);
 }
 
-.progress.hidden {
-    visibility: hidden;
+/* Habits 页顶部的 0/4 + 进度条 */
+.habitbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 2px 14px;
+}
+
+.habitbar .progress {
+    flex: 1 1 auto;
+}
+
+.habitcount {
+    flex: 0 0 auto;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
 }
 
 /* ── 列表卡片 ── */
@@ -233,9 +306,18 @@ body {
     transition: opacity 0.15s ease;
 }
 
-.row .subnote {
+/* 习惯定义：最小要求、启动步骤、批注，按 - 列表逐行显示 */
+.row .habitmeta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
     font-size: 12px;
+    line-height: 1.35;
     color: var(--muted);
+}
+
+.row .metaline {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -630,6 +712,21 @@ table.history td:last-child {
     color: var(--muted);
 }
 
+.statusline {
+    margin: 0;
+    padding: 0 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.settingshead {
+    padding: 0 2px 8px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
 /* ── 空态 ── */
 
 .empty {
@@ -864,6 +961,33 @@ table.history td:last-child {
     background: var(--sep);
 }
 
+/* Last 7 days 标题 + 年视图入口 */
+.rangehead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 22px 0 8px;
+    padding-left: 4px;
+}
+
+.rangehead .section {
+    margin: 0;
+    padding-left: 0;
+}
+
+.yearlink {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 0;
+    cursor: pointer;
+}
+
 .hatedit {
     appearance: none;
     border: 0;
@@ -875,24 +999,7 @@ table.history td:last-child {
     cursor: pointer;
 }
 
-.habitinput {
-    flex: 1 1 auto;
-    min-width: 0;
-    border: 0;
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 16px;
-    padding: 8px 10px;
-    border-radius: 8px;
-    outline: none;
-}
-
 /* ── 统计页 ── */
-
-.date {
-    cursor: pointer;
-}
 
 .hcard {
     margin-bottom: 14px;
@@ -1003,6 +1110,25 @@ table.history td:last-child {
 .backbtn svg {
     width: 24px;
     height: 24px;
+}
+
+.inforbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin-right: -8px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.inforbtn svg {
+    width: 22px;
+    height: 22px;
 }
 
 .pushspacer {
@@ -1484,6 +1610,101 @@ table.history td:last-child {
     pointer-events: none;
 }
 
+/* 编辑习惯定义的 sheet：字段竖排，textarea 可以拉着改高度 */
+.editsheet,
+.aboutsheet {
+    max-height: 82vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.sheetfield {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.sheetfield > span {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.sheetfield input,
+.sheetfield textarea {
+    width: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.4;
+    padding: 10px 12px;
+    resize: vertical;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.sheetfield input::placeholder,
+.sheetfield textarea::placeholder {
+    color: var(--faint);
+}
+
+.formerror {
+    min-height: 16px;
+    margin: 8px 2px 0;
+    font-size: 12.5px;
+    color: #ff3b30;
+}
+
+/* 月度页的 About：最小要求 / 启动步骤 / 完整批注 */
+.aboutrow {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.aboutlabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.aboutvalue {
+    font-size: 16px;
+}
+
+.aboutblock {
+    margin-top: 18px;
+}
+
+.aboutblock > .aboutlabel {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.launcherlist {
+    margin: 0;
+    padding-left: 22px;
+    font-size: 15px;
+    line-height: 1.45;
+}
+
+.launcherlist li {
+    margin: 4px 0;
+}
+
+.prose.aboutmd {
+    padding: 0;
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+
 /* ── 体重 ── */
 
 .weightcard {
@@ -1631,14 +1852,39 @@ table.history td:last-child {
 }
 
 .wocell {
-    display: grid;
-    place-items: center;
-    min-height: 34px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 46px;
     border-radius: 9px;
     font-size: 12.5px;
     font-weight: 600;
     color: var(--faint);
     font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+/* 日期下面的体重：比日期大一号；没体重的日子也占住这一行，日期才对得齐 */
+.woweight {
+    min-height: 15px;
+    font-size: clamp(12px, 3.6vw, 14.5px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+}
+
+.wocell.l1 .woweight,
+.wocell.l2 .woweight,
+.wocell.l3 .woweight,
+.wocell.l4 .woweight {
+    color: var(--text);
+}
+
+.wocell.l5 .woweight {
+    color: #fff;
 }
 
 .wocell.l1 {
@@ -1732,6 +1978,33 @@ table.history td:last-child {
     font-size: 16px;
 }
 
+/* 设置里的排序箭头：比删除按钮窄，避免挤掉名字 */
+.orderbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    line-height: 1;
+    width: 26px;
+    height: 34px;
+    padding: 0;
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.orderbtn svg {
+    width: 18px;
+    height: 18px;
+}
+
+.orderbtn:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
 .exdel {
     appearance: none;
     border: 0;
@@ -1817,8 +2090,9 @@ table.history td:last-child {
 /* ── 强调色（设置里的色块） ── */
 
 .swatches {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    justify-items: center;
     gap: 12px;
     padding: 14px 16px;
 }
@@ -1843,18 +2117,6 @@ table.history td:last-child {
 }
 
 /* ── 连接设置 ── */
-
-.pillbtn {
-    appearance: none;
-    border: 0;
-    background: var(--sep);
-    color: var(--muted);
-    font: inherit;
-    font-size: 11.5px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    cursor: pointer;
-}
 
 .setup {
     padding: 2px 0;
@@ -1914,14 +2176,6 @@ table.history td:last-child {
 }
 
 /* ── 底栏 ── */
-
-.foot {
-    margin-top: auto;
-    padding-top: 22px;
-    text-align: center;
-    font-size: 12px;
-    color: var(--muted);
-}
 
 .pill {
     display: inline-block;

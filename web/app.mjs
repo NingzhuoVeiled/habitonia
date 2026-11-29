@@ -16,6 +16,12 @@ import {
 import { loadDev } from './dev-data.mjs';
 import { createRepo, repoFromConfig, memStorage } from './sync.mjs';
 import { esc, mdToHtml } from './core/markdown.mjs';
+import {
+    habitMetaLines,
+    moveItem,
+    parseLauncher,
+    updateHabit,
+} from './core/habit-config.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -37,6 +43,12 @@ const ACCENTS = [
     ['Pink', '#ff2d55'],
     ['Orange', '#ff9f0a'],
     ['Graphite', '#636366'],
+    ['Red', '#ff3b30'],
+    ['Indigo', '#5856d6'],
+    ['Cyan', '#32ade6'],
+    ['Brown', '#a2845e'],
+    ['Slate', '#64748b'],
+    ['Magenta', '#c026d3'],
 ];
 
 const DEFAULT_EXERCISES = [
@@ -47,6 +59,12 @@ const DEFAULT_EXERCISES = [
     'Lateral Raise',
     'Hanging Leg Raise',
 ];
+
+/* 设置里的排序箭头：文字箭头在不同系统上粗细不一，用 SVG 保证一样粗 */
+const ARROW_UP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>`;
+const ARROW_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 
 const $ = (id) => document.getElementById(id);
 
@@ -90,7 +108,6 @@ const state = {
     hstatMonth: null,
     hstatStreak: 'current',
     weightEditing: false,
-    editingHabit: null,
     weightPick: null,
     noteEditing: false,
     connectOpen: false,
@@ -227,7 +244,7 @@ async function loadLive(cfg) {
     const repo = repoFromConfig(cfg, {
         onStatus: (s) => {
             state.status = s;
-            if (!state.connectOpen) renderFoot();
+            if (!state.connectOpen) renderStatus();
         },
     });
 
@@ -388,7 +405,7 @@ function saveState(habit, mood, note) {
     state.repo.set(path, text);
     refreshDerived();
     renderHabits();
-    renderFoot();
+    renderStatus();
 }
 
 function openStateSheet(habit) {
@@ -558,8 +575,6 @@ async function openStats() {
 function renderStats() {
     if (state.habits.length === 0) {
         $('view').innerHTML = '<div class="card"><div class="empty">No habits</div></div>';
-        $('progress').classList.add('hidden');
-        $('sub').textContent = '';
         return;
     }
 
@@ -616,8 +631,6 @@ function renderStats() {
         .join('');
 
     $('view').innerHTML = cards;
-    $('progress').classList.add('hidden');
-    $('sub').textContent = '';
 }
 
 /* ───────────── 单个习惯的月度页 ───────────── */
@@ -701,7 +714,7 @@ function saveHabitDay(habit, date, { done, missed = false, mood, note }) {
     refreshDerived();
     if (state.page === 'habit-stat') renderHabitStat();
     else renderHabits();
-    renderFoot();
+    renderStatus();
 }
 
 /** 点日历格子：改这一天的完成状态、状态表情和心得 */
@@ -862,6 +875,12 @@ function renderHabitStat() {
     const isBest = state.hstatStreak === 'best';
     const streak = isBest ? habitBestStreak(habit) : habitStreak(habit);
     const total = habitTotalDays(habit);
+    const hasMeta =
+        !!String(habit.minimum ?? '').trim() ||
+        !!String(habit.annotation ?? '').trim() ||
+        (Array.isArray(habit.launcher)
+            ? habit.launcher.length > 0
+            : parseLauncher(habit.launcher).length > 0);
 
     // 这个月的打卡 / 状态 / 心得，从新到旧
     const items = [];
@@ -897,7 +916,17 @@ function renderHabitStat() {
                stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>
         </button>
         <span class="pushtitle">${esc(habit.name)}</span>
-        <span class="pushspacer"></span>
+        ${
+            hasMeta
+                ? `<button class="inforbtn" id="openHabitAbout" aria-label="About this habit">
+                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                          stroke-linecap="round" stroke-linejoin="round">
+                       <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/>
+                       <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/>
+                     </svg>
+                   </button>`
+                : '<span class="pushspacer"></span>'
+        }
       </div>
 
       <div class="card hcalcard">
@@ -946,10 +975,58 @@ function renderHabitStat() {
       </div>
     `;
 
-    $('progress').classList.add('hidden');
-    $('sub').textContent = '';
 }
 
+/** 月度页右上角的 About：最小要求 / 启动步骤 / 完整批注 */
+function openHabitAbout(habit) {
+    const host = $('overlay');
+    if (!host) return;
+    host.replaceChildren();
+
+    const minimum = String(habit.minimum ?? '').trim();
+    const launcher = Array.isArray(habit.launcher)
+        ? habit.launcher
+        : parseLauncher(habit.launcher);
+    const annotation = String(habit.annotation ?? '').trim();
+
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = `
+      <div class="sheet aboutsheet" role="dialog" aria-label="About ${esc(habit.name)}">
+        <div class="sheet-title">${esc(habit.name)}</div>
+        <div class="sheet-sub">How to start</div>
+        ${
+            minimum
+                ? `<div class="aboutrow"><span class="aboutlabel">Minimum</span><span class="aboutvalue">${esc(minimum)}</span></div>`
+                : ''
+        }
+        ${
+            launcher.length
+                ? `<div class="aboutblock"><div class="aboutlabel">Launcher</div>
+                     <ol class="launcherlist">${launcher
+                         .map((step) => `<li>${esc(step)}</li>`)
+                         .join('')}</ol>
+                   </div>`
+                : ''
+        }
+        ${
+            annotation
+                ? `<div class="aboutblock"><div class="aboutlabel">Annotation</div>
+                     <div class="prose aboutmd">${mdToHtml(annotation)}</div>
+                   </div>`
+                : ''
+        }
+        <div class="sheet-actions">
+          <button class="editbtn" id="closeAbout">Close</button>
+        </div>
+      </div>`;
+
+    const close = () => wrap.remove();
+    wrap.addEventListener('click', (ev) => {
+        if (ev.target.closest('#closeAbout') || ev.target === wrap) close();
+    });
+    host.appendChild(wrap);
+}
 
 function renderHabits() {
     const habits = state.habits;
@@ -964,7 +1041,9 @@ function renderHabits() {
                 (t) => h.numeric && t.key === (h.valueKey ?? 'weight'),
             )?.value;
 
-            const note = noteOf(h).trim();
+            // 行副标题是习惯自己的定义：最小要求、启动步骤、批注，
+            // 按顺序显示成 - 列表；今天的心情 note 留在月度页的日志里
+            const meta = habitMetaLines(h);
             // 今天在月度页被标成"未完成"：圆点显示成 ✗（只是展示，点一下仍是打卡）
             const missed = !!e?.skipped && !on;
             // 右边只做展示；行里除了圆点都通到月度页
@@ -981,7 +1060,13 @@ function renderHabits() {
             }</span>
           <span class="names">
             <span class="name">${esc(h.name)}</span>
-            ${note ? `<span class="subnote">${esc(note)}</span>` : ''}
+            ${
+                meta.length
+                    ? `<span class="habitmeta">${meta
+                          .map((line) => `<span class="metaline">- ${esc(line)}</span>`)
+                          .join('')}</span>`
+                    : ''
+            }
           </span>
           ${value ? `<span class="val">${esc(value)}</span>` : ''}
           ${badge}
@@ -1018,15 +1103,19 @@ function renderHabits() {
         })
         .join('');
 
+    const pct = total ? (done / total) * 100 : 0;
     $('view').innerHTML = `
+      <div class="habitbar">
+        <span class="habitcount">${done} / ${total}</span>
+        <div class="progress"><i style="width:${pct}%"></i></div>
+      </div>
       <div class="card">${rows}</div>
-      <div class="section">Last 7 days</div>
+      <div class="rangehead">
+        <span class="section">Last 7 days</span>
+        <button class="yearlink" data-open-stats>Year ›</button>
+      </div>
       <div class="card">${weekHead}${weekRows}</div>
     `;
-
-    $('progress').classList.remove('hidden');
-    $('bar').style.width = total ? `${(done / total) * 100}%` : '0%';
-    $('sub').textContent = `${done} / ${total}`;
 }
 
 function toggleHabit(name) {
@@ -1065,7 +1154,7 @@ function toggleHabit(name) {
     state.repo.set(path, text);
     refreshDerived();
     renderHabits();
-    renderFoot();
+    renderStatus();
 
     // 每完成一个习惯，就单独问一次它的状态
     if (turningOn) openStateSheet(habit);
@@ -1263,7 +1352,7 @@ function recordWeight(value) {
     state.weightEditing = false;
     state.weightPick = null;
     renderWorkout();
-    renderFoot();
+    renderStatus();
 }
 
 /* ───────────── 训练月度热力图 ───────────── */
@@ -1305,6 +1394,8 @@ function renderTrainingCard() {
     const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; // 周一开始
     const counts = sessionCounts(month);
     const max = Math.max(1, ...counts.values());
+    // 体重记在 habit 月文件的 [weight::] 上；和训练同一天时一起显示
+    const weights = new Map(weightPoints().map((p) => [p.date, p.value]));
 
     const cells = [];
     for (let i = 0; i < lead; i++) cells.push('<span class="wocell"></span>');
@@ -1321,7 +1412,12 @@ function renderTrainingCard() {
         ]
             .filter(Boolean)
             .join(' ');
-        cells.push(`<span class="${cls}">${d}</span>`);
+        const weight = weights.get(date);
+        cells.push(
+            `<span class="${cls}"><span class="woday">${d}</span><span class="woweight">${
+                weight !== undefined ? weight : ''
+            }</span></span>`,
+        );
     }
     while (cells.length % 7 !== 0) cells.push('<span class="wocell"></span>');
 
@@ -1426,8 +1522,6 @@ function renderWorkout() {
       ${history}
     `;
 
-    $('progress').classList.add('hidden');
-    $('sub').textContent = '';
 }
 
 function historyColumns(sessions) {
@@ -1494,7 +1588,7 @@ function syncWorkout() {
     state.workouts[month] = text;
     state.repo.set(path, text);
     refreshDerived();
-    renderFoot();
+    renderStatus();
 }
 
 function saveNoteText() {
@@ -1591,8 +1685,7 @@ function renderNote() {
         : `<div class="card prose" style="font-size:${size}px;line-height:${lh}">${mdToHtml(state.note)}</div>`;
 
     $('view').innerHTML = head + body;
-    $('progress').classList.add('hidden');
-    $('sub').textContent = editing ? 'Editing' : 'Markdown';
+    applyShell();
 }
 
 /* ───────────── 连接设置 ───────────── */
@@ -1609,6 +1702,8 @@ function renderConnect() {
     const exercises = configuredExercises();
 
     $('view').innerHTML = `
+      <div class="settingshead">Settings</div>
+      <p class="statusline">${esc(statusText())}</p>
       <div class="section" style="margin-top:0">Connection</div>
       <div class="card setup">
         <label class="field"><span>Host</span>
@@ -1643,18 +1738,17 @@ function renderConnect() {
       <div class="section">Habits</div>
       <div class="card">
         ${state.habits
-            .map((h) =>
-                state.editingHabit === h.name
-                    ? `<div class="exrow">
-                         <input class="habitinput" id="habitRename" value="${esc(h.name)}"
-                                autocapitalize="off" autocorrect="off">
-                         <button class="exaddbtn" id="saveHabit">Save</button>
-                         <button class="editbtn muted" id="cancelHabit">Cancel</button>
-                       </div>`
-                    : `<div class="exrow">
-                         <button class="exname hatedit" data-habit="${esc(h.name)}">${esc(h.name)}</button>
-                         <button class="exdel" data-habit-del="${esc(h.name)}" aria-label="Remove">×</button>
-                       </div>`,
+            .map(
+                (h, i) => `<div class="exrow">
+                     <button class="exname hatedit" data-habit="${esc(h.name)}">${esc(h.name)}</button>
+                     <button class="orderbtn" data-habit-up="${esc(h.name)}" aria-label="Move up"${
+                         i === 0 ? ' disabled' : ''
+                     }>${ARROW_UP}</button>
+                     <button class="orderbtn" data-habit-down="${esc(h.name)}" aria-label="Move down"${
+                         i === state.habits.length - 1 ? ' disabled' : ''
+                     }>${ARROW_DOWN}</button>
+                     <button class="exdel" data-habit-del="${esc(h.name)}" aria-label="Remove">×</button>
+                   </div>`,
             )
             .join('')}
         <div class="exadd">
@@ -1663,16 +1757,23 @@ function renderConnect() {
         </div>
       </div>
       <p class="hint" style="padding:8px 4px 0">
-        Tap a name to rename it. The old name is kept as an alias, so past check-ins still count.
+        Tap a name to edit its minimum, launcher and annotation. ↑ ↓ reorder the Habits page;
+        the old name is kept as an alias when you rename.
       </p>
 
       <div class="section">Workout</div>
       <div class="card">
         ${exercises
             .map(
-                (name) => `
+                (name, i) => `
           <div class="exrow">
             <span class="exname">${esc(name)}</span>
+            <button class="orderbtn" data-ex-up="${esc(name)}" aria-label="Move up"${
+                i === 0 ? ' disabled' : ''
+            }>${ARROW_UP}</button>
+            <button class="orderbtn" data-ex-down="${esc(name)}" aria-label="Move down"${
+                i === exercises.length - 1 ? ' disabled' : ''
+            }>${ARROW_DOWN}</button>
             <button class="exdel" data-ex="${esc(name)}" aria-label="Remove">×</button>
           </div>`,
             )
@@ -1683,7 +1784,7 @@ function renderConnect() {
         </div>
       </div>
       <p class="hint" style="padding:8px 4px 0">
-        These are the exercises shown on the Workout page, in this order.
+        These are the exercises shown on the Workout page, in this order. ↑ ↓ reorders them.
       </p>
 
       <div class="section">Colour</div>
@@ -1723,9 +1824,6 @@ function renderConnect() {
         Text size and line spacing apply to this device only. Only the Edit button opens the editor.
       </p>
     `;
-
-    $('progress').classList.add('hidden');
-    $('sub').textContent = 'Settings';
 }
 
 /** 改训练动作列表 → 写回 habits.json（唯一配置源） */
@@ -1743,7 +1841,7 @@ function persistConfig() {
 
     renderConnect();
     restoreForm(snap);
-    renderFoot();
+    renderStatus();
 }
 
 function persistWorkoutConfig(list) {
@@ -1767,30 +1865,102 @@ function addHabit() {
     persistConfig();
 }
 
-function renameHabit(oldName, rawNew) {
-    if (!state.config || !oldName) return;
-    const name = String(rawNew ?? '').trim();
-    if (!name) return;
-
-    const habit = state.config.habits.find((h) => h.name === oldName);
-    if (!habit) return;
-    if (name === oldName) {
-        state.editingHabit = null;
-        renderConnect();
-        return;
-    }
-    if (state.config.habits.some((h) => h.name.toLowerCase() === name.toLowerCase())) {
-        flash('A habit with that name already exists', true);
-        return;
-    }
-
-    // 旧名字留成 alias：历史上的打卡行还在用旧名字，改名后照样算数
-    habit.aliases = [...(habit.aliases ?? []), oldName].filter(
-        (a, i, arr) => a !== name && arr.indexOf(a) === i,
-    );
-    habit.name = name;
-    state.editingHabit = null;
+function moveHabit(name, delta) {
+    if (!state.config) return;
+    const i = state.config.habits.findIndex((h) => h.name === name);
+    const next = moveItem(state.config.habits, i, delta);
+    if (!next) return;
+    state.config.habits = next;
     persistConfig();
+}
+
+function moveExercise(name, delta) {
+    const list = configuredExercises();
+    const next = moveItem(list, list.indexOf(name), delta);
+    if (!next) return;
+    persistWorkoutConfig(next);
+}
+
+/** 设置里点习惯名：编辑定义级字段（最小要求 / 启动步骤 / 批注） */
+function openHabitEdit(habit) {
+    const host = $('overlay');
+    if (!host) return;
+    host.replaceChildren();
+
+    const launcher = Array.isArray(habit.launcher)
+        ? habit.launcher.join('\n')
+        : String(habit.launcher ?? '');
+
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = `
+      <div class="sheet editsheet" role="dialog" aria-label="Edit habit">
+        <div class="sheet-title">Edit habit</div>
+        <div class="sheet-sub">These describe the habit; today's check-in is unchanged.</div>
+        <label class="sheetfield"><span>Name</span>
+          <input id="ehName" value="${esc(habit.name)}" autocapitalize="off" autocorrect="off">
+        </label>
+        <label class="sheetfield"><span>Minimum</span>
+          <input id="ehMin" value="${esc(habit.minimum ?? '')}" placeholder="e.g. 10 min" autocapitalize="off" autocorrect="off">
+        </label>
+        <label class="sheetfield"><span>Launcher</span>
+          <textarea id="ehLauncher" rows="3" placeholder="One step per line">${esc(launcher)}</textarea>
+        </label>
+        <label class="sheetfield"><span>Annotation</span>
+          <textarea id="ehAnnotation" rows="4" placeholder="Markdown; the first line shows on the Habits page">${esc(habit.annotation ?? '')}</textarea>
+        </label>
+        <p class="formerror" id="ehError"></p>
+        <div class="sheet-actions">
+          <button class="savebtn" id="saveHabitEdit">Save</button>
+          <button class="editbtn muted" id="closeHabitEdit">Cancel</button>
+        </div>
+      </div>`;
+
+    const close = () => wrap.remove();
+
+    wrap.addEventListener('click', (ev) => {
+        if (ev.target.closest('#closeHabitEdit')) {
+            close();
+            return;
+        }
+        if (ev.target.closest('#saveHabitEdit')) {
+            const name = wrap.querySelector('#ehName').value.trim();
+            const err = wrap.querySelector('#ehError');
+            if (!name) {
+                err.textContent = 'Name is required';
+                return;
+            }
+            if (
+                state.habits.some(
+                    (h) => h.name !== habit.name && h.name.toLowerCase() === name.toLowerCase(),
+                )
+            ) {
+                err.textContent = 'A habit with that name already exists';
+                return;
+            }
+            if (!state.config) {
+                err.textContent = 'Config not loaded';
+                return;
+            }
+            const next = updateHabit(state.config.habits, habit.name, {
+                name,
+                minimum: wrap.querySelector('#ehMin').value,
+                launcher: parseLauncher(wrap.querySelector('#ehLauncher').value),
+                annotation: wrap.querySelector('#ehAnnotation').value,
+            });
+            if (!next) {
+                err.textContent = 'Habit not found';
+                return;
+            }
+            close();
+            state.config.habits = next;
+            persistConfig();
+            return;
+        }
+        if (ev.target === wrap) close();
+    });
+
+    host.appendChild(wrap);
 }
 
 function removeHabit(name) {
@@ -1841,14 +2011,21 @@ function removeExercise(name) {
 function renderHeader() {
     const [y, m, d] = state.today.split('-').map(Number);
     const dow = new Date(y, m - 1, d).getDay();
-    $('date').textContent = `${state.page === 'stats' ? '‹ ' : ''}${WEEKDAY[dow]}, ${MONTH[m - 1]} ${d}`;
+    const stats = state.page === 'stats';
+    const date = $('date');
+    date.textContent = `${stats ? '‹ ' : ''}${WEEKDAY[dow]}, ${MONTH[m - 1]} ${d}`;
+    date.dataset.stats = String(stats);
+    date.setAttribute('aria-label', stats ? 'Back to habits' : 'Open stats');
 
     const active =
-        state.connectOpen || state.page === 'stats' ? null : state.page;
-    for (const b of $('seg').querySelectorAll('button')) {
-        b.setAttribute('aria-selected', String(b.dataset.page === active));
+        state.connectOpen || state.page === 'stats' || state.page === 'habit-stat'
+            ? null
+            : state.page;
+    for (const b of $('tabbar').querySelectorAll('button[data-page]')) {
+        if (b.dataset.page === active) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
     }
-    $('noteBtn').setAttribute('aria-pressed', String(state.page === 'note' && !state.connectOpen));
+    $('openSettings').setAttribute('aria-pressed', String(state.connectOpen));
 
     document.title = state.connectOpen
         ? 'Settings'
@@ -1875,17 +2052,37 @@ function statusText() {
     return 'Synced';
 }
 
-function renderFoot() {
-    $('foot').innerHTML = `<button class="pillbtn" id="openConnect">${esc(
-        statusText(),
-    )}</button>`;
+function renderStatus() {
+    const dot = $('syncdot');
+    if (!dot) return;
+    const text = statusText();
+    let tone = 'ok';
+    if (state.mode === 'preview') tone = 'idle';
+    else if (state.status.state === 'error') tone = 'error';
+    else if (state.status.state === 'offline' || state.status.state === 'saving') {
+        tone = 'warn';
+    } else if (state.status.state === 'pending' || (state.status.pending ?? 0) > 0) {
+        tone = 'warn';
+    }
+    dot.dataset.tone = tone;
+    dot.setAttribute('aria-label', `Sync status: ${text}`);
+    dot.title = text;
+}
+
+function applyShell() {
+    // 习惯月度页是"推进去"的一层：顶栏和底部 Tab 都让位给返回键 + 习惯名；
+    // 从月度页打开设置时，设置页仍是普通页面，外壳要回来
+    const pushed = state.page === 'habit-stat' && !state.connectOpen;
+    const editingNote =
+        !state.connectOpen && state.page === 'note' && state.noteEditing;
+    $('topbar').style.display = pushed ? 'none' : '';
+    $('tabbar').style.display = pushed || editingNote ? 'none' : '';
 }
 
 function render() {
-    // 习惯月度页是"推进去"的一层：顶栏整条让位给返回键 + 习惯名
-    $('topbar').style.display = state.page === 'habit-stat' ? 'none' : '';
+    applyShell();
     renderHeader();
-    renderFoot();
+    renderStatus();
     if (state.connectOpen) renderConnect();
     else if (state.page === 'habit') renderHabits();
     else if (state.page === 'habit-stat') renderHabitStat();
@@ -1921,13 +2118,9 @@ function flash(text, warn = false) {
 /* ───────────── 交互 ───────────── */
 
 function bind() {
-    $('seg').addEventListener('click', (ev) => {
+    $('tabbar').addEventListener('click', (ev) => {
         const btn = ev.target.closest('button[data-page]');
         if (btn) setPage(btn.dataset.page);
-    });
-
-    $('noteBtn').addEventListener('click', () => {
-        setPage(state.page === 'note' && !state.connectOpen ? 'habit' : 'note');
     });
 
     $('date').addEventListener('click', () => {
@@ -1935,8 +2128,10 @@ function bind() {
         else openStats();
     });
 
-    $('foot').addEventListener('click', (ev) => {
-        if (ev.target.closest('#openConnect')) openConnect();
+    $('topbar').addEventListener('click', (ev) => {
+        if (ev.target.closest('#openSettings') || ev.target.closest('#syncdot')) {
+            openConnect();
+        }
     });
 
     $('view').addEventListener('click', (ev) => {
@@ -1985,7 +2180,6 @@ function bind() {
                 return;
             }
             if (exDel && exDel.dataset.habitDel) {
-                state.editingHabit = null;
                 removeHabit(exDel.dataset.habitDel);
                 return;
             }
@@ -1994,19 +2188,31 @@ function bind() {
                 return;
             }
 
+            const hUp = ev.target.closest('[data-habit-up]');
+            if (hUp) {
+                moveHabit(hUp.dataset.habitUp, -1);
+                return;
+            }
+            const hDown = ev.target.closest('[data-habit-down]');
+            if (hDown) {
+                moveHabit(hDown.dataset.habitDown, 1);
+                return;
+            }
+            const exUp = ev.target.closest('[data-ex-up]');
+            if (exUp) {
+                moveExercise(exUp.dataset.exUp, -1);
+                return;
+            }
+            const exDown = ev.target.closest('[data-ex-down]');
+            if (exDown) {
+                moveExercise(exDown.dataset.exDown, 1);
+                return;
+            }
+
             const hEdit = ev.target.closest('.hatedit');
             if (hEdit) {
-                state.editingHabit = hEdit.dataset.habit;
-                renderConnect();
-                return;
-            }
-            if (ev.target.closest('#cancelHabit')) {
-                state.editingHabit = null;
-                renderConnect();
-                return;
-            }
-            if (ev.target.closest('#saveHabit')) {
-                renameHabit(state.editingHabit, $('habitRename')?.value ?? '');
+                const habit = state.habits.find((x) => x.name === hEdit.dataset.habit);
+                if (habit) openHabitEdit(habit);
                 return;
             }
             if (ev.target.closest('#addHabit')) {
@@ -2034,7 +2240,7 @@ function bind() {
                     state.noteEditing = false;
                     saveNoteText();
                     renderNote();
-                    renderFoot();
+                    renderStatus();
                 }
                 return;
             }
@@ -2054,6 +2260,10 @@ function bind() {
         if (state.page === 'stats') return;
 
         if (state.page === 'habit') {
+            if (ev.target.closest('[data-open-stats]')) {
+                openStats();
+                return;
+            }
             const row = ev.target.closest('.row[data-name]');
             if (!row) return;
             // 圆点 = 打卡；行的其余部分 = 进这个习惯的月度页
@@ -2065,6 +2275,11 @@ function bind() {
         if (state.page === 'habit-stat') {
             if (ev.target.closest('#backHabits')) {
                 backToHabits();
+                return;
+            }
+            if (ev.target.closest('#openHabitAbout')) {
+                const h = state.habits.find((x) => x.name === state.habitName);
+                if (h) openHabitAbout(h);
                 return;
             }
             if (ev.target.closest('#swapStreak')) {
@@ -2147,11 +2362,6 @@ function bind() {
             recordWeight(ev.target.value);
             return;
         }
-        if (ev.target.matches('#habitRename') && ev.key === 'Enter') {
-            ev.preventDefault();
-            renameHabit(state.editingHabit, ev.target.value);
-            return;
-        }
         if (!ev.target.matches('#newEx')) return;
         if (ev.key !== 'Enter') return;
         ev.preventDefault();
@@ -2160,12 +2370,12 @@ function bind() {
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && state.repo?.live) {
-            state.repo.flush().then(renderFoot);
+            state.repo.flush().then(renderStatus);
         }
     });
 
     window.addEventListener('online', () => {
-        if (state.repo?.live) state.repo.flush().then(renderFoot);
+        if (state.repo?.live) state.repo.flush().then(renderStatus);
     });
 
     window.addEventListener('hashchange', () => {

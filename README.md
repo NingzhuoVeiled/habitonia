@@ -14,11 +14,11 @@
 
 | 页面 | 打开方式 | 内容 |
 | --- | --- | --- |
-| Habits | 顶部分段控件 | 今天每个习惯一行，点一下完成；完成后可补一个心情（1–5）和一句备注 |
-| Workout | 顶部分段控件 | 体重卡（折线 + 点击取点）、当月训练热力图（可翻月）、今天的动作表（自动保存）、全部历史 |
-| Note | 右上角铅笔按钮 | 单个 markdown 笔记文件，点 `Edit` 才进编辑 |
-| Stats | 点顶部日期 | 每个习惯一张 GitHub 式热力图 + 连击 / 7 天 / 30 天 / 今年完成率，点格子可以补记过去 |
-| Settings | 点底部状态药丸 | 连接、习惯增删改、动作增删、强调色、笔记字号与行距 |
+| Habits | 底部 Tab | 今天每个习惯一行，点圆点完成（完成后可补心情 1–5 和一句备注）；行下方按顺序用 `- ` 列表显示最小要求 / 启动步骤 / 批注；下方是 Last 7 days，右侧 `Year ›` 点开 Stats |
+| Workout | 底部 Tab | 体重卡（折线 + 点击取点）、当月训练热力图（可翻月，格子内显示当天体重）、今天的动作表（自动保存）、全部历史 |
+| Note | 底部 Tab | 单个 markdown 笔记文件，点 `Edit` 才进编辑 |
+| Stats | 点顶部日期，或 Habits 的 `Year ›` | 每个习惯一张 20 周 GitHub 式热力图 + 累计 / 连击 |
+| Settings | 点右上角齿轮（或同步圆点） | 连接、习惯增删改与排序、习惯批注编辑、动作增删与排序、强调色、笔记字号与行距 |
 
 ## 数据格式
 
@@ -77,15 +77,26 @@ habits.json          唯一的配置源：有哪些习惯、有哪些动作
   },
   "habits": [
     { "name": "get up before 7:30" },
-    { "name": "english speaking 10min", "aliases": ["english speaking"] }
+    {
+      "name": "study 1h",
+      "minimum": "10 min",
+      "launcher": ["打开电脑，只留一个窗口", "手机放远", "计时 10 分钟"],
+      "annotation": "先坐下来，做 10 分钟就算赢。\n\n为什么：我想成为能想清楚一件事的人。"
+    }
   ]
 }
 ```
 
 - `habits[].name` — 页面上显示的名字，也是写进日志行的名字
 - `habits[].aliases` — 改名前的老名字。**改名时老的自动进这里**，所以历史记录继续算数，不需要重写任何 md 文件
+- `habits[].minimum` — 最小要求（可选）。Habits 行列表的第一行，也显示在月度页的 About 里
+- `habits[].launcher` — 启动步骤（可选，一行一步）。Habits 行按顺序逐条显示，也显示在月度页的 About 里
+- `habits[].annotation` — 自由 markdown 批注（可选）。Habits 行只显示第一行（去掉 markdown 记号），完整的在月度页 About 里
 - `workout.exercises` — Workout 页按这个顺序出空行，跟历史无关
+- 习惯和动作的顺序就是数组顺序，设置页的 `↑ ↓` 直接改它
 - 其余字段（`logDir`、`deferColor`、`weekendStreak`、`weekendRest`、`linkHabit`）是历史遗留，当前代码不读
+
+批注是**定义级**的：它描述这个习惯，不参与每天的日志行，也不参与冲突合并。Habits 行的列表顺序固定为 minimum → launcher → annotation。
 
 ## 工作方式
 
@@ -166,10 +177,11 @@ Token 是 GitHub fine-grained PAT：`Only select repositories` 里**只勾数据
 ```
 web/
   index.html            骨架：顶栏、分段控件、铅笔按钮
-  app.mjs               全部界面逻辑（~1900 行）
+  app.mjs               全部界面逻辑（~2200 行）
   style.css             样式，含深浅色
   core/                 纯函数，零依赖，全部有测试
     habit-log.mjs         解析 / 生成 `- [x] name [date:: …]` 行、改单行
+    habit-config.mjs      习惯定义：排序、最小要求 / 启动步骤 / 批注、改名与 alias
     workout-table.mjs     旧宽表 → 行日志（迁移脚本和预览模式用，已跑完迁移）
     workout-names.mjs     中文动作名 → 英文
     merge.mjs             冲突时的三方合并

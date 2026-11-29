@@ -16,28 +16,44 @@
 <body>
 <div class="app">
   <header class="topbar" id="topbar">
-    <nav class="seg" id="seg" role="tablist" aria-label="Pages">
-      <button role="tab" data-page="habit" aria-selected="true">Habits</button>
-      <button role="tab" data-page="workout" aria-selected="false">Workout</button>
-    </nav>
-    <button class="notebtn" id="noteBtn" aria-label="Notes" aria-pressed="false">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/>
-        <path d="M13.5 5.5l4 4"/>
-      </svg>
-    </button>
-    <div class="headline">
-      <div class="date" id="date"></div>
-      <div class="sub" id="sub"></div>
+    <button class="datebtn" id="date" type="button" aria-label="Open stats"></button>
+    <div class="topactions">
+      <button class="syncdot" id="syncdot" type="button" aria-label="Sync status"></button>
+      <button class="iconbtn" id="openSettings" type="button" aria-label="Settings" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3.2"/>
+          <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
-  <div class="progress" id="progress"><i id="bar"></i></div>
-
   <main id="view" aria-live="polite"></main>
 
-  <footer class="foot" id="foot"></footer>
+  <nav class="tabbar" id="tabbar" aria-label="Primary">
+    <button class="tab" data-page="habit" type="button" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.6 2.6L16.5 9"/>
+      </svg>
+      <span>Habits</span>
+    </button>
+    <button class="tab" data-page="workout" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10"/>
+      </svg>
+      <span>Workout</span>
+    </button>
+    <button class="tab" data-page="note" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 5.5l4 4"/>
+      </svg>
+      <span>Note</span>
+    </button>
+  </nav>
 </div>
 
 <div id="overlay"></div>
