@@ -105,6 +105,9 @@ export function updateHabit(habits, oldName, fields = {}) {
         if (launcher.length) next.launcher = launcher;
         else delete next.launcher;
     }
+    if (fields.weekendRest !== undefined) {
+        next.weekendRest = fields.weekendRest ? 'on' : 'off';
+    }
 
     if (name !== oldName) {
         next.aliases = [...(old.aliases ?? []), oldName].filter(
@@ -115,4 +118,79 @@ export function updateHabit(habits, oldName, fields = {}) {
     const out = list.slice();
     out[index] = next;
     return out;
+}
+
+/* ───────────── 周末休息 ───────────── */
+
+/** 习惯的周末休息开关。老配置写 "off"，新写入 "on"；也接受布尔值。 */
+export function weekendsOff(habit) {
+    const v = habit?.weekendRest;
+    return v === true || v === 'on' || v === 'yes' || v === 1;
+}
+
+/** 周六 / 周日。日期一律按 UTC 解析，避免时区把日子挪一天。 */
+export function isWeekendDate(date) {
+    const [y, m, d] = String(date ?? '').split('-').map(Number);
+    if (!y || !m || !d) return false;
+    const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    return dow === 0 || dow === 6;
+}
+
+/** 这个习惯在这一天不需要打卡：周末 + 开了周末休息 */
+export function isRestDay(habit, date) {
+    return weekendsOff(habit) && isWeekendDate(date);
+}
+
+function shiftIso(date, delta) {
+    const [y, m, d] = String(date ?? '').split('-').map(Number);
+    if (!y || !m || !d) return date;
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    dt.setUTCDate(dt.getUTCDate() + delta);
+    return dt.toISOString().slice(0, 10);
+}
+
+/** from 和 to 之间有没有"必须打卡"的日子（休息日不算） */
+function hasActiveDayBetween(habit, from, to) {
+    for (let d = shiftIso(from, 1); d < to; d = shiftIso(d, 1)) {
+        if (!isRestDay(habit, d)) return true;
+    }
+    return false;
+}
+
+/**
+ * 当前连击。休息日不打断也不计数；今天还没打卡时从昨天往前数。
+ * @param {(date: string) => boolean} isDone
+ */
+export function streakOf(habit, today, isDone) {
+    let streak = 0;
+    let d = today;
+    if (!isDone(d) && !isRestDay(habit, d)) d = shiftIso(d, -1);
+
+    for (let guard = 0; guard < 3650; guard++) {
+        if (!isDone(d)) {
+            if (isRestDay(habit, d)) {
+                d = shiftIso(d, -1);
+                continue;
+            }
+            break;
+        }
+        streak++;
+        d = shiftIso(d, -1);
+    }
+    return streak;
+}
+
+/** 历史最长连击：两个完成日之间没有"必须打卡"的日子就算连着 */
+export function bestStreakOf(habit, dates) {
+    const sorted = [...(dates ?? [])].sort();
+    let best = 0;
+    let run = 0;
+    let prev = null;
+
+    for (const d of sorted) {
+        run = prev !== null && !hasActiveDayBetween(habit, prev, d) ? run + 1 : 1;
+        if (run > best) best = run;
+        prev = d;
+    }
+    return best;
 }

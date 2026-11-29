@@ -464,6 +464,16 @@ body {
     transform: scale(1);
 }
 
+/* 今天不需要打卡（周末休息）：虚线圆点 + 名字淡一点，点了仍然可以记一笔 */
+.row.rest .tick {
+    border-style: dashed;
+    border-color: var(--sep);
+}
+
+.row.rest .name {
+    color: var(--muted);
+}
+
 /* ── 分区标题 ── */
 
 .section {
@@ -994,6 +1004,16 @@ table.history td:last-child {
     background: var(--sep);
 }
 
+.h7dots .dot.on {
+    background: var(--accent);
+}
+
+/* 周末休息：空心点，和"没做"分开 */
+.h7dots .dot.rest {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--sep);
+}
+
 /* Last 7 days 标题 + 年视图入口 */
 .rangehead {
     display: flex;
@@ -1086,6 +1106,11 @@ table.history td:last-child {
 }
 
 .hcell.blank {
+    background: transparent;
+}
+
+/* 周末休息：不画灰块，免得看起来像缺勤 */
+.hcell.rest {
     background: transparent;
 }
 
@@ -1259,10 +1284,17 @@ table.history td:last-child {
     cursor: pointer;
 }
 
-/* 没打卡（含相邻月份的日子）＝很浅的强调色，和实心的"已完成"区分开 */
+/* 没说打卡的日子＝很浅的强调色，和实心的"已完成"区分开 */
 .hcal-cell.off {
     background: color-mix(in srgb, var(--accent) 13%, transparent);
     color: var(--muted);
+}
+
+/* 周末休息＝空心圈，不算缺勤 */
+.hcal-cell.rest {
+    background: transparent;
+    color: var(--faint);
+    box-shadow: inset 0 0 0 1px var(--sep);
 }
 
 /* 明确标了「未完成」＝浅一档的强调色 + 大一点的白叉盖住日期 */
@@ -1683,6 +1715,70 @@ table.history td:last-child {
 .sheetfield input::placeholder,
 .sheetfield textarea::placeholder {
     color: var(--faint);
+}
+
+/* 习惯编辑里的开关行：文字在左，iOS 式开关在右 */
+.sheetcheck {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 14px;
+    cursor: pointer;
+}
+
+.sheetcheck-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sheetcheck-text b {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.sheetcheck-text i {
+    font-style: normal;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.sheetcheck input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 0 0 auto;
+    position: relative;
+    width: 46px;
+    height: 28px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--sep);
+    cursor: pointer;
+    transition: background 0.18s ease;
+}
+
+.sheetcheck input::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+}
+
+.sheetcheck input:checked {
+    background: var(--accent);
+}
+
+.sheetcheck input:checked::after {
+    transform: translateX(18px);
 }
 
 /* 动作类型：两个互斥选项 */

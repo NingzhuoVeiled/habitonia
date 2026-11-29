@@ -7,6 +7,11 @@ import {
     habitMetaLines,
     updateHabit,
     findHabitByName,
+    weekendsOff,
+    isWeekendDate,
+    isRestDay,
+    streakOf,
+    bestStreakOf,
 } from '../web/core/habit-config.mjs';
 
 /* ───────────── 顺序 ───────────── */
@@ -143,4 +148,58 @@ test('updateHabit 只更新传入的字段，其余字段不动', () => {
 
 test('updateHabit 找不到返回 null', () => {
     assert.equal(updateHabit([{ name: 'x' }], 'y', { name: 'z' }), null);
+});
+
+test('updateHabit 写周末休息开关，落成 "on" / "off"', () => {
+    const habits = [{ name: 'read' }];
+    assert.equal(updateHabit(habits, 'read', { weekendRest: true })[0].weekendRest, 'on');
+    assert.equal(updateHabit(habits, 'read', { weekendRest: false })[0].weekendRest, 'off');
+});
+
+/* ───────────── 周末休息 ───────────── */
+
+test('weekendsOff 认 "on" / true，"off" 和缺省算关', () => {
+    assert.equal(weekendsOff({ weekendRest: 'on' }), true);
+    assert.equal(weekendsOff({ weekendRest: true }), true);
+    assert.equal(weekendsOff({ weekendRest: 'off' }), false);
+    assert.equal(weekendsOff({}), false);
+});
+
+test('isWeekendDate 只认周六周日', () => {
+    assert.equal(isWeekendDate('2026-11-28'), true); // Sat
+    assert.equal(isWeekendDate('2026-11-29'), true); // Sun
+    assert.equal(isWeekendDate('2026-11-30'), false); // Mon
+    assert.equal(isWeekendDate('2026-12-04'), false); // Fri
+    assert.equal(isWeekendDate(''), false);
+});
+
+test('isRestDay：只有开了周末休息的习惯，周末才不算打卡日', () => {
+    assert.equal(isRestDay({ weekendRest: 'on' }, '2026-11-28'), true);
+    assert.equal(isRestDay({ weekendRest: 'on' }, '2026-11-30'), false);
+    assert.equal(isRestDay({ weekendRest: 'off' }, '2026-11-28'), false);
+});
+
+test('streakOf：周末休息的习惯，连击穿过周末不断', () => {
+    const done = new Set(['2026-11-26', '2026-11-27']);
+    const isDone = (d) => done.has(d);
+
+    assert.equal(streakOf({ weekendRest: 'on' }, '2026-11-29', isDone), 2);
+    // 不开周末休息：周日的前一天是周六，没打就断了
+    assert.equal(streakOf({ weekendRest: 'off' }, '2026-11-29', isDone), 0);
+});
+
+test('streakOf：休息日打了卡也算一天', () => {
+    const done = new Set(['2026-11-26', '2026-11-27', '2026-11-28']);
+    assert.equal(streakOf({ weekendRest: 'on' }, '2026-11-29', (d) => done.has(d)), 3);
+});
+
+test('bestStreakOf：中间只隔休息日算连续，不开开关就断开', () => {
+    const dates = ['2026-11-26', '2026-11-27', '2026-11-30'];
+    assert.equal(bestStreakOf({ weekendRest: 'on' }, dates), 3);
+    assert.equal(bestStreakOf({ weekendRest: 'off' }, dates), 2);
+});
+
+test('bestStreakOf：空数据是 0，普通连续照旧', () => {
+    assert.equal(bestStreakOf({}, []), 0);
+    assert.equal(bestStreakOf({}, ['2026-11-01', '2026-11-02', '2026-11-03']), 3);
 });

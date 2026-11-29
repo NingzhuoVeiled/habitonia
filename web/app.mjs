@@ -22,6 +22,10 @@ import {
     parseLauncher,
     updateHabit,
     findHabitByName,
+    isRestDay,
+    weekendsOff,
+    streakOf,
+    bestStreakOf,
 } from './core/habit-config.mjs';
 import {
     canonicalName,
@@ -501,35 +505,19 @@ function habitTotalDays(habit) {
     return n;
 }
 
-/** 当前连击：今天还没打就从昨天往前数，打了就含今天 */
+/** 当前连击：今天还没打就从昨天往前数，打了就含今天；周末休息的习惯跳过周末 */
 function habitStreak(habit) {
-    let streak = 0;
-    let d = habitDone(habit, state.today) ? state.today : shiftDate(state.today, -1);
-    while (habitDone(habit, d) && streak < 3650) {
-        streak++;
-        d = shiftDate(d, -1);
-    }
-    return streak;
+    return streakOf(habit, state.today, (date) => habitDone(habit, date));
 }
 
-/** 历史最长连击：把所有完成日排序，数相邻日期连续的最长一段 */
+/** 历史最长连击：把所有完成日排序，跨过休息日仍算连续 */
 function habitBestStreak(habit) {
     const names = new Set([habit.name, ...(habit.aliases ?? [])]);
     const dates = [];
     for (const [date, list] of state.byDate) {
         if (list.some((e) => e.checked && names.has(e.name))) dates.push(date);
     }
-    dates.sort();
-
-    let best = 0;
-    let run = 0;
-    let prev = null;
-    for (const d of dates) {
-        run = prev && shiftDate(prev, 1) === d ? run + 1 : 1;
-        if (run > best) best = run;
-        prev = d;
-    }
-    return best;
+    return bestStreakOf(habit, dates);
 }
 
 /** 有数据的月份，从最早到本月，新的在后 */
@@ -604,9 +592,10 @@ function renderStats() {
                         continue;
                     }
 
-                    // 只表达"做了 / 没做"，不跟随心情上色
+                    // 只表达"做了 / 没做"，不跟随心情上色；休息日不画成缺勤
                     const checked = habitDone(h, date);
-                    cells.push(`<span class="hcell${checked ? ' on' : ''}"></span>`);
+                    const rest = !checked && isRestDay(h, date);
+                    cells.push(`<span class="hcell${checked ? ' on' : rest ? ' rest' : ''}"></span>`);
 
                     if (r === 0) {
                         const label = MONTH[Number(date.slice(5, 7)) - 1];
@@ -852,10 +841,11 @@ function renderHabitStat() {
         const inMonth = date.slice(0, 7) === month;
         const future = date > state.today;
         const checked = habitDone(habit, date);
+        const rest = !checked && isRestDay(habit, date);
         const dayNum = Number(date.slice(8));
 
-        // 月度完成率只算本月已经过去的日子
-        if (inMonth && !future) {
+        // 月度完成率只算本月已经过去、且需要打卡的日子；休息日真打了卡也算一天
+        if (inMonth && !future && (!rest || checked)) {
             elapsed++;
             if (checked) doneCount++;
         }
@@ -865,11 +855,12 @@ function renderHabitStat() {
             continue;
         }
 
-        // 明确标了「未完成」的那天用 ✗ 盖住日期；没记录的仍是普通灰圈
-        const skipped = !!entryOf(habit, date)?.skipped && !checked;
+        // 明确标了「未完成」的那天用 ✗ 盖住日期；没记录的仍是普通灰圈；
+        // 周末休息的日子是空心圈，不算缺勤
+        const skipped = !!entryOf(habit, date)?.skipped && !checked && !rest;
         const cls = [
             'hcal-cell',
-            checked ? 'on' : skipped ? 'skip' : 'off',
+            checked ? 'on' : rest ? 'rest' : skipped ? 'skip' : 'off',
             date === state.today ? 'today' : '',
         ]
             .filter(Boolean)
@@ -1040,8 +1031,10 @@ function openHabitAbout(habit) {
 
 function renderHabits() {
     const habits = state.habits;
-    const done = habits.filter((h) => isChecked(h)).length;
-    const total = habits.length;
+    // 今天休息的习惯不算进分母；真做了照样算完成
+    const counted = habits.filter((h) => isChecked(h) || !isRestDay(h, state.today));
+    const done = counted.filter((h) => isChecked(h)).length;
+    const total = counted.length;
 
     const rows = habits
         .map((h) => {
@@ -1055,12 +1048,16 @@ function renderHabits() {
             // 按顺序显示成 - 列表；今天的心情 note 留在月度页的日志里
             const meta = habitMetaLines(h);
             // 今天在月度页被标成"未完成"：圆点显示成 ✗（只是展示，点一下仍是打卡）
-            const missed = !!e?.skipped && !on;
+            // 周末休息的习惯今天不用做，不算缺勤也不显示 ✗
+            const rest = !on && isRestDay(h, state.today);
+            const missed = !!e?.skipped && !on && !rest;
             // 右边只做展示；行里除了圆点都通到月度页
             const badge = `<span class="total"><b>${habitTotalDays(h)}</b><i>Total Days</i></span>`;
 
             return `
-        <div class="row${on ? ' on' : ''}${missed ? ' missed' : ''}${meta.length ? ' with-meta' : ''}" role="button" tabindex="0" data-name="${esc(h.name)}">
+        <div class="row${on ? ' on' : ''}${missed ? ' missed' : ''}${rest ? ' rest' : ''}${
+                meta.length ? ' with-meta' : ''
+            }" role="button" tabindex="0" data-name="${esc(h.name)}">
           <span class="tick${missed ? ' x' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"
             stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12.5l5.5 5.5L20 6.5"/></svg>${
@@ -1099,9 +1096,10 @@ function renderHabits() {
         .map((h) => {
             const dots = days
                 .map((d) => {
-                    // 和热力图一致：只表达做没做，不跟心情上色
-                    const color = habitDone(h, d) ? 'var(--accent)' : 'var(--sep)';
-                    return `<span class="dot" style="background:${color}"></span>`;
+                    // 和热力图一致：只表达做没做，不跟心情上色；休息日画空心
+                    const on = habitDone(h, d);
+                    const rest = !on && isRestDay(h, d);
+                    return `<span class="dot${on ? ' on' : rest ? ' rest' : ''}"></span>`;
                 })
                 .join('');
 
@@ -1115,7 +1113,14 @@ function renderHabits() {
 
     const pct = total ? (done / total) * 100 : 0;
     const doneAll = total > 0 && done === total;
-    const countLabel = total === 0 ? 'No habits' : doneAll ? 'All done' : `${done} / ${total}`;
+    const countLabel =
+        total === 0
+            ? habits.length > 0
+                ? 'Rest day'
+                : 'No habits'
+            : doneAll
+              ? 'All done'
+              : `${done} / ${total}`;
     $('view').innerHTML = `
       <div class="habitbar">
         <span class="habitcount${doneAll ? ' done' : ''}">${countLabel}</span>
@@ -1840,8 +1845,8 @@ function renderConnect() {
         </div>
       </div>
       <p class="hint" style="padding:8px 4px 0">
-        Tap a name to edit its minimum, launcher and annotation. ↑ ↓ reorder the Habits page;
-        the old name is kept as an alias when you rename.
+        Tap a name to edit its minimum, launcher, annotation and weekends. ↑ ↓ reorder the Habits
+        page; the old name is kept as an alias when you rename.
       </p>
 
       <div class="section">Workout</div>
@@ -2000,6 +2005,13 @@ function openHabitEdit(habit) {
         <label class="sheetfield"><span>Annotation</span>
           <textarea id="ehAnnotation" rows="4" placeholder="Markdown; the first line shows on the Habits page">${esc(habit.annotation ?? '')}</textarea>
         </label>
+        <label class="sheetcheck">
+          <span class="sheetcheck-text">
+            <b>Weekends off</b>
+            <i>Streak and check-in rate skip Saturday and Sunday.</i>
+          </span>
+          <input type="checkbox" id="ehWeekend"${weekendsOff(habit) ? ' checked' : ''}>
+        </label>
         <p class="formerror" id="ehError"></p>
         <div class="sheet-actions">
           <button class="savebtn" id="saveHabitEdit">Save</button>
@@ -2038,6 +2050,7 @@ function openHabitEdit(habit) {
                 minimum: wrap.querySelector('#ehMin').value,
                 launcher: parseLauncher(wrap.querySelector('#ehLauncher').value),
                 annotation: wrap.querySelector('#ehAnnotation').value,
+                weekendRest: wrap.querySelector('#ehWeekend').checked,
             });
             if (!next) {
                 err.textContent = 'Habit not found';
