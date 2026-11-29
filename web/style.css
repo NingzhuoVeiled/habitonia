@@ -243,27 +243,15 @@ body {
 
 /* 右侧的坚持天数：完成了就能点开心情/心得，没完成只是个数字 */
 /* 右侧：大号的累计天数 + 下面一行小字标签 */
-.total,
-.totalbtn {
-    appearance: none;
-    border: 0;
-    background: transparent;
+.total {
     flex: 0 0 auto;
     min-width: 54px;
-    padding: 0;
     display: flex;
     flex-direction: column;
     align-items: flex-end;
-    font: inherit;
-    cursor: default;
 }
 
-.totalbtn {
-    cursor: pointer;
-}
-
-.total b,
-.totalbtn b {
+.total b {
     font-size: 19px;
     font-weight: 700;
     line-height: 1.1;
@@ -271,8 +259,7 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
-.total i,
-.totalbtn i {
+.total i {
     font-style: normal;
     font-size: 9.5px;
     font-weight: 500;
@@ -292,16 +279,35 @@ body {
     font-size: 16px;
 }
 
-.row .skip {
-    flex: 0 0 auto;
-    font-size: 13px;
-    color: var(--defer);
-    font-weight: 600;
+/* 今天被标成「未完成」：灰边圆点 + 灰叉 */
+.row .tick.x {
+    border-color: var(--muted);
+}
+
+.row .tick.x > svg {
+    opacity: 0;
+}
+
+.xmark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+}
+
+/* 要比 .tick svg 更具体，否则会继承它的 opacity: 0 和 scale(0.6)，叉又小又看不见 */
+.row .tick .xmark svg {
+    width: 12px;
+    height: 12px;
+    opacity: 1;
+    transform: none;
 }
 
 /* 圆圈 */
 
 .tick {
+    position: relative;
     flex: 0 0 auto;
     width: 24px;
     height: 24px;
@@ -310,6 +316,14 @@ body {
     display: grid;
     place-items: center;
     transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+/* 圆点本身只有 24px，把触摸区撑到 32×40，但横向不侵入名字那一栏 */
+.tick::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+    border-radius: 999px;
 }
 
 .tick svg {
@@ -961,6 +975,366 @@ table.history td:last-child {
     color: var(--muted);
 }
 
+/* ── 单个习惯的月度页 ── */
+
+.pushhead {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 40px;
+    padding: 2px 0 12px;
+}
+
+.backbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    margin-left: -8px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.backbtn svg {
+    width: 24px;
+    height: 24px;
+}
+
+.pushspacer {
+    flex: 0 0 auto;
+    width: 36px;
+    height: 36px;
+}
+
+/* 标题真正居中：按钮和占位各占一边 */
+.pushtitle {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    max-width: calc(100% - 96px);
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hcalcard {
+    padding: 6px 10px 14px;
+}
+
+.hcalhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 0 6px;
+}
+
+.hcalbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 22px;
+    line-height: 1;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.hcalbtn:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.hcallabel {
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.hcalweek {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    padding: 0 0 6px;
+}
+
+.hcalweek span {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.hcal {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+}
+
+.hcal-cell {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    font: inherit;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    font-size: 15px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    background: transparent;
+    cursor: pointer;
+}
+
+/* 没打卡（含相邻月份的日子）＝很浅的强调色，和实心的"已完成"区分开 */
+.hcal-cell.off {
+    background: color-mix(in srgb, var(--accent) 13%, transparent);
+    color: var(--muted);
+}
+
+/* 明确标了「未完成」＝浅一档的强调色 + 大一点的白叉盖住日期 */
+.hcal-cell.skip {
+    background: color-mix(in srgb, var(--accent) 32%, transparent);
+    color: color-mix(in srgb, var(--accent) 55%, #000);
+    font-size: 17px;
+    font-weight: 700;
+}
+
+/* 浅色模式下白叉看不清，改回深一档的强调色；深色模式用纯白 */
+@media (prefers-color-scheme: dark) {
+    .hcal-cell.skip {
+        color: #fff;
+    }
+}
+
+.hcal-cell.on {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+/* 还没到的日子＝不画圈，只留淡淡的数字 */
+.hcal-cell.future {
+    color: var(--faint);
+    cursor: default;
+}
+
+.hcal-cell.today {
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 26%, transparent);
+}
+
+/* 统计四宫格 */
+.statcard {
+    padding: 14px 14px 16px;
+}
+
+.schead {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    padding: 0 2px 10px;
+}
+
+.sgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.scard {
+    background: color-mix(in srgb, var(--sep) 45%, var(--card));
+    border-radius: 12px;
+    padding: 10px 12px 12px;
+}
+
+.slabel {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--muted);
+    min-height: 18px;
+}
+
+.sico {
+    flex: 0 0 auto;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--accent);
+}
+
+.sico svg {
+    width: 12px;
+    height: 12px;
+}
+
+.svalue {
+    margin-top: 6px;
+    font-size: 26px;
+    font-weight: 600;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.svalue i {
+    font-style: normal;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 5px;
+}
+
+.swapbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    padding: 2px 4px;
+    margin-left: 2px;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+/* 这个月的打卡日志 */
+.mlist {
+    padding: 14px 0 6px;
+}
+
+.mlist .schead {
+    padding: 0 16px 8px;
+}
+
+.mitem {
+    padding: 10px 16px;
+}
+
+.mitem + .mitem {
+    border-top: 1px solid var(--sep);
+}
+
+.mrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mtick {
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: transparent;
+}
+
+.mtick.on {
+    background: var(--accent);
+    color: #fff;
+}
+
+.mtick.miss {
+    color: var(--muted);
+}
+
+.mdate {
+    flex: 1 1 auto;
+    font-size: 15px;
+    color: var(--muted);
+}
+
+.memoji {
+    font-size: 17px;
+    line-height: 1;
+}
+
+.mnote {
+    margin: 6px 0 0 32px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--muted);
+}
+
+/* 补记抽屉里的两个状态开关：Done / Not done */
+.daytoggles {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.donetoggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14.5px;
+    cursor: pointer;
+}
+
+.donetoggle .dtbox {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px solid var(--faint);
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    color: transparent;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.donetoggle.on {
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+}
+
+.donetoggle.on .dtbox {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+
+/* 「未完成」走灰色，不抢强调色 */
+.donetoggle.x {
+    background: color-mix(in srgb, var(--muted) 14%, var(--bg));
+}
+
+.donetoggle.x .dtbox {
+    border-color: var(--muted);
+    color: var(--muted);
+}
+
 /* ── 每日状态弹层 ── */
 
 .overlay {
@@ -1030,6 +1404,8 @@ table.history td:last-child {
 .mood {
     /* min-width:0 + padding:0 才允许被压缩，否则按钮的 min-content（emoji + 浏览器默认内边距）
        会把整行顶出屏幕 —— 窄屏上第五个就是这么跑出去的 */
+    appearance: none;
+    -webkit-appearance: none;
     flex: 1 1 0;
     min-width: 0;
     padding: 0;
@@ -1039,13 +1415,21 @@ table.history td:last-child {
     background: transparent;
     font-size: clamp(22px, 7.6vw, 30px);
     line-height: 1;
-    display: grid;
-    place-items: center;
+    /* iOS 上 button 的匿名行盒会把 emoji 顶偏：关掉原生外观，
+       改用 flex 居中一个块级 span，位置才是确定的 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
     opacity: 0.6;
     filter: grayscale(0.7);
     transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease,
         opacity 0.14s ease, filter 0.14s ease;
+}
+
+.mood > span {
+    display: block;
+    line-height: 1;
 }
 
 .mood.sel {

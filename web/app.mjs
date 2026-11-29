@@ -19,6 +19,10 @@ import { esc, mdToHtml } from './core/markdown.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_FULL = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+];
 const SEP = '\u0000';
 const DEL_W = 88;
 const CFG_KEY = 'lift:cfg';
@@ -46,15 +50,29 @@ const DEFAULT_EXERCISES = [
 
 const $ = (id) => document.getElementById(id);
 
+/** 地址栏 → { page, name }；#h/<名字> 是单个习惯的月度统计页 */
+function readHash() {
+    const h = location.hash || '';
+    if (h.startsWith('#h/')) {
+        let name = h.slice(3);
+        try {
+            name = decodeURIComponent(name);
+        } catch {
+            /* 手输坏的转义就当没写 */
+        }
+        return { page: 'habit-stat', name };
+    }
+    if (h === '#workout') return { page: 'workout', name: '' };
+    if (h === '#note') return { page: 'note', name: '' };
+    if (h === '#stats') return { page: 'stats', name: '' };
+    return { page: 'habit', name: '' };
+}
+
+const START = readHash();
+
 const state = {
-    page:
-        location.hash === '#workout'
-            ? 'workout'
-            : location.hash === '#note'
-              ? 'note'
-              : location.hash === '#stats'
-                ? 'stats'
-                : 'habit',
+    page: START.page,
+    habitName: START.name,
     today: todayISO(),
     cfg: null,
     repo: null,
@@ -69,6 +87,8 @@ const state = {
     sessions: [],
     rows: [],
     woMonth: null,
+    hstatMonth: null,
+    hstatStreak: 'current',
     weightEditing: false,
     editingHabit: null,
     weightPick: null,
@@ -224,6 +244,9 @@ async function loadLive(cfg) {
     if (habitPaths.length === 0) {
         habitPaths = lastMonths(month, 6).map((m) => `habit/${m}.md`);
     }
+    // 当月文件可能还不存在（每月第一天）：也要拉一次拿到空基线，
+    // 否则 sync 里 base 为 null，新写的第一条不会被判成脏文件、永远推不上去
+    if (!habitPaths.includes(`habit/${month}.md`)) habitPaths.push(`habit/${month}.md`);
 
     let workoutPaths = [];
     try {
@@ -232,6 +255,7 @@ async function loadLive(cfg) {
         workoutPaths = [`workout/${month}.md`];
     }
     if (workoutPaths.length === 0) workoutPaths = [`workout/${month}.md`];
+    if (!workoutPaths.includes(`workout/${month}.md`)) workoutPaths.push(`workout/${month}.md`);
 
     const paths = ['habits.json', 'notes.md', ...habitPaths, ...workoutPaths];
     const { texts, error } = await repo.load(paths);
@@ -383,7 +407,7 @@ function openStateSheet(habit) {
         <div class="moods">
           ${MOOD_COLOR.map(
               (c, i) =>
-                  `<button class="mood" data-mood="${i + 1}" style="--m:${c}" aria-label="${MOOD_LABEL[i]}">${MOOD_EMOJI[i]}</button>`,
+                  `<button class="mood" data-mood="${i + 1}" style="--m:${c}" aria-label="${MOOD_LABEL[i]}"><span>${MOOD_EMOJI[i]}</span></button>`,
           ).join('')}
         </div>
         <div class="moodlabels"><span>Bad</span><span>Great</span></div>
@@ -460,6 +484,42 @@ function habitStreak(habit) {
         d = shiftDate(d, -1);
     }
     return streak;
+}
+
+/** 历史最长连击：把所有完成日排序，数相邻日期连续的最长一段 */
+function habitBestStreak(habit) {
+    const names = new Set([habit.name, ...(habit.aliases ?? [])]);
+    const dates = [];
+    for (const [date, list] of state.byDate) {
+        if (list.some((e) => e.checked && names.has(e.name))) dates.push(date);
+    }
+    dates.sort();
+
+    let best = 0;
+    let run = 0;
+    let prev = null;
+    for (const d of dates) {
+        run = prev && shiftDate(prev, 1) === d ? run + 1 : 1;
+        if (run > best) best = run;
+        prev = d;
+    }
+    return best;
+}
+
+/** 有数据的月份，从最早到本月，新的在后 */
+function habitMonths() {
+    const cur = state.today.slice(0, 7);
+    let first = cur;
+    for (const m of Object.keys(state.months)) {
+        if (m < first) first = m;
+    }
+    const out = [cur];
+    let m = cur;
+    while (m > first && out.length < 240) {
+        m = monthBefore(m);
+        out.unshift(m);
+    }
+    return out;
 }
 
 /** 统计页要看整年，缺的月份按需补拉 */
@@ -560,6 +620,336 @@ function renderStats() {
     $('sub').textContent = '';
 }
 
+/* ───────────── 单个习惯的月度页 ───────────── */
+
+const HSTAT_ICONS = {
+    check: '<path d="M4 12.5l5 5L20 6.5"/>',
+    cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/>',
+    pct: '<path d="M5 19L19 5"/><circle cx="7.5" cy="7.5" r="2.5"/><circle cx="16.5" cy="16.5" r="2.5"/>',
+    trend: '<path d="M4 17l5-5 4 3 7-8"/><path d="M20 7h-4M20 7v4"/>',
+};
+
+const statIcon = (d) =>
+    `<span class="sico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`;
+
+/** Mon, Nov 16 */
+function longDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return `${WEEKDAY[new Date(y, m - 1, d).getDay()]}, ${MONTH[m - 1]} ${d}`;
+}
+
+function openHabitStat(name) {
+    state.page = 'habit-stat';
+    state.habitName = name;
+    state.hstatMonth = state.today.slice(0, 7);
+    state.hstatStreak = 'current';
+    state.connectOpen = false;
+    location.hash = `#h/${encodeURIComponent(name)}`;
+    render();
+}
+
+function backToHabits() {
+    state.page = 'habit';
+    state.habitName = '';
+    location.hash = '';
+    render();
+}
+
+/** 某天某习惯：补打卡 / 标未完成 / 改状态 / 改心得 */
+function saveHabitDay(habit, date, { done, missed = false, mood, note }) {
+    const month = date.slice(0, 7);
+    const path = `habit/${month}.md`;
+    const clean = String(note ?? '')
+        .replace(/\]/g, '）')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    // 这个月还没有文件也没关系：空文本进 ensureDay，会新起一份
+    let text = ensureDay(state.months[month] ?? '', {
+        date,
+        habits: [{ name: habit.name }],
+    });
+
+    const parsed = parse(text);
+    let target = null;
+    for (const n of [habit.name, ...(habit.aliases ?? [])]) {
+        target = findEntry(parsed, date, n);
+        if (target) break;
+    }
+    if (!target) return;
+
+    text = setEntry(text, {
+        date,
+        name: target.name,
+        checked: done,
+        skip: !!missed,
+        valueKey: 'mood',
+        value: mood ? String(mood) : null,
+    });
+    text = setEntry(text, {
+        date,
+        name: target.name,
+        checked: done,
+        skip: !!missed,
+        valueKey: 'note',
+        value: clean || null,
+    });
+
+    state.months[month] = text;
+    state.repo.set(path, text);
+    refreshDerived();
+    if (state.page === 'habit-stat') renderHabitStat();
+    else renderHabits();
+    renderFoot();
+}
+
+/** 点日历格子：改这一天的完成状态、状态表情和心得 */
+function openDaySheet(habit, date) {
+    const host = $('overlay');
+    if (!host) return;
+    host.replaceChildren();
+
+    let done = habitDone(habit, date);
+    let missed = !!entryOf(habit, date)?.skipped && !done;
+    let mood = moodOf(habit, date);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay';
+    wrap.innerHTML = `
+      <div class="sheet" role="dialog" aria-label="${esc(date)}">
+        <div class="sheet-title">${longDate(date)}</div>
+        <div class="sheet-sub">${esc(habit.name)}</div>
+
+        <div class="daytoggles">
+          <button class="donetoggle" id="doneToggle">
+            <span class="dtbox">✓</span>
+            <span>Done</span>
+          </button>
+          <button class="donetoggle" id="missToggle">
+            <span class="dtbox">✗</span>
+            <span>Not done</span>
+          </button>
+        </div>
+
+        <div class="moods">
+          ${MOOD_COLOR.map(
+              (c, i) =>
+                  `<button class="mood" data-mood="${i + 1}" style="--m:${c}" aria-label="${MOOD_LABEL[i]}"><span>${MOOD_EMOJI[i]}</span></button>`,
+          ).join('')}
+        </div>
+        <div class="moodlabels"><span>Bad</span><span>Great</span></div>
+        <textarea id="stateNote" class="statenote" rows="3"
+          placeholder="Note (optional)">${esc(noteOf(habit, date))}</textarea>
+        <div class="sheet-actions">
+          <button class="savebtn" id="saveState">Save</button>
+          <button class="editbtn muted" id="closeState">Cancel</button>
+        </div>
+      </div>`;
+
+    const paint = () => {
+        for (const b of wrap.querySelectorAll('.mood')) {
+            b.classList.toggle('sel', Number(b.dataset.mood) === mood);
+        }
+        wrap.querySelector('#doneToggle')?.classList.toggle('on', done);
+        wrap.querySelector('#missToggle')?.classList.toggle('x', missed);
+    };
+
+    const close = () => wrap.remove();
+
+    wrap.addEventListener('click', (ev) => {
+        const m = ev.target.closest('.mood');
+        if (m) {
+            const n = Number(m.dataset.mood);
+            mood = mood === n ? null : n;
+            paint();
+            return;
+        }
+        if (ev.target.closest('#doneToggle')) {
+            done = !done;
+            if (done) missed = false;
+            paint();
+            return;
+        }
+        if (ev.target.closest('#missToggle')) {
+            missed = !missed;
+            if (missed) done = false;
+            paint();
+            return;
+        }
+        if (ev.target.closest('#closeState')) {
+            close();
+            return;
+        }
+        if (ev.target.closest('#saveState')) {
+            const note = wrap.querySelector('#stateNote').value;
+            close();
+            saveHabitDay(habit, date, { done, missed, mood, note });
+            return;
+        }
+        if (ev.target === wrap) close();
+    });
+
+    host.appendChild(wrap);
+    paint();
+}
+
+function renderHabitStat() {
+    const habit = state.habits.find((h) => h.name === state.habitName);
+    if (!habit) {
+        // 链接里的名字对不上（习惯被改名或删了）→ 回列表，别停在空白页
+        state.page = 'habit';
+        state.habitName = '';
+        renderHabits();
+        return;
+    }
+
+    const months = habitMonths();
+    const cur = state.today.slice(0, 7);
+    if (!state.hstatMonth || !months.includes(state.hstatMonth)) state.hstatMonth = cur;
+    const month = state.hstatMonth;
+
+    const [y, m] = month.split('-').map(Number);
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const lead = (new Date(y, m - 1, 1).getDay() + 6) % 7; // 周一开始
+    const idx = months.indexOf(month);
+    const sameYear = y === Number(state.today.slice(0, 4));
+    const monthLabel = `${MONTH_FULL[m - 1]}${sameYear ? '' : ` ${y}`}`;
+
+    // 日历铺满整周：前后带出相邻月份的日子，和参考图一样
+    const trail = (7 - ((lead + daysInMonth) % 7)) % 7;
+    const gridStart = shiftDate(`${month}-01`, -lead);
+    const gridEnd = shiftDate(`${month}-${String(daysInMonth).padStart(2, '0')}`, trail);
+
+    const cells = [];
+    let doneCount = 0;
+    let elapsed = 0;
+
+    for (let date = gridStart; date <= gridEnd; date = shiftDate(date, 1)) {
+        const inMonth = date.slice(0, 7) === month;
+        const future = date > state.today;
+        const checked = habitDone(habit, date);
+        const dayNum = Number(date.slice(8));
+
+        // 月度完成率只算本月已经过去的日子
+        if (inMonth && !future) {
+            elapsed++;
+            if (checked) doneCount++;
+        }
+
+        if (future) {
+            cells.push(`<span class="hcal-cell future">${dayNum}</span>`);
+            continue;
+        }
+
+        // 明确标了「未完成」的那天用 ✗ 盖住日期；没记录的仍是普通灰圈
+        const skipped = !!entryOf(habit, date)?.skipped && !checked;
+        const cls = [
+            'hcal-cell',
+            checked ? 'on' : skipped ? 'skip' : 'off',
+            date === state.today ? 'today' : '',
+        ]
+            .filter(Boolean)
+            .join(' ');
+        cells.push(
+            `<button class="${cls}" data-date="${date}" aria-label="${date}">${
+                skipped ? '✗' : dayNum
+            }</button>`,
+        );
+    }
+
+    const rate = elapsed ? Math.round((doneCount / elapsed) * 100) : 0;
+    const isBest = state.hstatStreak === 'best';
+    const streak = isBest ? habitBestStreak(habit) : habitStreak(habit);
+    const total = habitTotalDays(habit);
+
+    // 这个月的打卡 / 状态 / 心得，从新到旧
+    const items = [];
+    for (let d = daysInMonth; d >= 1; d--) {
+        const date = `${month}-${String(d).padStart(2, '0')}`;
+        if (date > state.today) continue;
+        const e = entryOf(habit, date);
+        if (!e) continue;
+
+        const done = !!e.checked;
+        const missed = !!e.skipped && !done;
+        const mood = moodOf(habit, date);
+        const note = noteOf(habit, date).trim();
+        if (!done && !missed && !mood && !note) continue;
+
+        items.push(`
+          <div class="mitem">
+            <div class="mrow">
+              <span class="mtick${done ? ' on' : missed ? ' miss' : ''}">${
+                  missed ? '✗' : '✓'
+              }</span>
+              <span class="mdate">${longDate(date)}</span>
+              <span class="memoji">${mood ? MOOD_EMOJI[mood - 1] : ''}</span>
+            </div>
+            ${note ? `<div class="mnote">${esc(note)}</div>` : ''}
+          </div>`);
+    }
+
+    $('view').innerHTML = `
+      <div class="pushhead">
+        <button class="backbtn" id="backHabits" aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>
+        </button>
+        <span class="pushtitle">${esc(habit.name)}</span>
+        <span class="pushspacer"></span>
+      </div>
+
+      <div class="card hcalcard">
+        <div class="hcalhead">
+          <button class="hcalbtn" data-mcal="-1" aria-label="Previous month"${idx <= 0 ? ' disabled' : ''}>‹</button>
+          <span class="hcallabel">${monthLabel}</span>
+          <button class="hcalbtn" data-mcal="1" aria-label="Next month"${idx >= months.length - 1 ? ' disabled' : ''}>›</button>
+        </div>
+        <div class="hcalweek">${['M', 'T', 'W', 'T', 'F', 'S', 'S']
+            .map((d) => `<span>${d}</span>`)
+            .join('')}</div>
+        <div class="hcal">${cells.join('')}</div>
+      </div>
+
+      <div class="card statcard">
+        <div class="schead">Check-ins Statistics</div>
+        <div class="sgrid">
+          <div class="scard">
+            <div class="slabel">${statIcon(HSTAT_ICONS.check)}Monthly check-ins</div>
+            <div class="svalue">${doneCount}<i>Days</i></div>
+          </div>
+          <div class="scard">
+            <div class="slabel">${statIcon(HSTAT_ICONS.cal)}Total check-ins</div>
+            <div class="svalue">${total}<i>Days</i></div>
+          </div>
+          <div class="scard">
+            <div class="slabel">${statIcon(HSTAT_ICONS.pct)}Check-in rate</div>
+            <div class="svalue">${rate}<i>%</i></div>
+          </div>
+          <div class="scard">
+            <div class="slabel">${statIcon(HSTAT_ICONS.trend)}${isBest ? 'Best Streak' : 'Streak'}
+              <button class="swapbtn" id="swapStreak" aria-label="Switch between current and best streak">⇄</button>
+            </div>
+            <div class="svalue">${streak}<i>Days</i></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mlist">
+        <div class="schead">Habit Log · ${MONTH_FULL[m - 1]}</div>
+        ${
+            items.length
+                ? items.join('')
+                : '<div class="empty">No records this month</div>'
+        }
+      </div>
+    `;
+
+    $('progress').classList.add('hidden');
+    $('sub').textContent = '';
+}
+
 
 function renderHabits() {
     const habits = state.habits;
@@ -570,31 +960,31 @@ function renderHabits() {
         .map((h) => {
             const on = isChecked(h);
             const e = entryOf(h);
-            const skipped = !!e?.skipped && !on;
             const value = e?.tokens.find(
                 (t) => h.numeric && t.key === (h.valueKey ?? 'weight'),
             )?.value;
 
             const note = noteOf(h).trim();
-            const total = habitTotalDays(h);
-            const stat = `<b>${total}</b><i>Total Days</i>`;
-            // 完成之后这块可以点开心情/心得；没完成就只是一块统计
-            const badge = on
-                ? `<button class="totalbtn" data-state-for="${esc(h.name)}" aria-label="Total days, edit mood and note">${stat}</button>`
-                : `<span class="total">${stat}</span>`;
+            // 今天在月度页被标成"未完成"：圆点显示成 ✗（只是展示，点一下仍是打卡）
+            const missed = !!e?.skipped && !on;
+            // 右边只做展示；行里除了圆点都通到月度页
+            const badge = `<span class="total"><b>${habitTotalDays(h)}</b><i>Total Days</i></span>`;
 
             return `
-        <div class="row${on ? ' on' : ''}" role="button" tabindex="0" data-name="${esc(h.name)}">
-          <span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"
+        <div class="row${on ? ' on' : ''}${missed ? ' missed' : ''}" role="button" tabindex="0" data-name="${esc(h.name)}">
+          <span class="tick${missed ? ' x' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"
             stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 12.5l5.5 5.5L20 6.5"/></svg></span>
+            <path d="M4 12.5l5.5 5.5L20 6.5"/></svg>${
+                missed
+                    ? '<span class="xmark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>'
+                    : ''
+            }</span>
           <span class="names">
             <span class="name">${esc(h.name)}</span>
             ${note ? `<span class="subnote">${esc(note)}</span>` : ''}
           </span>
           ${value ? `<span class="val">${esc(value)}</span>` : ''}
           ${badge}
-          ${skipped ? '<span class="skip">✗</span>' : ''}
         </div>`;
         })
         .join('');
@@ -659,13 +1049,17 @@ function toggleHabit(name) {
     }
     if (!target) return;
 
+    // 主页只负责"打勾/取消"；"未完成"这个标记只在月度页里给
+    const next = { checked: !target.checked, skip: false };
+
     text = setEntry(text, {
         date: state.today,
         name: target.name,
-        checked: !target.checked,
+        checked: next.checked,
+        skip: next.skip,
     });
 
-    const turningOn = !target.checked;
+    const turningOn = next.checked;
 
     state.months[month] = text;
     state.repo.set(path, text);
@@ -1460,9 +1854,13 @@ function renderHeader() {
         ? 'Settings'
         : state.page === 'habit'
           ? 'Habits'
-          : state.page === 'workout'
-            ? 'Workout'
-            : 'Note';
+          : state.page === 'habit-stat'
+            ? state.habitName
+            : state.page === 'workout'
+              ? 'Workout'
+              : state.page === 'stats'
+                ? 'Stats'
+                : 'Note';
 }
 
 function statusText() {
@@ -1484,10 +1882,13 @@ function renderFoot() {
 }
 
 function render() {
+    // 习惯月度页是"推进去"的一层：顶栏整条让位给返回键 + 习惯名
+    $('topbar').style.display = state.page === 'habit-stat' ? 'none' : '';
     renderHeader();
     renderFoot();
     if (state.connectOpen) renderConnect();
     else if (state.page === 'habit') renderHabits();
+    else if (state.page === 'habit-stat') renderHabitStat();
     else if (state.page === 'workout') renderWorkout();
     else if (state.page === 'stats') renderStats();
     else renderNote();
@@ -1653,15 +2054,39 @@ function bind() {
         if (state.page === 'stats') return;
 
         if (state.page === 'habit') {
-            const badge = ev.target.closest('.totalbtn');
-            if (badge) {
-                const h = state.habits.find((x) => x.name === badge.dataset.stateFor);
-                if (h) openStateSheet(h);
-                return;
-            }
             const row = ev.target.closest('.row[data-name]');
             if (!row) return;
-            toggleHabit(row.dataset.name);
+            // 圆点 = 打卡；行的其余部分 = 进这个习惯的月度页
+            if (ev.target.closest('.tick')) toggleHabit(row.dataset.name);
+            else openHabitStat(row.dataset.name);
+            return;
+        }
+
+        if (state.page === 'habit-stat') {
+            if (ev.target.closest('#backHabits')) {
+                backToHabits();
+                return;
+            }
+            if (ev.target.closest('#swapStreak')) {
+                state.hstatStreak = state.hstatStreak === 'best' ? 'current' : 'best';
+                renderHabitStat();
+                return;
+            }
+            const dayCell = ev.target.closest('.hcal-cell[data-date]');
+            if (dayCell) {
+                const h = state.habits.find((x) => x.name === state.habitName);
+                if (h) openDaySheet(h, dayCell.dataset.date);
+                return;
+            }
+            const mc = ev.target.closest('[data-mcal]');
+            if (mc && !mc.disabled) {
+                const months = habitMonths();
+                const i = months.indexOf(state.hstatMonth) + Number(mc.dataset.mcal);
+                if (months[i]) {
+                    state.hstatMonth = months[i];
+                    renderHabitStat();
+                }
+            }
             return;
         }
 
@@ -1744,16 +2169,10 @@ function bind() {
     });
 
     window.addEventListener('hashchange', () => {
-        const page =
-            location.hash === '#workout'
-                ? 'workout'
-                : location.hash === '#note'
-                  ? 'note'
-                  : location.hash === '#stats'
-                    ? 'stats'
-                    : 'habit';
-        if (page === state.page && !state.connectOpen) return;
+        const { page, name } = readHash();
+        if (page === state.page && name === state.habitName && !state.connectOpen) return;
         state.page = page;
+        state.habitName = name;
         state.connectOpen = false;
         state.noteEditing = false;
         render();
