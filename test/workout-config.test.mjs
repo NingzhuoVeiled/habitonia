@@ -7,42 +7,68 @@ import {
     canonicalName,
     updateExercise,
     serializeExercises,
+    stripUnitSuffix,
+    withUnitSuffix,
 } from '../web/core/workout-config.mjs';
 
 /* ───────────── 读配置 ───────────── */
 
-test('normalizeExercises：字符串当成 weighted，对象按 type 读', () => {
+test('normalizeExercises：字符串当成 weighted，对象按 type 和 unit 读', () => {
     assert.deepEqual(
         normalizeExercises([
             'Squat',
             { name: 'Pull-up', type: 'simple' },
-            { name: 'Running', type: 'simple', aliases: ['run'] },
+            { name: 'Running', type: 'simple', unit: 'km', aliases: ['run'] },
         ]),
         [
-            { name: 'Squat', type: 'weighted', aliases: [] },
-            { name: 'Pull-up', type: 'simple', aliases: [] },
-            { name: 'Running', type: 'simple', aliases: ['run'] },
+            { name: 'Squat', type: 'weighted', unit: '', aliases: [] },
+            { name: 'Pull-up', type: 'simple', unit: '', aliases: [] },
+            { name: 'Running', type: 'simple', unit: 'km', aliases: ['run'] },
         ],
     );
 });
 
-test('normalizeExercises：跳过空名字和重复名字，不认识的 type 当 weighted', () => {
+test('normalizeExercises：跳过空名字和重复名字，weighted 不保留单位', () => {
     assert.deepEqual(
         normalizeExercises([
             null,
             '',
             '  ',
             { name: '  ' },
-            { name: 'Squat', type: '???' },
+            { name: 'Squat', type: '???', unit: 'km' },
             'squat',
-            { name: 'Run', type: 'simple' },
+            { name: 'Run', type: 'simple', unit: ' km ' },
         ]),
         [
-            { name: 'Squat', type: 'weighted', aliases: [] },
-            { name: 'Run', type: 'simple', aliases: [] },
+            { name: 'Squat', type: 'weighted', unit: '', aliases: [] },
+            { name: 'Run', type: 'simple', unit: 'km', aliases: [] },
         ],
     );
     assert.deepEqual(normalizeExercises(undefined), []);
+});
+
+/* ───────────── 单位后缀 ───────────── */
+
+test('stripUnitSuffix 去掉末尾单位，大小写和空格都认', () => {
+    assert.equal(stripUnitSuffix('5km', 'km'), '5');
+    assert.equal(stripUnitSuffix('5 KM', 'km'), '5');
+    assert.equal(stripUnitSuffix('30min', 'min'), '30');
+    assert.equal(stripUnitSuffix('5', 'km'), '5');
+    assert.equal(stripUnitSuffix('5km', ''), '5km');
+    assert.equal(stripUnitSuffix('', 'km'), '');
+});
+
+test('withUnitSuffix 补单位，已经带了就不重复', () => {
+    assert.equal(withUnitSuffix('5', 'km'), '5km');
+    assert.equal(withUnitSuffix('5km', 'km'), '5km');
+    assert.equal(withUnitSuffix('5 KM', 'km'), '5 KM');
+    assert.equal(withUnitSuffix('5', ''), '5');
+    assert.equal(withUnitSuffix('', 'km'), '');
+});
+
+test('单位里的正则特殊字符按字面处理', () => {
+    assert.equal(stripUnitSuffix('5m/s', 'm/s'), '5');
+    assert.equal(withUnitSuffix('5', 'm/s'), '5m/s');
 });
 
 /* ───────────── 名字解析 ───────────── */
@@ -64,12 +90,33 @@ test('canonicalName 把老名字换回现名，认不出来原样返回', () => 
 
 /* ───────────── 改动作 ───────────── */
 
-test('updateExercise 改类型，不动名字和别名', () => {
+test('updateExercise 改类型和单位，不动名字和别名', () => {
     const list = [{ name: 'Pull-up' }];
-    const next = updateExercise(list, 'Pull-up', { name: 'Pull-up', type: 'simple' });
+    const next = updateExercise(list, 'Pull-up', {
+        name: 'Pull-up',
+        type: 'simple',
+        unit: ' 次 ',
+    });
 
-    assert.deepEqual(next, [{ name: 'Pull-up', type: 'simple', aliases: [] }]);
+    assert.deepEqual(next, [
+        { name: 'Pull-up', type: 'simple', unit: '次', aliases: [] },
+    ]);
     assert.deepEqual(list, [{ name: 'Pull-up' }]);
+});
+
+test('updateExercise 改回 weighted 时丢掉单位', () => {
+    const list = [{ name: 'Run', type: 'simple', unit: 'km' }];
+    const next = updateExercise(list, 'Run', { name: 'Run', type: 'weighted' });
+
+    assert.equal(next[0].type, 'weighted');
+    assert.equal(next[0].unit, '');
+});
+
+test('updateExercise 没传 unit 时保留原来的单位', () => {
+    const list = [{ name: 'Run', type: 'simple', unit: 'km' }];
+    const next = updateExercise(list, 'Run', { name: 'Run', type: 'simple' });
+
+    assert.equal(next[0].unit, 'km');
 });
 
 test('updateExercise 改名时旧名字进 aliases，和现名相同的别名去掉', () => {
@@ -87,21 +134,27 @@ test('updateExercise 找不到或新名字为空返回 null', () => {
 
 /* ───────────── 写回配置 ───────────── */
 
-test('serializeExercises：weighted 且无别名压回字符串，其余写对象', () => {
+test('serializeExercises：weighted 且无别名压回字符串，simple 带类型和单位', () => {
     assert.deepEqual(
         serializeExercises([
-            { name: 'Squat', type: 'weighted', aliases: [] },
-            { name: 'Pull-up', type: 'simple', aliases: [] },
-            { name: 'Chin-up', type: 'weighted', aliases: ['Pull-up'] },
+            { name: 'Squat', type: 'weighted', unit: '', aliases: [] },
+            { name: 'Pull-up', type: 'simple', unit: '', aliases: [] },
+            { name: 'Running', type: 'simple', unit: 'km', aliases: [] },
+            { name: 'Chin-up', type: 'weighted', unit: '', aliases: ['Pull-up'] },
         ]),
-        ['Squat', { name: 'Pull-up', type: 'simple' }, { name: 'Chin-up', aliases: ['Pull-up'] }],
+        [
+            'Squat',
+            { name: 'Pull-up', type: 'simple' },
+            { name: 'Running', type: 'simple', unit: 'km' },
+            { name: 'Chin-up', aliases: ['Pull-up'] },
+        ],
     );
 });
 
 test('serializeExercises 和 normalizeExercises 能来回', () => {
     const list = [
-        { name: 'Squat', type: 'weighted', aliases: [] },
-        { name: 'Running', type: 'simple', aliases: ['run'] },
+        { name: 'Squat', type: 'weighted', unit: '', aliases: [] },
+        { name: 'Running', type: 'simple', unit: 'km', aliases: ['run'] },
     ];
     assert.deepEqual(normalizeExercises(serializeExercises(list)), list);
 });

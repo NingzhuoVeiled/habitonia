@@ -1,13 +1,31 @@
 /**
- * 训练动作的定义：名字 + 类型（+ 改名前的老名字）。
+ * 训练动作的定义：名字 + 类型 + 单位（+ 改名前的老名字）。
  *
  * habits.json 里 `workout.exercises` 有两种写法：
- *   "Squat"                                    → 老写法，等于 weighted
- *   { "name": "Pull-up", "type": "simple" }    → 单字段
+ *   "Squat"                                              → 老写法，等于 weighted
+ *   { "name": "Running", "type": "simple", "unit": "km" }
  *
- * - weighted：两个输入，重量（kg）+ 组数×次数
- * - simple：一个自由输入，单位自己写在值里（5km / 30min / 5×10）
+ * - weighted：两个输入，重量（kg）+ 组数×次数。单位固定是 kg，不写进配置
+ * - simple：一个输入 + 一个自己设的单位，值写成 `5km` 这种，输入框里只显示数字
  */
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 把值末尾的单位去掉，放进输入框："5km" + "km" → "5" */
+export function stripUnitSuffix(value, unit) {
+    const v = String(value ?? '').trim();
+    const u = String(unit ?? '').trim();
+    if (!v || !u) return v;
+    return v.replace(new RegExp(`\\s*${escapeRe(u)}$`, 'i'), '').trim();
+}
+
+/** 写回 md 时补上单位："5" + "km" → "5km"；已经带了就不重复 */
+export function withUnitSuffix(value, unit) {
+    const v = String(value ?? '').trim();
+    const u = String(unit ?? '').trim();
+    if (!v || !u) return v;
+    return v.toLowerCase().endsWith(u.toLowerCase()) ? v : `${v}${u}`;
+}
 
 export function normalizeExercises(list) {
     if (!Array.isArray(list)) return [];
@@ -28,9 +46,12 @@ export function normalizeExercises(list) {
             ? [...new Set(item.aliases.map((a) => String(a ?? '').trim()).filter(Boolean))]
             : [];
 
+        const type = item.type === 'simple' ? 'simple' : 'weighted';
         out.push({
             name,
-            type: item.type === 'simple' ? 'simple' : 'weighted',
+            type,
+            // 抗阻动作的单位固定是 kg，不存进配置
+            unit: type === 'simple' ? String(item.unit ?? '').trim() : '',
             aliases: aliases.filter((a) => a.toLowerCase() !== key),
         });
     }
@@ -56,7 +77,7 @@ export function canonicalName(exercises, name) {
 }
 
 /**
- * 改一个动作：名字和类型。改名时旧名字自动进 aliases，历史记录继续算数。
+ * 改一个动作：名字、类型、单位。改名时旧名字自动进 aliases，历史记录继续算数。
  * 找不到返回 null；不修改输入。
  */
 export function updateExercise(list, oldName, fields) {
@@ -70,6 +91,8 @@ export function updateExercise(list, oldName, fields) {
 
     const next = { ...target, name };
     if (fields.type === 'simple' || fields.type === 'weighted') next.type = fields.type;
+    if (fields.unit !== undefined) next.unit = String(fields.unit ?? '').trim();
+    if (next.type === 'weighted') next.unit = '';
     if (name !== target.name) {
         next.aliases = [...new Set([...target.aliases, target.name])].filter(
             (a) => a.toLowerCase() !== name.toLowerCase(),
@@ -85,6 +108,7 @@ export function serializeExercises(list) {
         if (e.type === 'weighted' && e.aliases.length === 0) return e.name;
         const out = { name: e.name };
         if (e.type === 'simple') out.type = 'simple';
+        if (e.type === 'simple' && e.unit) out.unit = e.unit;
         if (e.aliases.length > 0) out.aliases = e.aliases;
         return out;
     });

@@ -665,9 +665,9 @@ table.history td:last-child {
     color: var(--muted);
 }
 
-/* 单字段动作（跑步 / 自重）：单位写在值里，输入框留宽一点 */
+/* 单字段动作（跑步 / 自重）：一个输入 + 自己设的单位 */
 .win.s {
-    width: 132px;
+    width: 104px;
     font-size: 16px;
 }
 

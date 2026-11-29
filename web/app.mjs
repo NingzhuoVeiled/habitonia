@@ -27,7 +27,9 @@ import {
     canonicalName,
     normalizeExercises,
     serializeExercises,
+    stripUnitSuffix,
     updateExercise,
+    withUnitSuffix,
 } from './core/workout-config.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -1197,8 +1199,13 @@ function seedRows() {
     const rows = exercises.map((e) => ({
         name: e.name,
         type: e.type,
+        unit: e.unit,
         weight: stripUnit(done.get(e.name)?.weight ?? ''),
-        reps: done.get(e.name)?.reps ?? '',
+        // 单字段动作把单位存在配置里、写进 md 的值里，输入框只显示数字
+        reps:
+            e.type === 'simple'
+                ? stripUnitSuffix(done.get(e.name)?.reps ?? '', e.unit)
+                : done.get(e.name)?.reps ?? '',
     }));
 
     // 今天记录里有、但配置里已经删掉的动作，也显示出来，别把数据藏了
@@ -1210,6 +1217,7 @@ function seedRows() {
         rows.push({
             name: it.name,
             type: 'weighted',
+            unit: '',
             weight: stripUnit(it.weight ?? ''),
             reps: it.reps ?? '',
         });
@@ -1490,7 +1498,8 @@ function renderWorkout() {
               r.type === 'simple'
                   ? `<input class="win s" data-i="${i}" data-k="reps"
                             value="${esc(r.reps ?? '')}" placeholder="—"
-                            aria-label="Reps, time or distance">`
+                            aria-label="Value">
+                     ${r.unit ? `<span class="unit">${esc(r.unit)}</span>` : ''}`
                   : `<input class="win w" data-i="${i}" data-k="weight" inputmode="decimal"
                             value="${esc(r.weight ?? '')}" placeholder="—" aria-label="Weight in kg">
                      <span class="unit">kg</span>
@@ -1654,7 +1663,8 @@ function syncWorkout() {
             const fields = [];
             const w = r.type === 'simple' ? '' : stripUnit(r.weight ?? '').trim();
             if (w) fields.push(`[weight:: ${w}kg]`);
-            const reps = String(r.reps ?? '').trim();
+            const raw = String(r.reps ?? '').trim();
+            const reps = r.type === 'simple' ? withUnitSuffix(raw, r.unit) : raw;
             if (reps) fields.push(`[reps:: ${reps}]`);
             fields.push(`[date:: ${state.today}]`);
             return `- [x] ${r.name.trim()} ${fields.join(' ')}`;
@@ -2078,7 +2088,7 @@ function openExerciseSheet(exercise) {
     let type = exercise?.type === 'simple' ? 'simple' : 'weighted';
     const hintFor = (t) =>
         t === 'simple'
-            ? 'One field: type the value and its unit, e.g. 5km, 30min, 5×10.'
+            ? 'One field plus a unit you set here, e.g. 5 km or 30 min.'
             : 'Two fields: weight in kg, then sets × reps (5x5) or per-set reps (7,5,5).';
 
     const wrap = document.createElement('div');
@@ -2105,6 +2115,10 @@ function openExerciseSheet(exercise) {
           </div>
           <p class="fieldhint" id="eeHint">${hintFor(type)}</p>
         </div>
+        <label class="sheetfield" id="eeUnitField"><span>Unit</span>
+          <input id="eeUnit" value="${esc(exercise?.unit ?? '')}" placeholder="km / min / 次"
+                 autocapitalize="off" autocorrect="off">
+        </label>
         <p class="formerror" id="eeError"></p>
         <div class="sheet-actions">
           <button class="savebtn" id="saveExercise">${editing ? 'Save' : 'Add'}</button>
@@ -2114,6 +2128,13 @@ function openExerciseSheet(exercise) {
 
     const close = () => wrap.remove();
 
+    // 只有单字段动作才有单位：和重量一样，单位是动作定义的一部分
+    const unitField = wrap.querySelector('#eeUnitField');
+    const syncUnitRow = () => {
+        unitField.style.display = type === 'simple' ? '' : 'none';
+    };
+    syncUnitRow();
+
     wrap.addEventListener('click', (ev) => {
         const seg = ev.target.closest('#eeType button[data-type]');
         if (seg) {
@@ -2122,6 +2143,7 @@ function openExerciseSheet(exercise) {
                 b.classList.toggle('on', b.dataset.type === type);
             }
             wrap.querySelector('#eeHint').textContent = hintFor(type);
+            syncUnitRow();
             return;
         }
         if (ev.target.closest('#closeExercise')) {
@@ -2149,9 +2171,10 @@ function openExerciseSheet(exercise) {
                 err.textContent = 'Config not loaded';
                 return;
             }
+            const unit = wrap.querySelector('#eeUnit').value.trim();
 
             if (editing) {
-                const next = updateExercise(list, exercise.name, { name, type });
+                const next = updateExercise(list, exercise.name, { name, type, unit });
                 if (!next) {
                     err.textContent = 'Exercise not found';
                     return;
@@ -2160,7 +2183,7 @@ function openExerciseSheet(exercise) {
                 persistWorkoutConfig(next);
             } else {
                 close();
-                persistWorkoutConfig([...list, { name, type, aliases: [] }]);
+                persistWorkoutConfig([...list, { name, type, unit, aliases: [] }]);
             }
             return;
         }
