@@ -678,10 +678,11 @@ function saveHabitDay(habit, date, { done, missed = false, mood, note }) {
         .replace(/\s+/g, ' ')
         .trim();
 
-    // 这个月还没有文件也没关系：空文本进 ensureDay，会新起一份
+    // 这个月还没有文件也没关系：空文本进 ensureDay，会新起一份。
+    // 整个 habit 传进去，ensureDay 才看得见 aliases——否则改名后补记这一天会多出一条新名字的重复行。
     let text = ensureDay(state.months[month] ?? '', {
         date,
-        habits: [{ name: habit.name }],
+        habits: [habit],
     });
 
     const parsed = parse(text);
