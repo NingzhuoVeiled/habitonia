@@ -1050,7 +1050,7 @@ function renderHabits() {
             const badge = `<span class="total"><b>${habitTotalDays(h)}</b><i>Total Days</i></span>`;
 
             return `
-        <div class="row${on ? ' on' : ''}${missed ? ' missed' : ''}" role="button" tabindex="0" data-name="${esc(h.name)}">
+        <div class="row${on ? ' on' : ''}${missed ? ' missed' : ''}${meta.length ? ' with-meta' : ''}" role="button" tabindex="0" data-name="${esc(h.name)}">
           <span class="tick${missed ? ' x' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="#fff"
             stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12.5l5.5 5.5L20 6.5"/></svg>${
@@ -1104,9 +1104,11 @@ function renderHabits() {
         .join('');
 
     const pct = total ? (done / total) * 100 : 0;
+    const doneAll = total > 0 && done === total;
+    const countLabel = total === 0 ? 'No habits' : doneAll ? 'All done' : `${done} / ${total}`;
     $('view').innerHTML = `
       <div class="habitbar">
-        <span class="habitcount">${done} / ${total}</span>
+        <span class="habitcount${doneAll ? ' done' : ''}">${countLabel}</span>
         <div class="progress"><i style="width:${pct}%"></i></div>
       </div>
       <div class="card">${rows}</div>
@@ -1663,14 +1665,8 @@ function renderNote() {
     const editing = state.noteEditing;
 
     const head = editing
-        ? `<div class="notehead">
-             <span class="section">Note</span>
-             <span class="pill">Markdown</span>
-           </div>`
-        : `<div class="notehead">
-             <span class="section">Note</span>
-             <button class="editbtn" id="editNote">Edit</button>
-           </div>`;
+        ? `<div class="notehead"><span class="pill">Markdown</span></div>`
+        : `<div class="notehead"><button class="editbtn" id="editNote">Edit</button></div>`;
 
     const { size, lh } = state.prefs;
 
@@ -1702,7 +1698,6 @@ function renderConnect() {
     const exercises = configuredExercises();
 
     $('view').innerHTML = `
-      <div class="settingshead">Settings</div>
       <p class="statusline">${esc(statusText())}</p>
       <div class="section" style="margin-top:0">Connection</div>
       <div class="card setup">
@@ -2027,7 +2022,7 @@ function renderHeader() {
     }
     $('openSettings').setAttribute('aria-pressed', String(state.connectOpen));
 
-    document.title = state.connectOpen
+    const title = state.connectOpen
         ? 'Settings'
         : state.page === 'habit'
           ? 'Habits'
@@ -2038,6 +2033,8 @@ function renderHeader() {
               : state.page === 'stats'
                 ? 'Stats'
                 : 'Note';
+    $('pageTitle').textContent = title;
+    document.title = title;
 }
 
 function statusText() {
