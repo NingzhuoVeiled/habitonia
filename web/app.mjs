@@ -81,6 +81,9 @@ const ARROW_UP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ARROW_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 
+/* 最近 7 天全勤时跟在名字后面的闪电 */
+const STREAK_BOLT = `<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>`;
+
 const $ = (id) => document.getElementById(id);
 
 /** 地址栏 → { page, name }；#h/<名字> 是单个习惯的月度页，#w/<名字> 是单个动作的统计页 */
@@ -1123,9 +1126,12 @@ function renderHabits() {
                 })
                 .join('');
 
+            // 最近 7 天全勤（含周末休息）= 整行加连击特效
+            const perfect = days.every((d) => habitDone(h, d) || isRestDay(h, d));
+
             return `
-        <div class="h7row">
-          <span class="h7name">${esc(h.name)}</span>
+        <div class="h7row${perfect ? ' streak7' : ''}">
+          <span class="h7name">${esc(h.name)}${perfect ? STREAK_BOLT : ''}</span>
           <span class="h7dots">${dots}</span>
         </div>`;
         })
