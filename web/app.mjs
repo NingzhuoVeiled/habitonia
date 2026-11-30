@@ -81,8 +81,8 @@ const ARROW_UP = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ARROW_DOWN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`;
 
-/* 最近 7 天全勤时跟在名字后面的闪电 */
-const STREAK_BOLT = `<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg>`;
+/* 最近 7 天全勤时跟在名字后面的火焰 */
+const STREAK_FLAME = `<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z"/></svg>`;
 
 const $ = (id) => document.getElementById(id);
 
@@ -1131,7 +1131,7 @@ function renderHabits() {
 
             return `
         <div class="h7row${perfect ? ' streak7' : ''}">
-          <span class="h7name">${esc(h.name)}${perfect ? STREAK_BOLT : ''}</span>
+          <span class="h7name">${esc(h.name)}${perfect ? STREAK_FLAME : ''}</span>
           <span class="h7dots">${dots}</span>
         </div>`;
         })
