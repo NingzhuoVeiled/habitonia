@@ -204,7 +204,7 @@ body {
     width: 100%;
     max-width: 480px;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--card);
     border-top: 1px solid var(--sep);
@@ -1137,33 +1137,6 @@ table.history td:last-child {
 .h7dots .dot.rest {
     background: transparent;
     box-shadow: inset 0 0 0 1.5px var(--sep);
-}
-
-/* Last 7 days 标题 + 年视图入口 */
-.rangehead {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    margin: 22px 0 8px;
-    padding-left: 4px;
-}
-
-.rangehead .section {
-    margin: 0;
-    padding-left: 0;
-}
-
-.yearlink {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    font: inherit;
-    font-size: 12px;
-    font-weight: 600;
-    padding: 4px 0;
-    cursor: pointer;
 }
 
 .hatedit {
@@ -2558,4 +2531,242 @@ table.history td:last-child {
     background: var(--sep);
     color: var(--muted);
     font-size: 11.5px;
+}
+
+/* ── 等级页 ── */
+
+.lvlhero {
+    padding: 18px 16px 14px;
+    background:
+        radial-gradient(
+            130% 120% at 100% 0%,
+            color-mix(in srgb, var(--accent) 11%, transparent),
+            transparent 62%
+        ),
+        var(--card);
+}
+
+.lvlrealm {
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+}
+
+.lvlxpline {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.lvlxpline b {
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.lvlbar {
+    height: 8px;
+    border-radius: 4px;
+    margin-top: 12px;
+}
+
+.lvlbar i {
+    animation: lvlfill 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lvlfill {
+    from {
+        width: 0;
+    }
+    to {
+        width: var(--w);
+    }
+}
+
+.lvlnext {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lvlmeta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lvltoday {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--sep);
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lvltoday span.on {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.dims {
+    margin-top: 0;
+}
+
+.dimrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+}
+
+.dimrow + .dimrow {
+    border-top: 1px solid var(--sep);
+}
+
+.dimbadge {
+    flex: 0 0 auto;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.dimmain {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.dimname {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.dimname i {
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dimpips {
+    display: flex;
+    gap: 3px;
+    margin-top: 6px;
+}
+
+.dimpips i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--sep);
+}
+
+.dimpips i.on {
+    background: var(--accent);
+}
+
+.dimright {
+    flex: 0 0 auto;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.dimright b {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.dimright i {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.ladder {
+    padding: 4px 0;
+}
+
+.ladderrow {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.ladderrow + .ladderrow {
+    border-top: 1px solid var(--sep);
+}
+
+.ladderrow.now {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
+    color: var(--text);
+}
+
+.laddername {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.ladderrow.now .laddername {
+    color: var(--accent);
+}
+
+.ladderstages {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.ladderxp {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+.ladderrow.now .ladderxp {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lvlbar i {
+        animation: none;
+    }
 }

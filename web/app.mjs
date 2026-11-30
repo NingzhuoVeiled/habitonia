@@ -1,5 +1,5 @@
 /**
- * app.mjs — 三个页面：Habits / Workout / Note。
+ * app.mjs — 四个页面：Habits / Workout / Note / Level。
  *
  * 两种模式：
  *  - preview：没有配置仓库，读本地 fixture，改动只在本页内存里（方便看界面）。
@@ -37,6 +37,13 @@ import {
     updateExercise,
     withUnitSuffix,
 } from './core/workout-config.mjs';
+import {
+    REALM_STEPS,
+    dayXp,
+    habitXp,
+    realmOf,
+    soulOf,
+} from './core/cultivation.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -109,6 +116,7 @@ function readHash() {
     }
     if (h === '#workout') return { page: 'workout', name: '' };
     if (h === '#note') return { page: 'note', name: '' };
+    if (h === '#level') return { page: 'level', name: '' };
     if (h === '#stats') return { page: 'stats', name: '' };
     return { page: 'habit', name: '' };
 }
@@ -1157,10 +1165,7 @@ function renderHabits() {
         </div>
       </div>
       <div class="card">${rows}</div>
-      <div class="rangehead">
-        <span class="section">Last 7 days</span>
-        <button class="yearlink" data-open-stats>Year ›</button>
-      </div>
+      <div class="section">Last 7 days</div>
       <div class="card">${weekHead}${weekRows}</div>
     `;
 }
@@ -2600,6 +2605,187 @@ function removeExercise(name) {
     persistWorkoutConfig(list);
 }
 
+/* ───────────── 等级（修仙） ───────────── */
+
+const xpFmt = (n) => Math.round(n).toLocaleString('en-US');
+
+/** 把连续的 REALM_STEPS 按大境界分组，做境界表的九行 */
+function realmGroups() {
+    const out = [];
+    for (const step of REALM_STEPS) {
+        let group = out.find((g) => g.name === step.group);
+        if (!group) {
+            group = { name: step.group, start: step.at, stages: [] };
+            out.push(group);
+        }
+        group.stages.push(step.stage);
+    }
+    return out;
+}
+
+/**
+ * 从日志现算修为，不存计数器。
+ * - 每天：每个完成 +10；当天该做的习惯全做了再 +50
+ * - 单维：自己的完成天数 × 10
+ * - since 之前的记录不算，所以换系统/重置只改配置里的日期
+ */
+function cultivationNow() {
+    const since = state.config?.cultivation?.since ?? state.today;
+    const habits = state.habits;
+    const byHabit = new Map(habits.map((h) => [h.name, 0]));
+    const todayDone = new Set();
+    const todayActive = habits.filter((h) => !isRestDay(h, state.today)).length;
+
+    let totalXp = 0;
+    let todayXp = 0;
+    let todayPerfect = false;
+    let perfectDays = 0;
+
+    for (const date of state.byDate.keys()) {
+        if (date < since || date > state.today) continue;
+
+        const active = habits.filter((h) => !isRestDay(h, date));
+        const done = [];
+        for (const h of habits) {
+            const e = entryOf(h, date);
+            if (e?.checked && !e.skipped) {
+                done.push(h.name);
+                byHabit.set(h.name, byHabit.get(h.name) + 1);
+            }
+        }
+
+        const perfect = active.length > 0 && active.every((h) => done.includes(h.name));
+        const day = dayXp(done.length, perfect);
+        totalXp += day.xp;
+        if (day.perfect) perfectDays += 1;
+
+        if (date === state.today) {
+            todayXp = day.xp;
+            todayPerfect = day.perfect;
+            for (const name of done) todayDone.add(name);
+        }
+    }
+
+    return {
+        since,
+        totalXp,
+        perfectDays,
+        todayXp,
+        todayPerfect,
+        todayDone,
+        todayActive,
+        todayDoneCount: habits.filter((h) => todayDone.has(h.name)).length,
+        byHabit,
+    };
+}
+
+function renderLevel() {
+    if (state.habits.length === 0) {
+        $('view').innerHTML = '<div class="card"><div class="empty">No habits</div></div>';
+        return;
+    }
+
+    const c = cultivationNow();
+    const realm = realmOf(c.totalXp);
+    const dims = state.habits.map((h) => {
+        const xp = habitXp(c.byHabit.get(h.name));
+        return { habit: h, soul: h.soul || h.name, xp, tier: soulOf(xp) };
+    });
+    const groups = realmGroups();
+    const currentGroup = realm.step.group;
+    const future = c.since > state.today;
+    const sinceLabel = `${Number(c.since.slice(5, 7))}/${Number(c.since.slice(8, 10))}`;
+    const pct = Math.round(realm.progress * 1000) / 10;
+
+    const gap = realm.next
+        ? `还差 ${xpFmt(realm.left)} → ${esc(realm.next.name)}`
+        : '已至最高境界';
+    const todayLine =
+        future || c.todayActive === 0
+            ? future
+                ? `修行从 ${sinceLabel} 开始`
+                : '今天休息'
+            : `今日 +${xpFmt(c.todayXp)} · ${Math.min(c.todayDoneCount, c.todayActive)}/${c.todayActive}`;
+    const bonusLine =
+        future || c.todayActive === 0
+            ? ''
+            : c.todayPerfect
+              ? '全勤 +50 已到手'
+              : `再完成 ${Math.max(0, c.todayActive - c.todayDoneCount)} 个 → +50 全勤`;
+
+    const chips = dims
+        .map((d) => {
+            const on = c.todayDone.has(d.habit.name);
+            return `<span class="${on ? 'on' : ''}">${esc(d.soul)} ${on ? '+10' : '0'}</span>`;
+        })
+        .join('');
+
+    const hero = `
+      <div class="card lvlhero">
+        <div class="lvlrealm">${esc(realm.step.name)}</div>
+        <div class="lvlxpline"><b>${xpFmt(c.totalXp)}</b><span>/ ${
+            realm.next ? xpFmt(realm.next.at) : 'MAX'
+        }</span></div>
+        <div class="progress lvlbar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+             aria-valuenow="${pct}" aria-label="Cultivation progress">
+          <i style="--w:${pct}%;width:${pct}%"></i>
+        </div>
+        <div class="lvlnext">${gap}</div>
+        <div class="lvlmeta"><span>${todayLine}</span>${
+            bonusLine ? `<span>${bonusLine}</span>` : ''
+        }</div>
+        <div class="lvltoday">${chips}</div>
+      </div>`;
+
+    const dimCards = dims
+        .map((d) => {
+            const pips = Array.from({ length: 9 }, (_, i) => i)
+                .map((i) => `<i class="${i <= d.tier.index ? 'on' : ''}"></i>`)
+                .join('');
+            const badge = [...d.soul][0] ?? '·';
+            return `
+        <div class="dimrow">
+          <span class="dimbadge">${esc(badge)}</span>
+          <span class="dimmain">
+            <span class="dimname">${esc(d.soul)}<i>${esc(d.habit.name)}</i></span>
+            <span class="dimpips" aria-hidden="true">${pips}</span>
+          </span>
+          <span class="dimright">
+            <b>${esc(d.tier.step.name)}</b>
+            <i>${xpFmt(d.xp)}${d.tier.next ? ` / ${xpFmt(d.tier.next.at)}` : ' MAX'}</i>
+          </span>
+        </div>`;
+        })
+        .join('');
+
+    const ladder = groups
+        .slice()
+        .reverse()
+        .map((g) => {
+            const range =
+                g.stages.length > 4
+                    ? `${g.stages[0]} – ${g.stages.at(-1)}`
+                    : g.stages.join(' / ');
+            const stages =
+                g.name === currentGroup ? `现在 ${realm.step.stage} · ${range}` : range;
+            return `
+        <div class="ladderrow${g.name === currentGroup ? ' now' : ''}">
+          <span class="laddername">${esc(g.name)}</span>
+          <span class="ladderstages">${esc(stages)}</span>
+          <span class="ladderxp">${xpFmt(g.start)}</span>
+        </div>`;
+        })
+        .join('');
+
+    $('view').innerHTML = `
+      ${hero}
+      <div class="section">五维</div>
+      <div class="card dims">${dimCards}</div>
+      <div class="section">境界</div>
+      <div class="card ladder">${ladder}</div>
+    `;
+}
+
 /* ───────────── 外壳 ───────────── */
 
 function renderHeader() {
@@ -2631,9 +2817,11 @@ function renderHeader() {
               ? state.exerciseName
               : state.page === 'workout'
                 ? 'Workout'
-                : state.page === 'stats'
-                  ? 'Stats'
-                  : 'Note';
+                : state.page === 'level'
+                  ? 'Level'
+                  : state.page === 'stats'
+                    ? 'Stats'
+                    : 'Note';
     $('pageTitle').textContent = title;
     document.title = title;
 }
@@ -2688,6 +2876,7 @@ function render() {
     else if (state.page === 'workout-stat') renderWorkoutStat();
     else if (state.page === 'workout') renderWorkout();
     else if (state.page === 'stats') renderStats();
+    else if (state.page === 'level') renderLevel();
     else renderNote();
 }
 
@@ -2696,7 +2885,15 @@ function setPage(page) {
     state.connectOpen = false;
     state.noteEditing = false;
     location.hash =
-        page === 'workout' ? '#workout' : page === 'note' ? '#note' : page === 'stats' ? '#stats' : '';
+        page === 'workout'
+            ? '#workout'
+            : page === 'note'
+              ? '#note'
+              : page === 'level'
+                ? '#level'
+                : page === 'stats'
+                  ? '#stats'
+                  : '';
     render();
 }
 
@@ -2866,10 +3063,6 @@ function bind() {
         if (state.page === 'stats') return;
 
         if (state.page === 'habit') {
-            if (ev.target.closest('[data-open-stats]')) {
-                openStats();
-                return;
-            }
             const row = ev.target.closest('.row[data-name]');
             if (!row) return;
             // 圆点 = 打卡；行的其余部分 = 进这个习惯的月度页
