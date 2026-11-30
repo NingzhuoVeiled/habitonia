@@ -53,12 +53,15 @@ test('habitMetaLines 按 minimum → launcher → annotation 顺序全部返回'
             launcher: ['a', 'b'],
             annotation: 'why\nmore',
         }),
-        ['10 min', 'a', 'b', 'why'],
+        ['10 min', 'a', 'b', 'why more'],
     );
 });
 
-test('habitMetaLines 去掉 annotation 的 markdown 记号，只取第一行', () => {
-    assert.deepEqual(habitMetaLines({ annotation: '## 先坐下来\n\n再想别的' }), ['先坐下来']);
+test('habitMetaLines 显示完整 annotation，按空行分段并去掉 markdown 记号', () => {
+    assert.deepEqual(habitMetaLines({ annotation: '## 先坐下来\n\n再想别的' }), [
+        '先坐下来',
+        '再想别的',
+    ]);
     assert.deepEqual(habitMetaLines({ annotation: '**10 分钟**就算赢' }), ['10 分钟就算赢']);
     assert.deepEqual(habitMetaLines({ annotation: '- [ ] 打开电脑' }), ['打开电脑']);
     assert.deepEqual(habitMetaLines({ annotation: '[链接](https://example.com)' }), ['链接']);
@@ -133,6 +136,15 @@ test('updateHabit 清空字段时删掉键', () => {
     assert.equal('minimum' in next[0], false);
     assert.equal('launcher' in next[0], false);
     assert.equal('annotation' in next[0], false);
+});
+
+test('updateHabit 设置 / 清空维度', () => {
+    const habits = [{ name: 'x' }];
+    const set = updateHabit(habits, 'x', { soul: ' 智慧 ' });
+    assert.equal(set[0].soul, '智慧');
+
+    const cleared = updateHabit(set, 'x', { soul: '' });
+    assert.equal('soul' in cleared[0], false);
 });
 
 test('updateHabit 只更新传入的字段，其余字段不动', () => {

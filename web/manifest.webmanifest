@@ -1,6 +1,7 @@
 {
-  "name": "Habits",
-  "short_name": "Habits",
+  "name": "Habitonia",
+  "short_name": "Habitonia",
+  "description": "Habitonia — the land of habits.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

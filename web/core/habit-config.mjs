@@ -25,36 +25,44 @@ export function parseLauncher(text) {
         .filter(Boolean);
 }
 
-/** 去掉 markdown 记号，取第一段有内容的文字；给习惯行当副标题 */
-function firstPlainLine(text) {
-    for (const raw of String(text ?? '').split(/\r?\n/)) {
-        const line = raw
-            .replace(/^\s{0,3}#{1,6}\s+/, '')
-            .replace(/^\s{0,3}>\s?/, '')
-            .replace(/^\s*[-*+]\s+\[[ xX]\]\s+/, '')
-            .replace(/^\s*[-*+]\s+/, '')
-            .replace(/^\s*\d+[.)]\s+/, '')
-            .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-            .replace(/`([^`]*)`/g, '$1')
-            .replace(/[*_~]/g, '')
-            .replace(/==/g, '')
-            .trim();
-        if (line) return line;
-    }
-    return '';
+/** 去掉一行 markdown 记号 */
+function plainLine(raw) {
+    return raw
+        .replace(/^\s{0,3}#{1,6}\s+/, '')
+        .replace(/^\s{0,3}>\s?/, '')
+        .replace(/^\s*[-*+]\s+\[[ xX]\]\s+/, '')
+        .replace(/^\s*[-*+]\s+/, '')
+        .replace(/^\s*\d+[.)]\s+/, '')
+        .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/`([^`]*)`/g, '$1')
+        .replace(/[*_~]/g, '')
+        .replace(/==/g, '')
+        .trim();
 }
 
-/** 习惯行要显示的所有定义行：minimum → launcher 每一步 → annotation 第一行 */
+/** 批注按空行分段；段内的软换行合并成空格，整段都显示在习惯行里 */
+function plainParagraphs(text) {
+    return String(text ?? '')
+        .split(/\r?\n\s*\r?\n/)
+        .map((block) =>
+            block
+                .split(/\r?\n/)
+                .map(plainLine)
+                .filter(Boolean)
+                .join(' '),
+        )
+        .filter(Boolean);
+}
+
+/** 习惯行要显示的所有定义行：minimum → launcher 每一步 → annotation 每一段 */
 export function habitMetaLines(habit) {
     const lines = [];
     const minimum = String(habit?.minimum ?? '').trim();
     if (minimum) lines.push(minimum);
 
     lines.push(...normalizeLauncher(habit?.launcher));
-
-    const annotation = firstPlainLine(habit?.annotation);
-    if (annotation) lines.push(annotation);
+    lines.push(...plainParagraphs(habit?.annotation));
     return lines;
 }
 
@@ -107,6 +115,11 @@ export function updateHabit(habits, oldName, fields = {}) {
     }
     if (fields.weekendRest !== undefined) {
         next.weekendRest = fields.weekendRest ? 'on' : 'off';
+    }
+    if (fields.soul !== undefined) {
+        const soul = String(fields.soul).trim();
+        if (soul) next.soul = soul;
+        else delete next.soul;
     }
 
     if (name !== oldName) {

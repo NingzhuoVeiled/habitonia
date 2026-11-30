@@ -1,21 +1,55 @@
 /**
- * cultivation.mjs — 纯函数：经验规则、境界、五维阶数。
+ * cultivation.mjs — 纯函数：经验规则、境界、四维阶数。
  *
  * 经验不存计数器，全部从日志推导：总修为决定境界，单个习惯的完成天数
  * 决定那一维的阶数。这里只做数，不读文件、不碰 DOM。
  *
  * 曲线按「5 个习惯全勤 = 100 XP/天」校准：
  *  - 总修为 36,500 = 全勤一年到渡劫大圆满
- *  - 单维 3,600 = 每天完成，一年到 9 阶（五个维度正好和总修为同时到顶）
+ *  - 单维 3,600 = 每天完成，一年到 9 阶
+ *
+ * 滴答任务是额外经验：每项 +5、没有每日上限，会让曲线提前到顶。
  */
 
 export const XP_PER_HABIT = 10;
 export const XP_PERFECT_DAY = 50;
+export const XP_PER_TASK = 5;
 export const MAX_XP = 36500;
+
+/** 四个固定维度；Level 页、习惯编辑和滴答标签映射共用这个顺序 */
+export const DIMENSIONS = ['肉身', '韧性', '智慧', '灵魂'];
 
 /** 每次完成给这一维加多少（总修为也吃同样的 +10） */
 export function habitXp(doneDays) {
     return Math.max(0, Math.floor(Number(doneDays) || 0)) * XP_PER_HABIT;
+}
+
+/**
+ * 任务标签 → 维度。规则按配置顺序取第一个命中的标签；
+ * 一个任务最多算一维，不因为打了多个标签而重复加分。
+ */
+export function soulForTags(tags, rules = []) {
+    const list = Array.isArray(tags) ? tags : [];
+    if (list.length === 0) return '';
+    for (const rule of rules) {
+        if (rule && rule.tag && list.includes(rule.tag)) {
+            return rule.soul || '';
+        }
+    }
+    return '';
+}
+
+/** 一组任务的经验：只有命中标签映射的才算 */
+export function taskXp(tasks, rules = []) {
+    let xp = 0;
+    let counted = 0;
+    for (const task of Array.isArray(tasks) ? tasks : []) {
+        if (!task || task.checked === false) continue;
+        if (!soulForTags(task.tags, rules)) continue;
+        xp += XP_PER_TASK;
+        counted += 1;
+    }
+    return { xp, counted };
 }
 
 /**

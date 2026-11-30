@@ -264,3 +264,47 @@ test('推送途中再改一次：新改动不会被旧响应覆盖，并且会�
     assert.equal(repo.getText(path), 'v2');
     assert.equal(repo.isDirty(path), false);
 });
+
+test('拉取途中本地又改了：保留本地改动，远端只更新基线', async () => {
+    const path = 'habit/2026-11.md';
+    const remote = '- [ ] a [date:: 2026-11-16]\n';
+    const local = '- [x] a [date:: 2026-11-16]\n';
+
+    let release;
+    const gate = new Promise((r) => {
+        release = r;
+    });
+    const writes = [];
+    const t = {
+        async read() {
+            await gate;
+            return { text: remote, sha: 's1' };
+        },
+        async write(p, text, sha) {
+            writes.push({ text, sha });
+            return { sha: 's2' };
+        },
+    };
+
+    const storage = memStore();
+    storage.setItem(`lift:file:${path}`, remote);
+    storage.setItem(`lift:base:${path}`, remote);
+    const repo = createRepo({
+        transport: t,
+        storage,
+        debounceMs: 60_000,
+    });
+
+    const loading = repo.load([path]);
+    repo.set(path, local); // 首屏镜像渲染后，用户立刻打卡
+    release();
+
+    const { texts } = await loading;
+    assert.equal(texts[path], local, '拉取结果不能覆盖途中产生的本地改动');
+    assert.equal(repo.getText(path), local);
+    assert.equal(repo.isDirty(path), true, '本地改动要留在脏队列里');
+
+    // 清掉防抖计时器，避免测试进程挂着一个长定时器
+    await repo.flushNow();
+    assert.equal(writes.at(-1).text, local);
+});

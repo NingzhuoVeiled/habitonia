@@ -1,5 +1,5 @@
 /* 应用外壳缓存：断网也能打开；数据由同步层自己缓存。 */
-const CACHE = 'lift-v1';
+const CACHE = 'habitonia-v1';
 
 const SHELL = [
     './',

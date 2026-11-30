@@ -68,5 +68,5 @@ createServer(async (req, res) => {
         res.end(String(err));
     }
 }).listen(PORT, HOST, () => {
-    console.log(`habit-app dev → http://${HOST}:${PORT}/  (HOST=0.0.0.0 可让手机同网访问)`);
+    console.log(`habitonia dev → http://${HOST}:${PORT}/  (HOST=0.0.0.0 可让手机同网访问)`);
 });

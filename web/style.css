@@ -204,7 +204,7 @@ body {
     width: 100%;
     max-width: 480px;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--card);
     border-top: 1px solid var(--sep);
@@ -365,9 +365,8 @@ body {
 }
 
 .row .metaline {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 /* 右侧的坚持天数：完成了就能点开心情/心得，没完成只是个数字 */
@@ -1818,7 +1817,8 @@ table.history td:last-child {
 }
 
 .sheetfield input,
-.sheetfield textarea {
+.sheetfield textarea,
+.sheetfield select {
     width: 100%;
     border: 0;
     border-radius: 10px;
@@ -1831,6 +1831,10 @@ table.history td:last-child {
     resize: vertical;
     outline: none;
     box-sizing: border-box;
+}
+
+.sheetfield select {
+    resize: none;
 }
 
 .sheetfield input::placeholder,
@@ -2767,6 +2771,294 @@ table.history td:last-child {
 
 @media (prefers-reduced-motion: reduce) {
     .lvlbar i {
+        animation: none;
+    }
+}
+
+/* ── 修炼页（滴答已完成任务） ── */
+
+.prhero {
+    padding: 15px 16px 13px;
+}
+
+.prhero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.prxp {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.prxp i {
+    margin-left: 7px;
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.prrefresh {
+    appearance: none;
+    border: 0;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.prrefresh svg {
+    width: 19px;
+    height: 19px;
+}
+
+.prrefresh:disabled {
+    opacity: 0.5;
+}
+
+.prrefresh:disabled svg {
+    animation: prspin 0.9s linear infinite;
+}
+
+@keyframes prspin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.prsub {
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.prstatus {
+    padding: 2px 4px 0;
+}
+
+.prlist {
+    padding: 2px 0;
+}
+
+.prrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+}
+
+.prrow + .prrow {
+    border-top: 1px solid var(--sep);
+}
+
+.prrow.muted {
+    opacity: 0.55;
+}
+
+.prdot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--faint);
+}
+
+.prdot.on {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.prmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.prtitle {
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.prmeta {
+    font-size: 11.5px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.prgain {
+    flex: 0 0 auto;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.prrow.muted .prgain {
+    color: var(--muted);
+}
+
+.prempry .savebar {
+    padding-top: 0;
+}
+
+.prweek {
+    padding: 11px 10px 9px;
+}
+
+.prweekgrid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+}
+
+.prday {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.prbar {
+    width: 100%;
+    max-width: 22px;
+    height: 38px;
+    display: flex;
+    align-items: flex-end;
+}
+
+.prbar::before {
+    content: '';
+    width: 100%;
+    height: var(--h);
+    border-radius: 5px 5px 2px 2px;
+    background: color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+.prday.today .prbar::before {
+    background: var(--accent);
+}
+
+.prday b {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.prday i {
+    font-style: normal;
+    font-size: 9.5px;
+}
+
+.prmap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+}
+
+.prchip {
+    appearance: none;
+    border: 0;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+/* ── 设置里的滴答标签映射 ── */
+
+.didastatus {
+    padding: 4px 4px 0;
+}
+
+.didaname {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+}
+
+.didaarrow {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.didasoul {
+    margin-left: auto;
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    outline: none;
+}
+
+.didaadd select {
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 9px 8px;
+    border-radius: 8px;
+    outline: none;
+}
+
+.didaempty {
+    padding: 14px;
+    font-size: 13px;
+}
+
+.didaseen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+}
+
+.didaseen .prmap {
+    padding: 0;
+}
+
+.didaseenlabel {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .prrefresh:disabled svg {
         animation: none;
     }
 }

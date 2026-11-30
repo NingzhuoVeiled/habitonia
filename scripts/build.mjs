@@ -77,7 +77,7 @@ async function main() {
 
     const swPath = join(OUT, 'sw.js');
     let sw = await readFile(swPath, 'utf8');
-    sw = mustReplace(sw, /const CACHE = '[^']*';/.exec(sw)?.[0] ?? '\0', `const CACHE = 'lift-${version}';`, '缓存名');
+    sw = mustReplace(sw, /const CACHE = '[^']*';/.exec(sw)?.[0] ?? '\0', `const CACHE = 'habitonia-${version}';`, '缓存名');
 
     const start = sw.indexOf('const SHELL = [');
     const end = sw.indexOf('];', start);
@@ -88,7 +88,7 @@ async function main() {
     // 4. GitHub Pages 别走 Jekyll
     await writeFile(join(OUT, '.nojekyll'), '');
 
-    console.log(`dist/  ${shell.length} 个文件  cache=lift-${version}`);
+    console.log(`dist/  ${shell.length} 个文件  cache=habitonia-${version}`);
     for (const p of shell) console.log(`  ${p}`);
 }
 

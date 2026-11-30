@@ -10,17 +10,19 @@
  */
 
 import { createTransport } from './transport.mjs';
-import { mergeLogs, mergePlain } from './core/merge.mjs';
+import { mergeDida, mergeLogs, mergePlain } from './core/merge.mjs';
 
 const TEXT = (p) => `lift:file:${p}`;
 const BASE = (p) => `lift:base:${p}`;
 const SHA = (p) => `lift:sha:${p}`;
 
-const isLog = (p) => p.startsWith('habit/') || p.startsWith('workout/');
+const isLog = (p) =>
+    p.startsWith('habit/') || p.startsWith('workout/') || p.startsWith('dida/');
 
 function commitMessage(path, date) {
     if (path.startsWith('habit/')) return `habit: ${date}`;
     if (path.startsWith('workout/')) return `workout: ${date}`;
+    if (path.startsWith('dida/')) return `dida: ${date}`;
     return 'note: update';
 }
 
@@ -89,11 +91,14 @@ export function createRepo({
             await flushPath(p);
             return getText(p);
         }
+        // 请求期间用户可能刚改了这个文件：本地变了就不能用远端覆盖，
+        // 把基线换成远端内容、保留本地文本，让它留在脏队列里。
+        const before = getText(p);
         const { text, sha } = await transport.read(p);
-        setLocal(p, text);
-        write(BASE(p), text);
         write(SHA(p), sha ?? '');
-        return text;
+        write(BASE(p), text);
+        if (getText(p) === before) setLocal(p, text);
+        return getText(p);
     }
 
     /** 批量拉取（并行；当前月的 habit / workout / notes） */
@@ -128,9 +133,11 @@ export function createRepo({
             const text =
                 remoteText === null
                     ? local
-                    : isLog(p)
-                      ? mergeLogs(base, remoteText, local)
-                      : mergePlain(base, remoteText, local);
+                    : p.startsWith('dida/')
+                      ? mergeDida(base, remoteText, local)
+                      : isLog(p)
+                        ? mergeLogs(base, remoteText, local)
+                        : mergePlain(base, remoteText, local);
 
             try {
                 const res = await transport.write(
@@ -218,6 +225,25 @@ export function createRepo({
         getSha,
         isDirty,
         dirtyPaths,
+        /** 本地镜像里已经有哪些文件（按目录前缀），首屏秒开用 */
+        mirrorPaths(prefix) {
+            const out = [];
+            try {
+                for (let i = 0; i < storage.length; i++) {
+                    const k = storage.key(i);
+                    if (!k || !k.startsWith(`lift:file:${prefix}/`)) continue;
+                    const p = k.slice('lift:file:'.length);
+                    if (p.endsWith('.md') && !out.includes(p)) out.push(p);
+                }
+            } catch {
+                /* ignore */
+            }
+            return out.sort();
+        },
+        /** 有基线才敢在镜像首屏上直接写；没有就回落到完整加载 */
+        hasBase(p) {
+            return getBase(p) !== null;
+        },
         async list(dir) {
             return transport?.list ? transport.list(dir) : [];
         },

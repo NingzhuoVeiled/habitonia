@@ -18,6 +18,13 @@ async function grab(path) {
     return res;
 }
 
+/** 滴答日志可能只有部分月份，缺的月份不算错 */
+async function grabOptional(path) {
+    const res = await fetch(new URL(path, FIX));
+    if (!res.ok) return null;
+    return res.text();
+}
+
 export async function loadDev() {
     const habits = await (await grab('habits.json')).json();
 
@@ -39,5 +46,11 @@ export async function loadDev() {
 
     const note = await (await grab('notes.md')).text();
 
-    return { habits, months, workouts, note };
+    const dida = {};
+    for (const m of MONTHS) {
+        const text = await grabOptional(`dida/${m}.md`);
+        if (text) dida[m] = text;
+    }
+
+    return { habits, months, workouts, note, dida };
 }

@@ -4,10 +4,13 @@ import assert from 'node:assert/strict';
 import {
     XP_PER_HABIT,
     XP_PERFECT_DAY,
+    XP_PER_TASK,
     habitXp,
     dayXp,
     realmOf,
     soulOf,
+    soulForTags,
+    taskXp,
     REALM_STEPS,
     SOUL_STEPS,
 } from '../web/core/cultivation.mjs';
@@ -110,4 +113,31 @@ test('每天做一年正好满 9 阶，和全勤一年的总修为同时到顶',
 
 test('一天全勤一年正好到总修为上限', () => {
     assert.equal(365 * (5 * XP_PER_HABIT + XP_PERFECT_DAY), 36500);
+});
+
+test('soulForTags：按规则顺序取第一个命中', () => {
+    const rules = [
+        { tag: '生活', soul: '灵魂' },
+        { tag: '学习', soul: '智慧' },
+    ];
+    // 两个标签都命中时，规则表里靠前的 生活 赢
+    assert.equal(soulForTags(['学习', '生活'], rules), '灵魂');
+    assert.equal(soulForTags(['学习'], rules), '智慧');
+    assert.equal(soulForTags(['工作'], rules), '');
+    assert.equal(soulForTags([], rules), '');
+    assert.equal(soulForTags(['学习'], []), '');
+});
+
+test('taskXp：命中标签每个 +5，一个任务最多算一次', () => {
+    const rules = [{ tag: '学习', soul: '智慧' }];
+    const tasks = [
+        { id: '1', tags: ['学习'], checked: true },
+        { id: '2', tags: ['学习', '生活'], checked: true },
+        { id: '3', tags: ['工作'], checked: true },
+        { id: '4', tags: ['学习'], checked: false },
+        { id: '5', tags: ['学习'], checked: true },
+    ];
+    assert.deepEqual(taskXp(tasks, rules), { xp: 15, counted: 3 });
+    assert.equal(XP_PER_TASK, 5);
+    assert.deepEqual(taskXp(undefined, rules), { xp: 0, counted: 0 });
 });

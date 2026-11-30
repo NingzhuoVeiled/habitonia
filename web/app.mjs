@@ -1,5 +1,5 @@
 /**
- * app.mjs — 四个页面：Habits / Workout / Note / Level。
+ * app.mjs — 五个页面：Habits / Workout / Note / Practice / Level。
  *
  * 两种模式：
  *  - preview：没有配置仓库，读本地 fixture，改动只在本页内存里（方便看界面）。
@@ -38,12 +38,27 @@ import {
     withUnitSuffix,
 } from './core/workout-config.mjs';
 import {
+    DIMENSIONS,
     REALM_STEPS,
+    XP_PER_HABIT,
     dayXp,
     habitXp,
     realmOf,
+    soulForTags,
     soulOf,
+    taskXp,
 } from './core/cultivation.mjs';
+import {
+    createDidaClient,
+    fetchCompletedAll,
+} from './core/dida-api.mjs';
+import {
+    appendLine,
+    indexDida,
+    lineFromTask,
+    removeById,
+    taskWhen,
+} from './core/dida-log.mjs';
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -56,6 +71,9 @@ const DEL_W = 88;
 const CFG_KEY = 'lift:cfg';
 const PREF_KEY = 'lift:prefs';
 const OLD_PREF_KEY = 'lift:notePrefs'; // 早先只存了笔记的字号 / 行距
+const DIDA_KEY = 'lift:dida';
+const DIDA_LAST_KEY = 'lift:dida:last';
+const DIDA_THROTTLE = 10 * 60 * 1000;
 
 /** 强调色：故意不给绿色，绿色留给"心情 5"，两者不能撞 */
 const ACCENTS = [
@@ -116,6 +134,7 @@ function readHash() {
     }
     if (h === '#workout') return { page: 'workout', name: '' };
     if (h === '#note') return { page: 'note', name: '' };
+    if (h === '#practice') return { page: 'practice', name: '' };
     if (h === '#level') return { page: 'level', name: '' };
     if (h === '#stats') return { page: 'stats', name: '' };
     return { page: 'habit', name: '' };
@@ -135,9 +154,15 @@ const state = {
     habits: [],
     months: {}, // habit 月文件
     workouts: {}, // workout 月文件
+    dida: {}, // dida 月文件（滴答已完成任务）
     note: '',
     prefs: { size: 15.5, lh: 1.6, accent: ACCENTS[0][1] },
     byDate: new Map(),
+    didaByDate: new Map(),
+    didaById: new Map(),
+    didaProjects: [],
+    didaStatus: { state: 'idle', at: 0, message: '' },
+    didaBusy: false,
     sessions: [],
     rows: [],
     woMonth: null,
@@ -179,6 +204,25 @@ function lastMonths(ym, n) {
     return out;
 }
 
+/** 两个 YYYY-MM-DD 之间的月份（含首尾），给滴答日志建基线用 */
+function monthKeysBetween(fromISO, toYM) {
+    if (!fromISO) return [toYM];
+    const [fy, fm] = fromISO.slice(0, 7).split('-').map(Number);
+    const [ty, tm] = toYM.split('-').map(Number);
+    const out = [];
+    let y = fy;
+    let m = fm;
+    while (y < ty || (y === ty && m <= tm)) {
+        out.push(`${y}-${String(m).padStart(2, '0')}`);
+        m += 1;
+        if (m > 12) {
+            m = 1;
+            y += 1;
+        }
+    }
+    return out;
+}
+
 
 function stripUnit(w) {
     return String(w ?? '').replace(/\s*kg$/i, '');
@@ -211,6 +255,61 @@ function clearCfg() {
     } catch {
         /* ignore */
     }
+}
+
+/* ───────────── 滴答清单的 token 与规则 ───────────── */
+
+function loadDidaToken() {
+    try {
+        const raw = localStorage.getItem(DIDA_KEY);
+        return raw ? JSON.parse(raw)?.token ?? '' : '';
+    } catch {
+        return '';
+    }
+}
+
+function saveDidaToken(token) {
+    try {
+        localStorage.setItem(DIDA_KEY, JSON.stringify({ token }));
+    } catch {
+        /* ignore */
+    }
+}
+
+function clearDidaToken() {
+    try {
+        localStorage.removeItem(DIDA_KEY);
+        localStorage.removeItem(DIDA_LAST_KEY);
+    } catch {
+        /* ignore */
+    }
+}
+
+/** habits.json 里的 dida 段；第一次用时补默认值 */
+function didaConf() {
+    if (!state.config) return { since: state.today, tags: [] };
+    if (!state.config.dida) state.config.dida = { since: state.today, tags: [] };
+    if (!Array.isArray(state.config.dida.tags)) state.config.dida.tags = [];
+    if (!state.config.dida.since) state.config.dida.since = state.today;
+    return state.config.dida;
+}
+
+function didaRules() {
+    const rules = state.config?.dida?.tags;
+    return Array.isArray(rules) ? rules.filter((r) => r && r.tag) : [];
+}
+
+function didaSince() {
+    return state.config?.dida?.since ?? null;
+}
+
+/** 设置里可选的维度：四个固定维度 + 配置里已有的自定义 soul */
+function soulChoices() {
+    const custom = [
+        ...state.habits.map((h) => h.soul),
+        ...didaRules().map((r) => r.soul),
+    ].filter((s) => s && !DIMENSIONS.includes(s));
+    return [...DIMENSIONS, ...new Set(custom)];
 }
 
 /* ───────────── 数据装配 ───────────── */
@@ -262,6 +361,9 @@ function isChecked(habit, date = state.today) {
 function refreshDerived() {
     state.byDate = indexMonths(state.months);
     state.sessions = sessionsFromTexts(state.workouts);
+    const dida = indexDida(state.dida);
+    state.didaByDate = dida.byDate;
+    state.didaById = dida.byId;
 }
 
 /* ───────────── 加载 ───────────── */
@@ -274,20 +376,87 @@ async function loadPreview() {
     state.habits = dev.habits.habits ?? dev.habits;
     state.months = dev.months;
     state.workouts = dev.workouts;
+    state.dida = dev.dida ?? {};
     state.note = dev.note;
     refreshDerived();
 }
 
-async function loadLive(cfg) {
-    const repo = repoFromConfig(cfg, {
+function makeLiveRepo(cfg) {
+    return repoFromConfig(cfg, {
         onStatus: (s) => {
             state.status = s;
             if (!state.connectOpen) renderStatus();
         },
     });
+}
+
+/** 后台刷新时，本地刚改过的文件优先，别用远端覆盖 */
+function localFirst(repo, path, texts) {
+    return repo.isDirty(path) ? repo.getText(path) : texts[path] ?? '';
+}
+
+/**
+ * 用 localStorage 镜像先画一屏，不发任何网络请求。
+ * 条件不满足（首次安装 / 新月第一天还没有基线）返回 false，让调用方走完整加载。
+ */
+function loadLiveMirror(cfg) {
+    const repo = makeLiveRepo(cfg);
+    let cfgJson;
+    try {
+        cfgJson = JSON.parse(repo.getText('habits.json') || 'null');
+    } catch {
+        return false;
+    }
+    if (!cfgJson) return false;
 
     const month = state.today.slice(0, 7);
-    const day = Number(state.today.slice(8, 10));
+    const habitPaths = repo.mirrorPaths('habit');
+    const workoutPaths = repo.mirrorPaths('workout');
+    const didaPaths = repo.mirrorPaths('dida');
+    const habitCurrent = `habit/${month}.md`;
+    const workoutCurrent = `workout/${month}.md`;
+
+    // 当月文件必须有基线：否则首屏后立刻打卡会写不进去
+    if (
+        !habitPaths.includes(habitCurrent) ||
+        !workoutPaths.includes(workoutCurrent) ||
+        !repo.hasBase(habitCurrent) ||
+        !repo.hasBase(workoutCurrent) ||
+        !repo.hasBase('habits.json') ||
+        !repo.hasBase('notes.md')
+    ) {
+        return false;
+    }
+
+    state.mode = 'live';
+    state.repo = repo;
+    state.config = cfgJson;
+    state.habits = cfgJson.habits ?? [];
+    state.months = {};
+    for (const p of habitPaths) {
+        const t = repo.getText(p);
+        if (t) state.months[p.slice('habit/'.length, -3)] = t;
+    }
+    state.workouts = {};
+    for (const p of workoutPaths) {
+        const t = repo.getText(p);
+        if (t) state.workouts[p.slice('workout/'.length, -3)] = t;
+    }
+    state.dida = {};
+    for (const p of didaPaths) {
+        const t = repo.getText(p);
+        if (t) state.dida[p.slice('dida/'.length, -3)] = t;
+    }
+    if (!state.noteEditing) state.note = repo.getText('notes.md');
+    refreshDerived();
+    return true;
+}
+
+async function loadLive(cfg, existing = null) {
+    const repo = existing ?? makeLiveRepo(cfg);
+    // 完整加载（换仓库 / 首次安装）：旧仓库的滴答镜像不能带过来
+    if (!existing) state.dida = {};
+    const month = state.today.slice(0, 7);
 
     // 累计天数要准，所以拉全部习惯月份，不只最近几个月（每月文件只有几 KB）
     let habitPaths = [];
@@ -317,8 +486,9 @@ async function loadLive(cfg) {
 
     // 读不到 habits.json 只有两种可能：仓库是空的，或者 token 看不到这个仓库。
     // 这两种都必须显式报错，否则界面会安静地显示成"空的"，很难查。
-    if (error && !texts['habits.json']) throw error;
-    if (!texts['habits.json']) {
+    const cfgText = localFirst(repo, 'habits.json', texts);
+    if (error && !cfgText) throw error;
+    if (!cfgText) {
         throw new Error(
             'habits.json not found — check that the token can access this repository',
         );
@@ -326,7 +496,7 @@ async function loadLive(cfg) {
 
     let cfgJson;
     try {
-        cfgJson = JSON.parse(texts['habits.json'] || '{}');
+        cfgJson = JSON.parse(cfgText);
     } catch {
         throw new Error('habits.json 不是合法 JSON');
     }
@@ -337,28 +507,121 @@ async function loadLive(cfg) {
     state.habits = cfgJson.habits ?? [];
     state.months = {};
     for (const p of habitPaths) {
-        const t = texts[p];
+        const t = localFirst(repo, p, texts);
         if (t) state.months[p.slice('habit/'.length, -3)] = t;
     }
     state.workouts = {};
     for (const p of workoutPaths) {
-        const t = texts[p];
+        const t = localFirst(repo, p, texts);
         if (t) state.workouts[p.slice('workout/'.length, -3)] = t;
     }
-    state.note = texts['notes.md'] ?? '';
+    if (!state.noteEditing) {
+        state.note = localFirst(repo, 'notes.md', texts);
+    }
     refreshDerived();
+}
+
+let didaLogsInflight = null;
+
+function didaMonthPaths() {
+    const since = didaSince() ?? state.today;
+    const current = state.today.slice(0, 7);
+    const paths = monthKeysBetween(since, current).map((m) => `dida/${m}.md`);
+    if (!paths.includes(`dida/${current}.md`)) paths.push(`dida/${current}.md`);
+    return paths;
+}
+
+/** 滴答日志单独加载：不挡首屏，也不依赖清单接口 */
+async function loadDidaLogs() {
+    if (state.mode !== 'live' || !state.repo) return;
+    if (didaLogsInflight) return didaLogsInflight;
+
+    const paths = didaMonthPaths();
+    didaLogsInflight = (async () => {
+        try {
+            const loaded = await state.repo.load(paths);
+            let changed = false;
+            for (const p of paths) {
+                const m = p.slice('dida/'.length, -3);
+                const next = loaded.texts[p] ?? '';
+                if (state.dida[m] !== next) {
+                    state.dida[m] = next;
+                    changed = true;
+                }
+            }
+            if (changed) {
+                refreshDerived();
+                if (
+                    !state.connectOpen &&
+                    (state.page === 'practice' || state.page === 'level')
+                ) {
+                    renderKeepScroll();
+                }
+            }
+        } catch {
+            /* 保留镜像里的旧值，下一次再试 */
+        } finally {
+            didaLogsInflight = null;
+        }
+    })();
+    return didaLogsInflight;
 }
 
 async function reload() {
     state.connectOpen = false;
     state.busy = true;
-    $('view').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
-    try {
-        if (state.cfg) await loadLive(state.cfg);
-        else await loadPreview();
+
+    // 先用本地镜像秒开；首次安装 / 新月第一天没有基线时才显示 Loading
+    if (state.cfg && loadLiveMirror(state.cfg)) {
         state.rows = seedRows();
         state.busy = false;
+        state.status = {
+            state: 'refreshing',
+            pending: state.repo.dirtyPaths().size,
+        };
         render();
+
+        // 后台刷新：主数据 → 滴答日志 → 新任务；不挡当前界面
+        loadLive(state.cfg, state.repo)
+            .then(() => {
+                state.rows = seedRows();
+                const typing =
+                    document.activeElement?.matches('input, textarea, select') ??
+                    false;
+                if (!state.connectOpen && !state.noteEditing && !typing) {
+                    renderKeepScroll();
+                }
+            })
+            .catch((err) => {
+                state.status = {
+                    state: 'error',
+                    error: err?.message || 'refresh failed',
+                    pending: state.repo?.dirtyPaths().size ?? 0,
+                };
+                renderStatus();
+            })
+            .finally(() => {
+                loadDidaLogs()
+                    .then(() => syncDida())
+                    .catch(() => {});
+            });
+        return;
+    }
+
+    $('view').innerHTML = '<div class="card"><div class="empty">Loading…</div></div>';
+    try {
+        if (state.cfg) {
+            await loadLive(state.cfg);
+            state.rows = seedRows();
+            state.busy = false;
+            render();
+            loadDidaLogs().then(() => syncDida());
+        } else {
+            await loadPreview();
+            state.rows = seedRows();
+            state.busy = false;
+            render();
+        }
     } catch (err) {
         state.busy = false;
 
@@ -379,6 +642,192 @@ async function reload() {
             <button class="editbtn" id="openConnect">Connection settings</button>
           </div>`;
     }
+}
+
+/* ───────────── 滴答清单同步 ───────────── */
+
+let didaInflight = null;
+
+function lastDidaSync() {
+    try {
+        const n = Number(localStorage.getItem(DIDA_LAST_KEY) || 0);
+        return Number.isFinite(n) ? n : 0;
+    } catch {
+        return 0;
+    }
+}
+
+/** 上次同步往前一天开始查，接住深夜完成 / 反勾选 */
+function syncFromDate(since, last) {
+    if (!last) return since;
+    const d = new Date(last);
+    if (Number.isNaN(d.getTime())) return since;
+    const p = (n) => String(n).padStart(2, '0');
+    const lastISO = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    const from = shiftDate(lastISO, -1);
+    return from > since ? from : since;
+}
+
+function didaStatusText() {
+    const s = state.didaStatus;
+    if (!loadDidaToken()) return 'Not connected';
+    if (state.mode === 'preview') return 'Preview · not synced';
+    if (s.state === 'syncing') return 'Syncing…';
+    if (s.state === 'auth') return 'API token rejected';
+    if (s.state === 'error') return `Sync failed: ${s.message}`;
+
+    const at = s.at || lastDidaSync();
+    if (!at) return 'Not synced yet';
+    const d = new Date(at);
+    const p = (n) => String(n).padStart(2, '0');
+    return `Synced ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function refreshDidaStatus() {
+    const el = $('dida-status');
+    if (el) el.textContent = didaStatusText();
+    if (state.connectOpen) return;
+    if (state.page === 'practice' || state.page === 'level') renderKeepScroll();
+}
+
+/**
+ * 拉滴答已完成任务 → 写进 dida/YYYY-MM.md。
+ * 只读滴答，不创建 / 不勾选；token 只在 localStorage。
+ */
+async function syncDida({ force = false } = {}) {
+    if (state.mode !== 'live' || !state.repo) return;
+    if (didaInflight) return didaInflight;
+
+    const token = loadDidaToken();
+    const since = didaSince();
+    if (!token || !since) return;
+
+    const last = lastDidaSync();
+    if (!force && Date.now() - last < DIDA_THROTTLE) return;
+
+    didaInflight = (async () => {
+        state.didaBusy = true;
+        state.didaStatus = { state: 'syncing', at: 0, message: '' };
+        refreshDidaStatus();
+
+        try {
+            // 先确保镜像里的滴答日志已经就位，再按 id 去重追加
+            await loadDidaLogs();
+            const client = createDidaClient({ token });
+
+            // 清单名只影响日志可读性；拿不到也照常记任务
+            if (state.didaProjects.length === 0) {
+                try {
+                    state.didaProjects = await client.listProjects();
+                } catch {
+                    state.didaProjects = [];
+                }
+            }
+            const nameById = new Map(
+                state.didaProjects.map((p) => [p.id, p.name]),
+            );
+
+            const from = syncFromDate(since, last);
+            const tasks =
+                from <= state.today
+                    ? await fetchCompletedAll(client, {
+                          from,
+                          to: state.today,
+                      })
+                    : [];
+
+            // 跨月写入前先把没加载过的月份拉一次，拿到基线
+            const months = new Set();
+            for (const task of tasks) {
+                const when = taskWhen(task);
+                if (when) months.add(when.date.slice(0, 7));
+            }
+            const missing = [...months].filter(
+                (m) => state.dida[m] === undefined,
+            );
+            if (missing.length > 0) {
+                const paths = missing.map((m) => `dida/${m}.md`);
+                const loaded = await state.repo.load(paths);
+                if (loaded.error) throw loaded.error;
+                for (const m of missing) {
+                    state.dida[m] = loaded.texts[`dida/${m}.md`] ?? '';
+                }
+                refreshDerived();
+            }
+
+            let changed = false;
+            for (const task of tasks) {
+                if (state.didaById.has(task.id)) continue;
+                const when = taskWhen(task);
+                if (!when) continue;
+
+                const month = when.date.slice(0, 7);
+                const line = lineFromTask(task, {
+                    projectName: nameById.get(task.projectId) ?? '',
+                });
+                if (!line) continue;
+
+                state.dida[month] = appendLine(
+                    state.dida[month] ?? '',
+                    line,
+                );
+                state.repo.set(`dida/${month}.md`, state.dida[month]);
+                changed = true;
+            }
+
+            // 最近两天反勾选：API 不再返回该任务 → 把日志行删掉。
+            // 窗口里一条都没返回时不回滚：可能只是今天还没做事，
+            // 也可能接口临时抽风；宁可少扣，不要误删。
+            if (tasks.length > 0) {
+                const returned = new Set(tasks.map((t) => t.id));
+                for (const date of [state.today, shiftDate(state.today, -1)]) {
+                    if (date < from) continue;
+                    for (const entry of state.didaByDate.get(date) ?? []) {
+                        if (returned.has(entry.id)) continue;
+                        const month = date.slice(0, 7);
+                        const text = state.dida[month];
+                        if (!text) continue;
+                        const next = removeById(text, entry.id);
+                        if (next !== text) {
+                            state.dida[month] = next;
+                            state.repo.set(`dida/${month}.md`, next);
+                            changed = true;
+                        }
+                    }
+                }
+            }
+
+            localStorage.setItem(DIDA_LAST_KEY, String(Date.now()));
+            state.didaStatus = {
+                state: 'synced',
+                at: Date.now(),
+                count: tasks.length,
+            };
+
+            if (changed) {
+                refreshDerived();
+                // 设置页正在输入时不要整页重画，只更新状态文字
+                if (
+                    !state.connectOpen &&
+                    (state.page === 'practice' || state.page === 'level')
+                ) {
+                    renderKeepScroll();
+                }
+            }
+        } catch (e) {
+            state.didaStatus = {
+                state: e?.status === 401 ? 'auth' : 'error',
+                at: Date.now(),
+                message: e?.message || 'sync failed',
+            };
+        } finally {
+            state.didaBusy = false;
+            didaInflight = null;
+            refreshDidaStatus();
+        }
+    })();
+
+    return didaInflight;
 }
 
 /* ───────────── 习惯页 ───────────── */
@@ -2177,8 +2626,8 @@ function renderConnect() {
     const c =
         state.cfg ?? {
             host: 'github',
-            owner: 'NingzhuoVeiled',
-            repo: 'habit-and-workout',
+            owner: '',
+            repo: '',
             branch: 'main',
             token: '',
         };
@@ -2195,10 +2644,10 @@ function renderConnect() {
           </select>
         </label>
         <label class="field"><span>Owner</span>
-          <input id="c-owner" value="${esc(c.owner)}" placeholder="NingzhuoVeiled" autocapitalize="off" autocorrect="off">
+          <input id="c-owner" value="${esc(c.owner)}" autocapitalize="off" autocorrect="off">
         </label>
         <label class="field"><span>Repository</span>
-          <input id="c-repo" value="${esc(c.repo)}" placeholder="habit-and-workout" autocapitalize="off" autocorrect="off">
+          <input id="c-repo" value="${esc(c.repo)}" autocapitalize="off" autocorrect="off">
         </label>
         <label class="field"><span>Branch</span>
           <input id="c-branch" value="${esc(c.branch || 'main')}" autocapitalize="off" autocorrect="off">
@@ -2216,6 +2665,92 @@ function renderConnect() {
         The token stays on this device and only needs read/write on this repository.
       </p>
       <p class="hint warn" id="hint" style="padding:4px"></p>
+
+      ${(() => {
+          const token = loadDidaToken();
+          const conf = didaConf();
+          const rules = conf.tags;
+          const souls = soulChoices();
+          const defaultSoul = souls.includes('智慧') ? '智慧' : souls[0];
+          const seen = new Set();
+          for (const t of state.didaById.values()) {
+              for (const tag of t.tags) seen.add(tag);
+          }
+          for (const r of rules) seen.delete(r.tag);
+          const detected = [...seen].sort().slice(0, 16);
+
+          return `
+      <div class="section">Dida</div>
+      <div class="card setup">
+        <label class="field"><span>API token</span>
+          <input id="d-token" type="password" value="${esc(token)}"
+                 placeholder="Dida → Settings → Account → API Token"
+                 autocapitalize="off" autocorrect="off">
+        </label>
+        <div class="savebar tight">
+          <button class="savebtn" id="d-save">${token ? 'Save token' : 'Connect'}</button>
+          ${token ? '<button class="editbtn muted" id="d-sync">Sync now</button>' : ''}
+          ${token ? '<button class="editbtn danger" id="d-off">Disconnect</button>' : ''}
+        </div>
+      </div>
+      <p class="hint" style="padding:8px 4px 0">
+        Read-only: completed Dida tasks become +5 XP in the dimension of their tag.
+        The token stays on this device. No tasks are created or checked.
+      </p>
+      <p class="hint didastatus" id="dida-status">${esc(didaStatusText())}</p>
+
+      <div class="section">Dida tag map</div>
+      <div class="card">
+        ${rules.length === 0 ? '<div class="empty didaempty">No tags mapped yet</div>' : ''}
+        ${rules
+            .map(
+                (r) => `<div class="exrow didarow">
+                  <span class="didaname">${esc(r.tag)}</span>
+                  <span class="didaarrow">→</span>
+                  <select class="didasoul" data-dida-soul="${esc(r.tag)}">
+                    ${souls
+                        .map(
+                            (s) =>
+                                `<option value="${esc(s)}"${
+                                    s === r.soul ? ' selected' : ''
+                                }>${esc(s)}</option>`,
+                        )
+                        .join('')}
+                  </select>
+                  <button class="exdel" data-dida-tag-del="${esc(r.tag)}" aria-label="Remove">×</button>
+                </div>`,
+            )
+            .join('')}
+        <div class="exadd didaadd">
+          <input id="d-newtag" placeholder="Tag" autocapitalize="off" autocorrect="off">
+          <select id="d-newsoul">
+            ${souls
+                .map(
+                    (s) =>
+                        `<option value="${esc(s)}"${
+                            s === defaultSoul ? ' selected' : ''
+                        }>${esc(s)}</option>`,
+                )
+                .join('')}
+          </select>
+          <button class="exaddbtn" id="d-add">Add</button>
+        </div>
+      </div>
+      ${
+          detected.length > 0
+              ? `<div class="card didaseen"><span class="didaseenlabel">Seen in Dida</span><span class="prmap">${detected
+                    .map(
+                        (tag) =>
+                            `<button class="prchip" data-dida-suggest="${esc(tag)}" type="button">${esc(tag)}</button>`,
+                    )
+                    .join('')}</span></div>`
+              : ''
+      }
+      <p class="hint" style="padding:8px 4px 0">
+        Tasks can have several tags; the first matching row above wins.
+        Unmapped tags are kept in the log but give 0 XP.
+      </p>`;
+      })()}
 
       <div class="section">Habits</div>
       <div class="card">
@@ -2239,8 +2774,8 @@ function renderConnect() {
         </div>
       </div>
       <p class="hint" style="padding:8px 4px 0">
-        Tap a name to edit its minimum, launcher, annotation and weekends. ↑ ↓ reorder the Habits
-        page; the old name is kept as an alias when you rename.
+        Tap a name to edit its dimension, minimum, launcher, annotation and weekends. ↑ ↓ reorder
+        the Habits page; the old name is kept as an alias when you rename.
       </p>
 
       <div class="section">Workout</div>
@@ -2380,6 +2915,10 @@ function openHabitEdit(habit) {
     const launcher = Array.isArray(habit.launcher)
         ? habit.launcher.join('\n')
         : String(habit.launcher ?? '');
+    const dimensions = [
+        ...DIMENSIONS,
+        ...(habit.soul && !DIMENSIONS.includes(habit.soul) ? [habit.soul] : []),
+    ];
 
     const wrap = document.createElement('div');
     wrap.className = 'overlay';
@@ -2390,6 +2929,19 @@ function openHabitEdit(habit) {
         <label class="sheetfield"><span>Name</span>
           <input id="ehName" value="${esc(habit.name)}" autocapitalize="off" autocorrect="off">
         </label>
+        <label class="sheetfield"><span>Dimension</span>
+          <select id="ehSoul">
+            <option value="">None</option>
+            ${dimensions
+                .map(
+                    (d) =>
+                        `<option value="${esc(d)}"${d === habit.soul ? ' selected' : ''}>${esc(
+                            d,
+                        )}</option>`,
+                )
+                .join('')}
+          </select>
+        </label>
         <label class="sheetfield"><span>Minimum</span>
           <input id="ehMin" value="${esc(habit.minimum ?? '')}" placeholder="e.g. 10 min" autocapitalize="off" autocorrect="off">
         </label>
@@ -2397,7 +2949,7 @@ function openHabitEdit(habit) {
           <textarea id="ehLauncher" rows="3" placeholder="One step per line">${esc(launcher)}</textarea>
         </label>
         <label class="sheetfield"><span>Annotation</span>
-          <textarea id="ehAnnotation" rows="4" placeholder="Markdown; the first line shows on the Habits page">${esc(habit.annotation ?? '')}</textarea>
+          <textarea id="ehAnnotation" rows="4" placeholder="Markdown; shown in full on the Habits page">${esc(habit.annotation ?? '')}</textarea>
         </label>
         <label class="sheetcheck">
           <span class="sheetcheck-text">
@@ -2441,6 +2993,7 @@ function openHabitEdit(habit) {
             }
             const next = updateHabit(state.config.habits, habit.name, {
                 name,
+                soul: wrap.querySelector('#ehSoul').value,
                 minimum: wrap.querySelector('#ehMin').value,
                 launcher: parseLauncher(wrap.querySelector('#ehLauncher').value),
                 annotation: wrap.querySelector('#ehAnnotation').value,
@@ -2467,7 +3020,7 @@ function removeHabit(name) {
     persistConfig();
 }
 
-const FIELD_IDS = ['c-host', 'c-owner', 'c-repo', 'c-branch', 'c-token'];
+const FIELD_IDS = ['c-host', 'c-owner', 'c-repo', 'c-branch', 'c-token', 'd-token'];
 
 function snapshotForm() {
     const out = {};
@@ -2626,57 +3179,231 @@ function realmGroups() {
 /**
  * 从日志现算修为，不存计数器。
  * - 每天：每个完成 +10；当天该做的习惯全做了再 +50
- * - 单维：自己的完成天数 × 10
+ * - 单维：自己的完成天数 × 10 + 命中该维的任务 XP
+ * - 滴答任务：每个命中标签映射的 +5，没有每日上限
  * - since 之前的记录不算，所以换系统/重置只改配置里的日期
  */
 function cultivationNow() {
     const since = state.config?.cultivation?.since ?? state.today;
+    const taskSince = didaSince() ?? since;
+    const rules = didaRules();
     const habits = state.habits;
     const byHabit = new Map(habits.map((h) => [h.name, 0]));
+    const byTaskSoul = new Map();
+    const todayTaskBySoul = new Map();
     const todayDone = new Set();
     const todayActive = habits.filter((h) => !isRestDay(h, state.today)).length;
 
     let totalXp = 0;
-    let todayXp = 0;
+    let habitXpTotal = 0;
+    let taskXpTotal = 0;
+    let todayHabitXp = 0;
+    let todayTaskXp = 0;
+    let todayTaskCount = 0;
+    let todayTaskCounted = 0;
     let todayPerfect = false;
     let perfectDays = 0;
 
-    for (const date of state.byDate.keys()) {
-        if (date < since || date > state.today) continue;
+    const dates = new Set([
+        ...state.byDate.keys(),
+        ...state.didaByDate.keys(),
+    ]);
 
-        const active = habits.filter((h) => !isRestDay(h, date));
-        const done = [];
-        for (const h of habits) {
-            const e = entryOf(h, date);
-            if (e?.checked && !e.skipped) {
-                done.push(h.name);
-                byHabit.set(h.name, byHabit.get(h.name) + 1);
+    for (const date of dates) {
+        if (date > state.today) continue;
+
+        // 习惯：只从 cultivation.since 起算
+        if (date >= since) {
+            const active = habits.filter((h) => !isRestDay(h, date));
+            const done = [];
+            for (const h of habits) {
+                const e = entryOf(h, date);
+                if (e?.checked && !e.skipped) {
+                    done.push(h.name);
+                    byHabit.set(h.name, byHabit.get(h.name) + 1);
+                }
+            }
+
+            const perfect =
+                active.length > 0 &&
+                active.every((h) => done.includes(h.name));
+            const day = dayXp(done.length, perfect);
+            totalXp += day.xp;
+            habitXpTotal += day.xp;
+            if (day.perfect) perfectDays += 1;
+
+            if (date === state.today) {
+                todayHabitXp = day.xp;
+                todayPerfect = day.perfect;
+                for (const name of done) todayDone.add(name);
             }
         }
 
-        const perfect = active.length > 0 && active.every((h) => done.includes(h.name));
-        const day = dayXp(done.length, perfect);
-        totalXp += day.xp;
-        if (day.perfect) perfectDays += 1;
+        // 任务：从 dida.since 起算，自己一条时间线
+        if (date >= taskSince) {
+            const tasks = state.didaByDate.get(date) ?? [];
+            const task = taskXp(tasks, rules);
+            totalXp += task.xp;
+            taskXpTotal += task.xp;
 
-        if (date === state.today) {
-            todayXp = day.xp;
-            todayPerfect = day.perfect;
-            for (const name of done) todayDone.add(name);
+            for (const t of tasks) {
+                const soul = soulForTags(t.tags, rules);
+                if (!soul) continue;
+                byTaskSoul.set(soul, (byTaskSoul.get(soul) ?? 0) + 5);
+                if (date === state.today) {
+                    todayTaskBySoul.set(
+                        soul,
+                        (todayTaskBySoul.get(soul) ?? 0) + 5,
+                    );
+                }
+            }
+
+            if (date === state.today) {
+                todayTaskXp = task.xp;
+                todayTaskCount = tasks.length;
+                todayTaskCounted = task.counted;
+            }
         }
     }
 
     return {
         since,
+        taskSince,
         totalXp,
+        habitXpTotal,
+        taskXpTotal,
         perfectDays,
-        todayXp,
+        todayXp: todayHabitXp + todayTaskXp,
+        todayHabitXp,
+        todayTaskXp,
+        todayTaskCount,
+        todayTaskCounted,
         todayPerfect,
         todayDone,
         todayActive,
         todayDoneCount: habits.filter((h) => todayDone.has(h.name)).length,
         byHabit,
+        byTaskSoul,
+        todayTaskBySoul,
     };
+}
+
+function renderPractice() {
+    const rules = didaRules();
+    const connected = !!loadDidaToken();
+    const c = cultivationNow();
+    const since = didaSince();
+    const sinceLabel = since
+        ? `${Number(since.slice(5, 7))}/${Number(since.slice(8, 10))}`
+        : '—';
+    const today = state.didaByDate.get(state.today) ?? [];
+    const counted = today.filter((t) => soulForTags(t.tags, rules));
+    const uncounted = today.filter((t) => !soulForTags(t.tags, rules));
+
+    if (state.habits.length === 0) {
+        $('view').innerHTML =
+            '<div class="card"><div class="empty">No habits</div></div>';
+        return;
+    }
+
+    const status = `
+      <p class="hint prstatus" id="dida-status">${esc(
+          state.mode === 'preview'
+              ? 'Preview · sample Dida data'
+              : didaStatusText(),
+      )}</p>`;
+
+    const hero = `
+      <div class="card prhero">
+        <div class="prhero-top">
+          <span class="prxp">+${xpFmt(c.todayTaskXp)}<i>today</i></span>
+          <button class="prrefresh" id="didaSync" type="button"
+                  aria-label="Sync Dida"${state.didaBusy ? ' disabled' : ''}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>
+            </svg>
+          </button>
+        </div>
+        <div class="prsub">${
+            c.todayTaskCount > 0
+                ? `${c.todayTaskCounted} / ${c.todayTaskCount} counted`
+                : 'No tasks completed yet'
+        } · total +${xpFmt(c.taskXpTotal)} · since ${sinceLabel}</div>
+      </div>`;
+
+    const row = (t) => {
+        const soul = soulForTags(t.tags, rules);
+        const tags = t.tags.length > 0 ? t.tags.join(' · ') : 'no tag';
+        const meta = [tags, soul || 'not counted', t.time]
+            .filter(Boolean)
+            .join(' · ');
+        return `
+        <div class="prrow${soul ? '' : ' muted'}">
+          <span class="prdot${soul ? ' on' : ''}"></span>
+          <span class="prmain">
+            <span class="prtitle">${esc(t.name)}</span>
+            <span class="prmeta">${esc(meta)}</span>
+          </span>
+          <span class="prgain">${soul ? '+5' : '0'}</span>
+        </div>`;
+    };
+
+    const todayCard =
+        today.length > 0
+            ? `<div class="card prlist">${counted.map(row).join('')}${uncounted
+                  .map(row)
+                  .join('')}</div>`
+            : `<div class="card prempry"><div class="empty">${
+                  connected
+                      ? 'Complete a tagged task in Dida, then come back.'
+                      : 'Connect Dida in Settings to turn completed tasks into XP.'
+              }</div>${
+                  connected
+                      ? ''
+                      : '<div class="savebar"><button class="savebtn" id="didaSettings">Open Settings</button></div>'
+              }</div>`;
+
+    // 最近 7 天：高度按这 7 天里最大的一天归一
+    const days = [];
+    for (let i = 6; i >= 0; i--) days.push(shiftDate(state.today, -i));
+    const xps = days.map((d) =>
+        since && d < since
+            ? 0
+            : taskXp(state.didaByDate.get(d) ?? [], rules).xp,
+    );
+    const max = Math.max(10, ...xps);
+    const week = `
+      <div class="card prweek">
+        <div class="prweekgrid">
+          ${days
+              .map((d, i) => {
+                  const xp = xps[i];
+                  const h = Math.max(
+                      xp > 0 ? 8 : 0,
+                      Math.round((xp / max) * 100),
+                  );
+                  const [y, m, day] = d.split('-').map(Number);
+                  const dow = new Date(y, m - 1, day).getDay();
+                  return `
+            <span class="prday${d === state.today ? ' today' : ''}">
+              <span class="prbar" style="--h:${h}%"></span>
+              <b>${xp > 0 ? `+${xp}` : '·'}</b>
+              <i>${WEEKDAY[dow]}</i>
+            </span>`;
+              })
+              .join('')}
+        </div>
+      </div>`;
+
+    $('view').innerHTML = `
+      ${hero}
+      ${status}
+      <div class="section">Today</div>
+      ${todayCard}
+      <div class="section">Last 7 days</div>
+      ${week}
+    `;
 }
 
 function renderLevel() {
@@ -2687,27 +3414,63 @@ function renderLevel() {
 
     const c = cultivationNow();
     const realm = realmOf(c.totalXp);
-    const dims = state.habits.map((h) => {
-        const xp = habitXp(c.byHabit.get(h.name));
-        return { habit: h, soul: h.soul || h.name, xp, tier: soulOf(xp) };
+
+    // 维度是固定的四种分类；习惯和滴答任务都往同一维里加，不能按习惯一个一行，
+    // 否则两个习惯映射到同一维时，滴答那部分会被重复计算。
+    const groupsByDim = DIMENSIONS.map((name) => ({
+        name,
+        habits: state.habits.filter((h) => h.soul === name),
+    }));
+    const customSouls = [
+        ...new Set(
+            state.habits
+                .map((h) => h.soul)
+                .filter((s) => s && !DIMENSIONS.includes(s)),
+        ),
+    ];
+    for (const name of customSouls) {
+        groupsByDim.push({
+            name,
+            habits: state.habits.filter((h) => h.soul === name),
+        });
+    }
+    const unmapped = state.habits.filter((h) => !h.soul);
+    if (unmapped.length) groupsByDim.push({ name: '未映射', habits: unmapped });
+
+    const dims = groupsByDim.map(({ name, habits }) => {
+        const days = habits.reduce(
+            (sum, h) => sum + (c.byHabit.get(h.name) ?? 0),
+            0,
+        );
+        const xp = habitXp(days) + (c.byTaskSoul.get(name) ?? 0);
+        return { name, habits, xp, tier: soulOf(xp) };
     });
     const groups = realmGroups();
     const currentGroup = realm.step.group;
-    const future = c.since > state.today;
+    const habitFuture = c.since > state.today;
+    const future = habitFuture && c.taskSince > state.today;
     const sinceLabel = `${Number(c.since.slice(5, 7))}/${Number(c.since.slice(8, 10))}`;
     const pct = Math.round(realm.progress * 1000) / 10;
 
     const gap = realm.next
         ? `还差 ${xpFmt(realm.left)} → ${esc(realm.next.name)}`
         : '已至最高境界';
-    const todayLine =
-        future || c.todayActive === 0
-            ? future
-                ? `修行从 ${sinceLabel} 开始`
-                : '今天休息'
-            : `今日 +${xpFmt(c.todayXp)} · ${Math.min(c.todayDoneCount, c.todayActive)}/${c.todayActive}`;
+    const todayBits = [];
+    if (c.todayHabitXp > 0) todayBits.push(`习惯 +${xpFmt(c.todayHabitXp)}`);
+    if (c.todayTaskXp > 0) todayBits.push(`任务 +${xpFmt(c.todayTaskXp)}`);
+    const todayLine = future
+        ? `修行从 ${sinceLabel} 开始`
+        : c.todayXp > 0
+          ? `今日 +${xpFmt(c.todayXp)}${
+                c.todayTaskXp > 0 ? `（${todayBits.join(' · ')}）` : ''
+            }`
+          : habitFuture
+            ? `修行从 ${sinceLabel} 开始`
+            : c.todayActive > 0
+              ? `今日 0/${c.todayActive}`
+              : '今天休息';
     const bonusLine =
-        future || c.todayActive === 0
+        habitFuture || c.todayActive === 0
             ? ''
             : c.todayPerfect
               ? '全勤 +50 已到手'
@@ -2715,8 +3478,12 @@ function renderLevel() {
 
     const chips = dims
         .map((d) => {
-            const on = c.todayDone.has(d.habit.name);
-            return `<span class="${on ? 'on' : ''}">${esc(d.soul)} ${on ? '+10' : '0'}</span>`;
+            const done = d.habits.filter((h) => c.todayDone.has(h.name)).length;
+            const gained =
+                done * XP_PER_HABIT + (c.todayTaskBySoul.get(d.name) ?? 0);
+            return `<span class="${gained > 0 ? 'on' : ''}">${esc(d.name)} ${
+                gained > 0 ? `+${gained}` : '0'
+            }</span>`;
         })
         .join('');
 
@@ -2742,12 +3509,13 @@ function renderLevel() {
             const pips = Array.from({ length: 9 }, (_, i) => i)
                 .map((i) => `<i class="${i <= d.tier.index ? 'on' : ''}"></i>`)
                 .join('');
-            const badge = [...d.soul][0] ?? '·';
+            const badge = [...d.name][0] ?? '·';
+            const names = d.habits.map((h) => h.name).join(' · ') || '—';
             return `
         <div class="dimrow">
           <span class="dimbadge">${esc(badge)}</span>
           <span class="dimmain">
-            <span class="dimname">${esc(d.soul)}<i>${esc(d.habit.name)}</i></span>
+            <span class="dimname">${esc(d.name)}<i>${esc(names)}</i></span>
             <span class="dimpips" aria-hidden="true">${pips}</span>
           </span>
           <span class="dimright">
@@ -2779,7 +3547,7 @@ function renderLevel() {
 
     $('view').innerHTML = `
       ${hero}
-      <div class="section">五维</div>
+      <div class="section">四维</div>
       <div class="card dims">${dimCards}</div>
       <div class="section">境界</div>
       <div class="card ladder">${ladder}</div>
@@ -2817,11 +3585,13 @@ function renderHeader() {
               ? state.exerciseName
               : state.page === 'workout'
                 ? 'Workout'
-                : state.page === 'level'
-                  ? 'Level'
-                  : state.page === 'stats'
-                    ? 'Stats'
-                    : 'Note';
+                : state.page === 'practice'
+                  ? 'Practice'
+                  : state.page === 'level'
+                    ? 'Level'
+                    : state.page === 'stats'
+                      ? 'Stats'
+                      : 'Note';
     $('pageTitle').textContent = title;
     document.title = title;
 }
@@ -2833,6 +3603,7 @@ function statusText() {
     if (s.state === 'offline') return `Offline · ${n} pending`;
     if (s.state === 'error') return `Sync error · ${n} pending`;
     if (s.state === 'saving') return 'Saving…';
+    if (s.state === 'refreshing') return 'Refreshing…';
     if (s.state === 'pending' || n > 0) return `${n} pending`;
     if (s.ms != null) return `Synced · ${(s.ms / 1000).toFixed(1)}s`;
     return 'Synced';
@@ -2845,7 +3616,11 @@ function renderStatus() {
     let tone = 'ok';
     if (state.mode === 'preview') tone = 'idle';
     else if (state.status.state === 'error') tone = 'error';
-    else if (state.status.state === 'offline' || state.status.state === 'saving') {
+    else if (
+        state.status.state === 'offline' ||
+        state.status.state === 'saving' ||
+        state.status.state === 'refreshing'
+    ) {
         tone = 'warn';
     } else if (state.status.state === 'pending' || (state.status.pending ?? 0) > 0) {
         tone = 'warn';
@@ -2876,8 +3651,16 @@ function render() {
     else if (state.page === 'workout-stat') renderWorkoutStat();
     else if (state.page === 'workout') renderWorkout();
     else if (state.page === 'stats') renderStats();
+    else if (state.page === 'practice') renderPractice();
     else if (state.page === 'level') renderLevel();
     else renderNote();
+}
+
+/** 后台数据到达时重画，但不把用户滚到页面顶部 */
+function renderKeepScroll() {
+    const y = window.scrollY;
+    render();
+    window.scrollTo(0, y);
 }
 
 function setPage(page) {
@@ -2889,12 +3672,15 @@ function setPage(page) {
             ? '#workout'
             : page === 'note'
               ? '#note'
-              : page === 'level'
-                ? '#level'
-                : page === 'stats'
-                  ? '#stats'
-                  : '';
+              : page === 'practice'
+                ? '#practice'
+                : page === 'level'
+                  ? '#level'
+                  : page === 'stats'
+                    ? '#stats'
+                    : '';
     render();
+    if (page === 'practice') syncDida();
 }
 
 function openConnect() {
@@ -2971,6 +3757,66 @@ function bind() {
                 return;
             }
 
+            if (ev.target.closest('#d-save')) {
+                const token = $('d-token')?.value.trim() ?? '';
+                if (!token) {
+                    flash('Dida API token is required', true);
+                    return;
+                }
+                saveDidaToken(token);
+                didaConf();
+                persistConfig();
+                if (state.mode === 'live') syncDida({ force: true });
+                else flash('Token saved · preview only', true);
+                return;
+            }
+            if (ev.target.closest('#d-off')) {
+                clearDidaToken();
+                state.didaProjects = [];
+                state.didaStatus = { state: 'idle', at: 0, message: '' };
+                renderConnect();
+                return;
+            }
+            if (ev.target.closest('#d-sync')) {
+                if (state.mode !== 'live') {
+                    flash('Connect your repository first', true);
+                    return;
+                }
+                syncDida({ force: true });
+                return;
+            }
+            if (ev.target.closest('#d-add')) {
+                const tag = $('d-newtag')?.value.trim() ?? '';
+                const soul = $('d-newsoul')?.value ?? '';
+                if (!tag) {
+                    flash('Tag is required', true);
+                    return;
+                }
+                const conf = didaConf();
+                if (conf.tags.some((r) => r.tag === tag)) {
+                    flash('Tag already mapped', true);
+                    return;
+                }
+                conf.tags.push({ tag, soul });
+                persistConfig();
+                return;
+            }
+            const dTagDel = ev.target.closest('[data-dida-tag-del]');
+            if (dTagDel) {
+                const conf = didaConf();
+                conf.tags = conf.tags.filter(
+                    (r) => r.tag !== dTagDel.dataset.didaTagDel,
+                );
+                persistConfig();
+                return;
+            }
+            const dSug = ev.target.closest('[data-dida-suggest]');
+            if (dSug) {
+                const input = $('d-newtag');
+                if (input) input.value = dSug.dataset.didaSuggest;
+                return;
+            }
+
             const exDel = ev.target.closest('.exdel');
             if (exDel && exDel.dataset.ex) {
                 removeExercise(exDel.dataset.ex);
@@ -3032,6 +3878,18 @@ function bind() {
             const step = ev.target.closest('.stepbtn');
             if (step) {
                 stepPref(step.dataset.step, Number(step.dataset.dir));
+                return;
+            }
+            return;
+        }
+
+        if (state.page === 'practice') {
+            if (ev.target.closest('#didaSync')) {
+                syncDida({ force: true });
+                return;
+            }
+            if (ev.target.closest('#didaSettings')) {
+                openConnect();
                 return;
             }
             return;
@@ -3185,6 +4043,16 @@ function bind() {
         syncWorkout();
     });
 
+    $('view').addEventListener('change', (ev) => {
+        const sel = ev.target.closest('[data-dida-soul]');
+        if (!sel) return;
+        const conf = didaConf();
+        const rule = conf.tags.find((r) => r.tag === sel.dataset.didaSoul);
+        if (!rule) return;
+        rule.soul = sel.value;
+        persistConfig();
+    });
+
     $('view').addEventListener('keydown', (ev) => {
         if (ev.target.matches('#weightInput') && ev.key === 'Enter') {
             ev.preventDefault();
@@ -3195,11 +4063,16 @@ function bind() {
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible' && state.repo?.live) {
             state.repo.flush().then(renderStatus);
+            // 从滴答切回来时希望立刻看到刚完成的任务；每次回前台只多一个请求
+            syncDida({ force: true });
         }
     });
 
     window.addEventListener('online', () => {
-        if (state.repo?.live) state.repo.flush().then(renderStatus);
+        if (state.repo?.live) {
+            state.repo.flush().then(renderStatus);
+            syncDida({ force: true });
+        }
     });
 
     window.addEventListener('hashchange', () => {
@@ -3213,6 +4086,7 @@ function bind() {
         state.connectOpen = false;
         state.noteEditing = false;
         render();
+        if (state.page === 'practice') syncDida();
     });
 }
 
@@ -3222,6 +4096,7 @@ async function boot() {
     applyPrefs();
     bind();
     await reload();
+    syncDida();
 }
 
 boot();
