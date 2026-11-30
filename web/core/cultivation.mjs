@@ -6,7 +6,7 @@
  *
  * 曲线按「5 个习惯全勤 = 100 XP/天」校准：
  *  - 总修为 36,500 = 全勤一年到渡劫大圆满
- *  - 单维 1,800 = 每月约 15 次完成，一年到 9 阶
+ *  - 单维 3,600 = 每天完成，一年到 9 阶（五个维度正好和总修为同时到顶）
  */
 
 export const XP_PER_HABIT = 10;
@@ -78,7 +78,7 @@ export const REALM_STEPS = REALM_DEFS.map(([name, at, group, stage], index) => (
 
 /* ───────────── 单维：1–9 阶 ───────────── */
 
-const SOUL_XP = [0, 40, 100, 200, 350, 550, 800, 1200, 1800];
+const SOUL_XP = [0, 40, 100, 200, 400, 800, 1400, 2300, 3600];
 
 export const SOUL_STEPS = SOUL_XP.map((at, index) => ({
     name: `${index + 1}阶`,

@@ -70,10 +70,10 @@ test('realmOf：负数和非法值归零', () => {
     assert.equal(realmOf(Number.NaN).step.name, '练气一层');
 });
 
-test('单维 9 阶经验门槛递增，1,800 满阶', () => {
+test('单维 9 阶经验门槛递增，3,600 满阶', () => {
     assert.equal(SOUL_STEPS.length, 9);
     assert.equal(SOUL_STEPS[0].at, 0);
-    assert.equal(SOUL_STEPS.at(-1).at, 1800);
+    assert.equal(SOUL_STEPS.at(-1).at, 3600);
     for (let i = 1; i < SOUL_STEPS.length; i++) {
         assert.ok(SOUL_STEPS[i].at > SOUL_STEPS[i - 1].at);
     }
@@ -85,15 +85,27 @@ test('soulOf：边界和进度', () => {
     assert.equal(soulOf(40).step.name, '2阶');
     assert.equal(soulOf(99).step.name, '2阶');
     assert.equal(soulOf(100).step.name, '3阶');
-    assert.equal(soulOf(1799).step.name, '8阶');
-    assert.equal(soulOf(1800).step.name, '9阶');
-    assert.equal(soulOf(1800).max, true);
+    assert.equal(soulOf(199).step.name, '3阶');
+    assert.equal(soulOf(200).step.name, '4阶');
+    assert.equal(soulOf(399).step.name, '4阶');
+    assert.equal(soulOf(400).step.name, '5阶');
+    assert.equal(soulOf(2299).step.name, '7阶');
+    assert.equal(soulOf(2300).step.name, '8阶');
+    assert.equal(soulOf(3599).step.name, '8阶');
+    assert.equal(soulOf(3600).step.name, '9阶');
+    assert.equal(soulOf(3600).max, true);
 
     const s = soulOf(280);
     assert.equal(s.step.name, '4阶');
     assert.equal(s.next.name, '5阶');
-    assert.equal(s.left, 70);
-    assert.ok(Math.abs(s.progress - 0.5333) < 0.001);
+    assert.equal(s.left, 120);
+    assert.ok(Math.abs(s.progress - 0.4) < 0.001);
+});
+
+test('每天做一年正好满 9 阶，和全勤一年的总修为同时到顶', () => {
+    assert.equal(365 * XP_PER_HABIT, 3650);
+    assert.equal(soulOf(3600).step.name, '9阶');
+    assert.equal(soulOf(3650).max, true);
 });
 
 test('一天全勤一年正好到总修为上限', () => {
