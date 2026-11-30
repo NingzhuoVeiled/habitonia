@@ -3445,6 +3445,8 @@ function renderLevel() {
         const xp = habitXp(days) + (c.byTaskSoul.get(name) ?? 0);
         return { name, habits, xp, tier: soulOf(xp) };
     });
+    // 维度按当前阶数从高到低排；同阶时 XP 高的在前，未映射（0 阶）自然沉底。
+    dims.sort((a, b) => b.tier.index - a.tier.index || b.xp - a.xp);
     const groups = realmGroups();
     const currentGroup = realm.step.group;
     const habitFuture = c.since > state.today;
