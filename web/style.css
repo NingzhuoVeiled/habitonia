@@ -256,6 +256,7 @@ body {
 /* ── 进度条 ── */
 
 .progress {
+    display: flex;
     height: 6px;
     border-radius: 3px;
     background: var(--sep);
@@ -266,9 +267,13 @@ body {
     display: block;
     height: 100%;
     width: 0;
-    border-radius: 3px;
     background: var(--accent);
     transition: width 0.28s cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+/* 明确标了"未完成"的习惯：也算处理过，但用中性灰，不跟完成混在一起 */
+.progress i.p-missed {
+    background: var(--muted);
 }
 
 /* Habits 页顶部的 0/4 + 进度条 */

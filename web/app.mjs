@@ -1048,6 +1048,12 @@ function renderHabits() {
     // 今天休息的习惯不算进分母；真做了照样算完成
     const counted = habits.filter((h) => isChecked(h) || !isRestDay(h, state.today));
     const done = counted.filter((h) => isChecked(h)).length;
+    // 明确标了"未完成"也算处理过了，进度条往前走一格，但用另一种颜色
+    const missed = counted.filter((h) => {
+        const e = entryOf(h);
+        return !!e?.skipped && !isChecked(h);
+    }).length;
+    const resolved = done + missed;
     const total = counted.length;
 
     const rows = habits
@@ -1125,7 +1131,8 @@ function renderHabits() {
         })
         .join('');
 
-    const pct = total ? (done / total) * 100 : 0;
+    const pctDone = total ? (done / total) * 100 : 0;
+    const pctMissed = total ? (missed / total) * 100 : 0;
     const doneAll = total > 0 && done === total;
     const countLabel =
         total === 0
@@ -1134,11 +1141,14 @@ function renderHabits() {
                 : 'No habits'
             : doneAll
               ? 'All done'
-              : `${done} / ${total}`;
+              : `${resolved} / ${total}`;
     $('view').innerHTML = `
       <div class="habitbar">
         <span class="habitcount${doneAll ? ' done' : ''}">${countLabel}</span>
-        <div class="progress"><i style="width:${pct}%"></i></div>
+        <div class="progress">
+          <i class="p-done" style="width:${pctDone}%"></i>
+          <i class="p-missed" style="width:${pctMissed}%"></i>
+        </div>
       </div>
       <div class="card">${rows}</div>
       <div class="rangehead">
