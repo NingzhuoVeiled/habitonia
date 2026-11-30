@@ -1067,16 +1067,14 @@ table.history td:last-child {
     animation-delay: 0.48s;
 }
 
-.h7name .flame {
+.h7name .bolt {
     width: 12px;
     height: 12px;
     margin-left: 5px;
-    vertical-align: -1.5px;
+    vertical-align: -1px;
     fill: var(--accent);
     filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 70%, transparent));
-    transform-box: fill-box;
-    transform-origin: 50% 100%;
-    animation: flameFlicker 1.8s ease-in-out infinite;
+    animation: boltGlow 2.8s ease-in-out infinite;
 }
 
 @keyframes streakSweep {
@@ -1100,26 +1098,20 @@ table.history td:last-child {
     }
 }
 
-@keyframes flameFlicker {
+@keyframes boltGlow {
     0%,
     100% {
-        opacity: 0.82;
-        transform: scale(0.96);
+        opacity: 0.75;
     }
     45% {
         opacity: 1;
-        transform: scale(1.1);
-    }
-    70% {
-        opacity: 0.9;
-        transform: scale(1.02);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .h7row.streak7::after,
     .h7row.streak7 .dot,
-    .h7name .flame {
+    .h7name .bolt {
         animation: none;
     }
 }
