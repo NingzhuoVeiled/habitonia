@@ -221,6 +221,30 @@ test('删除动作要确认，删完 5 秒内可以撤销', async ({ page }) => 
     await expect(undo).toBeHidden();
 });
 
+test('统计页周末休息格有描边，不会看起来少两行', async ({ page }) => {
+    await openApp(page);
+
+    // 把第一个习惯设为周末休息
+    await page.locator('#openSettings').click();
+    await page.getByRole('button', { name: /Habits 5 habits/ }).click();
+    await page.locator('[data-habit="get up before 7:30"]').click();
+    await page.locator('#ehWeekend').check();
+    await page.locator('#saveHabitEdit').click();
+
+    // 关闭设置，点日期进统计页
+    await page.locator('#openSettings').click();
+    await page.locator('#date').click();
+    await expect(page.locator('.hcard')).toHaveCount(5);
+
+    const rest = page.locator('.hcell.rest').first();
+    await expect(rest).toBeVisible();
+    const shadow = await rest.evaluate(
+        (el) => getComputedStyle(el).boxShadow,
+    );
+    expect(shadow).not.toBe('none');
+    expect(shadow).toContain('inset');
+});
+
 test('修炼页显示起床 / 睡觉月度图，节点带睡眠时长', async ({ page }) => {
     await page.clock.install({ time: new Date('2026-12-03T23:40:00') });
     await openApp(page);

@@ -1281,9 +1281,10 @@ table.history td:last-child {
     background: transparent;
 }
 
-/* 周末休息：不画灰块，免得看起来像缺勤 */
+/* 周末休息：空心描边，不画灰块，但也不能让整行看起来消失 */
 .hcell.rest {
     background: transparent;
+    box-shadow: inset 0 0 0 1px var(--sep);
 }
 
 /* 热力图下面的两个汇总：总完成次数 / 当前连击 */
