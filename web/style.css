@@ -68,6 +68,24 @@ body {
     padding: 2px 0 16px;
 }
 
+/* localStorage 配额满：改动没能存到这台设备 */
+.storagewarn {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, #ff3b30 12%, var(--card));
+    border: 1px solid color-mix(in srgb, #ff3b30 35%, transparent);
+    color: #c1121f;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+    .storagewarn {
+        color: #ff8a80;
+    }
+}
+
 .headline {
     flex: 1 1 auto;
     min-width: 0;
@@ -204,7 +222,7 @@ body {
     width: 100%;
     max-width: 480px;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, 1fr);
     padding-bottom: env(safe-area-inset-bottom);
     background: var(--card);
     border-top: 1px solid var(--sep);
@@ -234,7 +252,26 @@ body {
     height: 54px;
     padding: 0;
     cursor: pointer;
+    position: relative;
     transition: color 0.15s ease;
+}
+
+.tab[data-badge]:not([data-badge="0"])::after {
+    content: attr(data-badge);
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 6px);
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+    box-sizing: border-box;
 }
 
 .tab svg {
@@ -251,6 +288,10 @@ body {
 
 .tab[aria-current="page"] {
     color: var(--accent);
+}
+
+.tab[hidden] {
+    display: none;
 }
 
 /* ── 进度条 ── */
@@ -690,7 +731,7 @@ table.history td:last-child {
 }
 
 .win.r {
-    width: 84px;
+    width: 64px;
     font-size: 16px;
     color: var(--muted);
 }
@@ -705,6 +746,47 @@ table.history td:last-child {
     font-size: 12px;
     color: var(--muted);
     margin-right: 2px;
+}
+
+/* 抗阻动作的第二组起：左边留一个组号，输入框和第一组对齐 */
+.wsetno {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--faint);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 每一组右侧的复制 / 新增空组 */
+.wact {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    width: 28px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.wact svg {
+    width: 16px;
+    height: 16px;
+}
+
+.wact:disabled {
+    color: var(--faint);
+    opacity: 0.35;
+    cursor: default;
+}
+
+.wact:active:not(:disabled) {
+    background: color-mix(in srgb, var(--sep) 62%, transparent);
 }
 
 .addrow {
@@ -804,13 +886,6 @@ table.history td:last-child {
 }
 
 /* ── 笔记页 ── */
-
-.notehead {
-    display: flex;
-    align-items: baseline;
-    justify-content: flex-end;
-    margin: 0 0 8px;
-}
 
 .editbtn {
     appearance: none;
@@ -1646,6 +1721,46 @@ table.history td:last-child {
     color: var(--muted);
 }
 
+/* ── 删除后的撤销条 ── */
+
+.undotoast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+    transform: translateX(-50%);
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--sep);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    font-size: 14px;
+}
+
+.undotoast[hidden] {
+    display: none;
+}
+
+.undotoast span {
+    flex: 1 1 auto;
+}
+
+.undotoast button {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 700;
+    padding: 4px 6px;
+    cursor: pointer;
+}
+
 /* ── 每日状态弹层 ── */
 
 .overlay {
@@ -1684,6 +1799,339 @@ table.history td:last-child {
     to {
         transform: none;
     }
+}
+
+/* 今日打卡：居中的起床 / 睡觉两个大按钮 */
+.clockcover {
+    align-items: center;
+    padding: 16px;
+}
+
+.clockcover .sheet {
+    max-width: 420px;
+    border-radius: 20px;
+    padding-bottom: 18px;
+}
+
+.clockrow {
+    margin-top: 14px;
+}
+
+/* 时间胶囊：起床是太阳（暖色），睡觉是月亮（深蓝） */
+.clockbig {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    min-height: 104px;
+    overflow: hidden;
+    border-radius: 18px;
+    color: #4a2c00;
+}
+
+.clockbig.sun {
+    background: linear-gradient(135deg, #fff5d3 0%, #ffdc85 48%, #ffb74d 100%);
+}
+
+.clockbig.moon {
+    background: linear-gradient(145deg, #36406e 0%, #232c51 55%, #151b36 100%);
+    color: #eef2ff;
+}
+
+.clocksky {
+    position: absolute;
+    top: -32px;
+    right: -22px;
+    width: 158px;
+    height: 158px;
+    pointer-events: none;
+}
+
+.sunsky circle {
+    fill: #fffbe8;
+}
+
+.sunsky g {
+    stroke: #fffbe8;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+
+.moonsky circle {
+    fill: #f4f7ff;
+}
+
+.moonsky .stars circle {
+    opacity: 0.75;
+}
+
+.clockmain {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 18px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+}
+
+/* 误点撤销：在胶囊内部右侧，只有记录过时间才出现 */
+.clockundo {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    align-self: center;
+    width: 46px;
+    height: 46px;
+    margin-right: 14px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.4);
+    color: #5a3600;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.clockbig.moon .clockundo {
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.14);
+    color: #eef2ff;
+}
+
+.clockundo svg {
+    width: 22px;
+    height: 22px;
+}
+
+.clockundo:active {
+    transform: scale(0.94);
+}
+
+.clocklabel {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(74, 44, 0, 0.62);
+}
+
+.clockbig.moon .clocklabel {
+    color: rgba(238, 242, 255, 0.62);
+}
+
+.clockbig b {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.clockmsg {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.4;
+}
+
+.clockmsg.warn {
+    color: #ff9f0a;
+}
+
+.val.late {
+    color: #ff9f0a;
+}
+
+/* ── 更新内容：启动大弹窗 + 设置里的版本记录 ── */
+
+.releasecover {
+    align-items: center;
+    padding: 18px;
+}
+
+.releasecover .sheet {
+    max-width: 460px;
+    max-height: min(82vh, 720px);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border-radius: 22px;
+    overflow: hidden;
+}
+
+/* 弹窗容器只用于接收焦点，不画浏览器默认焦点圈 */
+.releasesheet:focus,
+.releasesheet:focus-visible {
+    outline: none;
+}
+
+.releasehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 20px 14px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent) 16%, var(--card)),
+        var(--card) 72%
+    );
+    border-bottom: 1px solid var(--sep);
+}
+
+.releasekicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    text-transform: uppercase;
+}
+
+.releasever {
+    margin-top: 5px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+.releasemove {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.releasefrom {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.releaselang {
+    appearance: none;
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--sep);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.releaselang svg {
+    width: 13px;
+    height: 13px;
+}
+
+.releaselang:active {
+    background: var(--sep);
+}
+
+.releasebody {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px 18px;
+}
+
+.releasepart + .releasepart {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--sep);
+}
+
+.releaseparthead {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.releaseparthead b {
+    font-size: 15px;
+}
+
+.releaseparthead span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.releaselist {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.releaselist li::marker {
+    color: var(--accent);
+}
+
+.releasefoot {
+    padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--sep);
+}
+
+.releasefoot .savebtn {
+    width: 100%;
+}
+
+/* 设置里的版本记录 */
+.releasehistory {
+    padding: 4px 16px;
+}
+
+.releaseentry {
+    padding: 14px 0;
+}
+
+.releaseentry + .releaseentry {
+    border-top: 1px solid var(--sep);
+}
+
+.releaseentryhead {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.releaseentryhead b {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.releaseentryhead span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.releaseentryhead i {
+    font-style: normal;
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1808,6 +2256,10 @@ table.history td:last-child {
     flex-direction: column;
     gap: 6px;
     margin-top: 12px;
+}
+
+.sheetfield[hidden] {
+    display: none;
 }
 
 .sheetfield > span {
@@ -2051,6 +2503,59 @@ table.history td:last-child {
     width: 100%;
     height: auto;
     margin-top: 6px;
+    /* 横向拖动留给数值提示，纵向仍然可以滚动页面 */
+    touch-action: pan-y;
+}
+
+/* 手指滑动 / 鼠标悬停时跟着数据点走的提示 */
+.charttip {
+    position: fixed;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    max-width: 220px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--sep);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+}
+
+.charttip[hidden] {
+    display: none;
+}
+
+.charttip b {
+    font-weight: 600;
+}
+
+.charttip span {
+    white-space: pre-line;
+}
+
+.charttip i {
+    font-style: normal;
+    color: var(--muted);
+}
+
+.chartcursor line {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.chartcursor circle {
+    fill: var(--accent);
+}
+
+.chartcursor circle.c2 {
+    fill: var(--muted);
 }
 
 .wchart .warea {
@@ -2086,6 +2591,110 @@ table.history td:last-child {
 }
 
 .wchart .ctick {
+    font-size: 10px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 修炼页：起床 / 睡觉合并图 */
+.clockchartcard {
+    padding: 12px 14px;
+}
+
+.clockcharthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.clockstats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.clockstat {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.clockstat i {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.clockstat b {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.clocklegend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.clocklegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.clocklegend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.clocklegend i.sleep {
+    background: #6f7cff;
+}
+
+.clocklegend i.wake {
+    background: #ff9f0a;
+}
+
+.clockchartcard .wchart {
+    margin-top: 10px;
+}
+
+.wchart .sleepband {
+    fill: rgba(111, 124, 255, 0.16);
+    stroke: none;
+}
+
+.wchart .wline.bed {
+    stroke: #6f7cff;
+}
+
+.wchart .wline.wake {
+    stroke: #ff9f0a;
+}
+
+.wchart .wdot.bed {
+    fill: #6f7cff;
+}
+
+.wchart .wdot.wake {
+    fill: #ff9f0a;
+}
+
+.wchart .ygrid {
+    stroke: var(--sep);
+    stroke-width: 1;
+    opacity: 0.7;
+}
+
+.wchart .ytick {
     font-size: 10px;
     fill: var(--muted);
     font-variant-numeric: tabular-nums;
@@ -2368,6 +2977,58 @@ table.history td:last-child {
     cursor: pointer;
 }
 
+/* ── 底部 Tab 设置：左移 / 右移 / 显示开关 ── */
+
+.tabrow.off .exname {
+    color: var(--muted);
+}
+
+.tabswitch {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.tabswitch input {
+    appearance: none;
+    -webkit-appearance: none;
+    position: relative;
+    width: 42px;
+    height: 26px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--sep);
+    cursor: pointer;
+    transition: background 0.18s ease;
+}
+
+.tabswitch input::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+}
+
+.tabswitch input:checked {
+    background: var(--accent);
+}
+
+.tabswitch input:checked::after {
+    transform: translateX(16px);
+}
+
+.tabswitch input:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
 .exadd {
     display: flex;
     align-items: center;
@@ -2550,11 +3211,43 @@ table.history td:last-child {
         var(--card);
 }
 
+.lvlhead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
 .lvlrealm {
+    flex: 1 1 auto;
+    min-width: 0;
     font-size: 30px;
     font-weight: 700;
     letter-spacing: -0.02em;
     line-height: 1.08;
+}
+
+.lvlxplog {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 3px;
+    padding: 6px 9px;
+    border: 0;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.lvlxplog svg {
+    width: 13px;
+    height: 13px;
 }
 
 .lvlxpline {
@@ -2625,6 +3318,153 @@ table.history td:last-child {
 .lvltoday span.on {
     color: var(--accent);
     font-weight: 600;
+}
+
+/* ── XP 收支面板 ── */
+
+.xpsheet {
+    height: 84vh;
+    height: 84dvh;
+    max-height: 84vh;
+    max-height: 84dvh;
+}
+
+.xprange {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 12px 14px 0;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.xprange button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.xprange button.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.xpsum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 14px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.xpsum b {
+    margin-left: 3px;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.xpsum span:last-child b {
+    color: var(--accent);
+}
+
+.xpday {
+    margin-bottom: 14px;
+}
+
+.xpdayhead {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 4px 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.xpdayhead b {
+    color: var(--accent);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.xpentries {
+    border-radius: 12px;
+    background: var(--bg);
+    overflow: hidden;
+}
+
+.xpentry {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+}
+
+.xpentry + .xpentry {
+    border-top: 1px solid var(--sep);
+}
+
+.xpkind {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--sep);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.xpentry.bonus .xpkind {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+
+.xpname {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.xpsoul {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.xpentry b {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--accent);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.xpnote {
+    margin: 8px 4px 0;
+    color: var(--faint);
+    font-size: 11.5px;
+    line-height: 1.45;
 }
 
 .dims {
@@ -2971,6 +3811,133 @@ table.history td:last-child {
     font-size: 9.5px;
 }
 
+/* ───────────── 专注卡片 ───────────── */
+
+.focuscard {
+    padding: 14px;
+}
+
+.focushead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.focustotal {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.focustotal i {
+    margin-left: 6px;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.focuscount {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.focussplit {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.focusrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--sep);
+}
+
+.focusrow + .focusrow {
+    margin-top: 0;
+}
+
+.focustime {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.focusmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.focustitle {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.focusmetaline {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.focusmin {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.focusempty {
+    padding-top: 12px;
+}
+
+.focusweek {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--sep);
+}
+
+.focusweekhead {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 7px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.focusweekhead i {
+    font-style: normal;
+}
+
+.focusfoot {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.focusfoot span:last-child {
+    text-align: right;
+}
+
 .prmap {
     display: flex;
     flex-wrap: wrap;
@@ -3062,3 +4029,513 @@ table.history td:last-child {
         animation: none;
     }
 }
+
+/* ── 好友 ── */
+
+.frintro {
+    padding: 20px 16px;
+}
+
+.frhero {
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.frlead {
+    margin: 6px 0 16px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.frmecard {
+    padding: 16px 14px 12px;
+}
+
+.frmetop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.frmelabel {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.frcode {
+    margin: 8px 0 12px;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+}
+
+.frbtns {
+    display: flex;
+    gap: 8px;
+}
+
+.frbtns .savebtn,
+.frbtns .editbtn {
+    flex: 1 1 0;
+    text-align: center;
+}
+
+.frerror {
+    padding: 0 4px 10px;
+}
+
+.frsent {
+    padding: 2px 4px 0;
+}
+
+.frlist {
+    overflow: hidden;
+}
+
+.frrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 14px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+}
+
+.frrow + .frrow {
+    border-top: 1px solid var(--sep);
+}
+
+.frfriend {
+    cursor: pointer;
+}
+
+.frava {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.frmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.frmain b {
+    font-size: 13.5px;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.frmain i {
+    font-size: 11px;
+    font-style: normal;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.frweek {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 3px;
+}
+
+.frminidot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--sep);
+}
+
+.frminidot.on {
+    background: var(--accent);
+}
+
+.frminidot.part {
+    background: color-mix(in srgb, var(--accent) 45%, var(--sep));
+}
+
+.frminidot.rest {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--sep);
+}
+
+.frminidot.unknown {
+    background: transparent;
+}
+
+.frarrow {
+    flex: 0 0 auto;
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--faint);
+}
+
+.frack {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    font-size: 11.5px;
+}
+
+.frdec {
+    flex: 0 0 auto;
+    padding: 6px 8px;
+    font-size: 11.5px;
+}
+
+.fradd {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+}
+
+.fradd input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    letter-spacing: 0.1em;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    padding: 8px 0;
+    outline: none;
+}
+
+.fradd input::placeholder {
+    color: var(--faint);
+    letter-spacing: 0.06em;
+}
+
+.fradd .savebtn {
+    flex: 0 0 auto;
+    padding: 9px 12px;
+    font-size: 13.5px;
+}
+
+.frherocard {
+    margin-top: 2px;
+}
+
+.frherocard .lvlmeta {
+    color: var(--muted);
+}
+
+.h7dots .dot.unknown {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--faint);
+    opacity: 0.45;
+}
+
+/* ── 好友详情：3/4 屏底部面板 ── */
+
+.iconbtn[hidden] {
+    display: none;
+}
+
+.frsheet {
+    width: 100%;
+    max-width: 480px;
+    height: 75vh;
+    height: 75dvh;
+    max-height: 75vh;
+    max-height: 75dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border-radius: 22px 22px 0 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: contain;
+    animation: frslide 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 0.2s ease;
+    will-change: transform;
+}
+
+@keyframes frslide {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: none;
+    }
+}
+
+.frgrab {
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    padding: 9px 0 5px;
+    touch-action: none;
+    cursor: grab;
+}
+
+.frgrab span {
+    width: 40px;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--sep);
+}
+
+.frsheethead {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 16px 10px;
+    border-bottom: 1px solid var(--sep);
+}
+
+.frsheethead b {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 17px;
+    letter-spacing: -0.01em;
+}
+
+.frsheethead .editbtn {
+    flex: 0 0 auto;
+}
+
+.frclose {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.frsheetbody {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 14px calc(22px + env(safe-area-inset-bottom));
+}
+
+.frsheetbody .frherocard {
+    margin-top: 0;
+}
+
+/* 好友详情：四维悬浮窗（盖在详情 sheet 上面） */
+.frdimcover {
+    z-index: 70;
+    align-items: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.28);
+}
+
+.frpop {
+    width: 100%;
+    max-width: 360px;
+    max-height: 70vh;
+    max-height: 70dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border-radius: 20px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28);
+    overflow: hidden;
+    animation: frpopin 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes frpopin {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.98);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.frpophead {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 16px 10px;
+    border-bottom: 1px solid var(--sep);
+}
+
+.frpophead b {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.frdims {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .frsheet {
+        animation: none;
+    }
+
+    .frpop {
+        animation: none;
+    }
+}
+
+/* ── 设置导航与子页 ── */
+
+.settings .section {
+    margin: 22px 2px 9px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--text);
+}
+
+.settitle {
+    margin: 4px 2px 8px;
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+}
+
+.sethead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 2px 16px;
+}
+
+.sethead .backbtn {
+    flex: 0 0 auto;
+}
+
+.sethead h1 {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+.setnav {
+    padding: 0;
+    overflow: hidden;
+}
+
+.setrow {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.setrow + .setrow {
+    border-top: 1px solid var(--sep);
+}
+
+.setrow-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.setrow-main b {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.setrow-main i {
+    font-style: normal;
+    font-size: 12px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.setrow-arrow {
+    flex: 0 0 auto;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--faint);
+}
+
+.setrow-check {
+    flex: 0 0 auto;
+    width: 22px;
+    text-align: right;
+    color: var(--accent);
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.settings .frlist {
+    margin-top: 0;
+}
+
+.settings .frrow {
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
+
+

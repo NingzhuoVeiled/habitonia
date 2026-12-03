@@ -68,6 +68,9 @@ export function createTransport(cfg, fetchImpl = fetch) {
         });
     }
 
+    /** Gitee 的 PUT 只更新已有文件（sha 必填），新建必须用 POST */
+    const writeMethod = (sha) => (isGitee && !sha ? 'POST' : 'PUT');
+
     return {
         cfg,
 
@@ -110,7 +113,7 @@ export function createTransport(cfg, fetchImpl = fetch) {
             const res = await fetchImpl(
                 `${api}/repos/${repo}/contents/${encodePath(path)}`,
                 {
-                    method: 'PUT',
+                    method: writeMethod(sha),
                     headers: {
                         'Content-Type': 'application/json',
                         ...authHeaders(),

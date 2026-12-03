@@ -89,6 +89,35 @@ test('mergePlain：本地优先，没本地改动才用远端', () => {
     assert.equal(mergePlain('v1', 'v2', 'v1'), 'v2');
 });
 
+test('focus 文件：提交信息走 focus: 日期', async () => {
+    const path = 'focus/2026-11.md';
+    const line =
+        '- [x] Focus 25m [id:: f1] [type:: pomodoro] [min:: 25] [date:: 2026-11-30]\n';
+    const t = fakeTransport({ [path]: line });
+    const commits = [];
+    const write = t.write.bind(t);
+    t.write = async (p, text, sha, commit) => {
+        commits.push(commit);
+        return write(p, text, sha);
+    };
+
+    const repo = createRepo({
+        transport: t,
+        storage: memStore(),
+        now: () => '2026-12-02',
+    });
+    await repo.load([path]);
+    repo.set(
+        path,
+        line +
+            '- [x] Focus 50m [id:: f2] [type:: timing] [min:: 50] [date:: 2026-11-30]\n',
+    );
+    await repo.flushNow();
+
+    assert.equal(commits.at(-1), 'focus: 2026-12-02');
+    assert.match(t.store.get(path).text, /\[id:: f2\]/);
+});
+
 /* ───────────── 同步 ───────────── */
 
 test('首次拉取：采纳远端内容并记下基线', async () => {
@@ -307,4 +336,57 @@ test('拉取途中本地又改了：保留本地改动，远端只更新基线',
     // 清掉防抖计时器，避免测试进程挂着一个长定时器
     await repo.flushNow();
     assert.equal(writes.at(-1).text, local);
+});
+
+/* ───────────── localStorage 配额满 ───────────── */
+
+test('配额写满：改动留在内存里，仍然推到远端并上报 storageFull', async () => {
+    const path = 'notes.md';
+    const t = fakeTransport({ [path]: 'hello\n' });
+    const storage = memStore();
+    const statuses = [];
+    const repo = createRepo({
+        transport: t,
+        storage,
+        onStatus: (s) => statuses.push(s),
+    });
+    await repo.load([path]);
+
+    // 模拟 localStorage 满了：之后所有写入都抛异常
+    storage.setItem = () => {
+        const e = new Error('QuotaExceededError');
+        e.name = 'QuotaExceededError';
+        throw e;
+    };
+
+    repo.set(path, 'hello\nworld\n');
+    assert.equal(repo.getText(path), 'hello\nworld\n', '内存里必须保留新文本');
+    assert.equal(repo.isDirty(path), true);
+
+    const res = await repo.flushNow();
+    assert.equal(res.ok, true);
+    assert.equal(t.store.get(path).text, 'hello\nworld\n', '本地写不进去也要推到 Git');
+    assert.ok(
+        statuses.some((s) => s.storageFull),
+        '要上报 storageFull，UI 才能提示',
+    );
+
+    // 基线也写不进去时不能无限重推
+    assert.equal(repo.isDirty(path), false);
+});
+
+test('配额写满：没有基线的新文件也能推送', async () => {
+    const path = 'workout/2026-12.md';
+    const t = fakeTransport({});
+    const storage = memStore();
+    storage.setItem = () => {
+        throw new Error('QuotaExceededError');
+    };
+    const repo = createRepo({ transport: t, storage, onStatus: () => {} });
+
+    repo.set(path, '- [x] Bench Press [weight:: 60kg] [reps:: 5]\n');
+    const res = await repo.flushNow();
+
+    assert.equal(res.ok, true);
+    assert.match(t.store.get(path).text, /Bench Press/);
 });

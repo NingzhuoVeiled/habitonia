@@ -1,15 +1,20 @@
 {
   "name": "habitonia",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "description": "Habitonia（习惯之国）— 极简习惯打卡 PWA —— 数据源：life-system/habit-and-workout",
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "test:e2e": "playwright test",
     "build": "node scripts/build.mjs",
     "deploy": "node scripts/build.mjs && npx --yes wrangler@latest pages deploy dist --project-name=habitonia --branch=main --commit-dirty=true",
     "deploy:github": "node scripts/deploy.mjs",
     "serve:dist": "ROOT=dist PORT=8788 node scripts/dev-server.mjs",
+    "dev:api": "node scripts/build.mjs && npx --yes wrangler@latest pages dev dist --d1=DB --port=8789",
     "migrate:workout": "node scripts/migrate-workout.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   }
 }

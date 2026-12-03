@@ -10,6 +10,8 @@ import {
     stripUnitSuffix,
     withUnitSuffix,
     parseExerciseNumber,
+    orderColumns,
+    splitReps,
 } from '../web/core/workout-config.mjs';
 
 /* ───────────── 读配置 ───────────── */
@@ -169,4 +171,69 @@ test('serializeExercises 和 normalizeExercises 能来回', () => {
         { name: 'Running', type: 'simple', unit: 'km', aliases: ['run'] },
     ];
     assert.deepEqual(normalizeExercises(serializeExercises(list)), list);
+});
+
+/* ───────────── 逐组拆分 ───────────── */
+
+test('splitReps：5x5 拆成 5 组，每组 5 次，重量跟着每组', () => {
+    assert.deepEqual(splitReps('5x5', '37.5'), [
+        { weight: '37.5', reps: '5' },
+        { weight: '37.5', reps: '5' },
+        { weight: '37.5', reps: '5' },
+        { weight: '37.5', reps: '5' },
+        { weight: '37.5', reps: '5' },
+    ]);
+});
+
+test('splitReps：7,5,5 / 7/5/5 按顺序拆成三组', () => {
+    const want = [
+        { weight: '', reps: '7' },
+        { weight: '', reps: '5' },
+        { weight: '', reps: '5' },
+    ];
+    assert.deepEqual(splitReps('7,5,5'), want);
+    assert.deepEqual(splitReps('7/5/5'), want);
+    assert.deepEqual(splitReps('7×5×5'), [{ weight: '', reps: '7×5×5' }]);
+});
+
+test('splitReps：单个数字是一组，空值也保留一条空组', () => {
+    assert.deepEqual(splitReps('8', '60kg'), [{ weight: '60kg', reps: '8' }]);
+    assert.deepEqual(splitReps('', '60'), [{ weight: '60', reps: '' }]);
+    assert.deepEqual(splitReps(undefined), [{ weight: '', reps: '' }]);
+});
+
+test('splitReps：组数上限 20，避免脏数据把页面撑爆', () => {
+    assert.equal(splitReps('99x5').length, 20);
+});
+
+/* ───────────── 历史列顺序 ───────────── */
+
+test('orderColumns：按保存的顺序排列，忽略大小写', () => {
+    assert.deepEqual(
+        orderColumns(['Bench Press', 'Pull-up', 'Squat'], ['squat', 'BENCH PRESS']),
+        ['Squat', 'Bench Press', 'Pull-up'],
+    );
+});
+
+test('orderColumns：没保存过的列保持原顺序追加在后面', () => {
+    assert.deepEqual(
+        orderColumns(['A', 'B', 'C', 'D'], ['C', 'A']),
+        ['C', 'A', 'B', 'D'],
+    );
+});
+
+test('orderColumns：没有保存顺序时原样返回，不改入参', () => {
+    const list = ['A', 'B'];
+    const out = orderColumns(list, []);
+    assert.deepEqual(out, ['A', 'B']);
+    assert.notEqual(out, list);
+    assert.deepEqual(orderColumns(list, null), ['A', 'B']);
+});
+
+test('orderColumns：保存列表里的空名字和重复项跳过', () => {
+    assert.deepEqual(
+        orderColumns(['A', 'B', 'C'], ['', 'B', 'b', 'A']),
+        ['B', 'A', 'C'],
+    );
+    assert.deepEqual(orderColumns(['A', 'B'], ['X', 'Y']), ['A', 'B']);
 });

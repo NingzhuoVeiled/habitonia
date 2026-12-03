@@ -3,18 +3,21 @@ import assert from 'node:assert/strict';
 
 import {
     COMPLETED_MAX,
+    DidaError,
     createDidaClient,
     dayWindows,
     didaDate,
     fetchCompletedAll,
+    fetchFocusAll,
     fromDidaTime,
     localDateTime,
     localDayStart,
 } from '../web/core/dida-api.mjs';
 
-test('didaDate：UTC +0000 格式', () => {
+test('didaDate：UTC +0000 格式；专注接口可以不带毫秒', () => {
     const d = new Date(Date.UTC(2026, 10, 30, 6, 5, 4, 7));
     assert.equal(didaDate(d), '2026-11-30T06:05:04.007+0000');
+    assert.equal(didaDate(d, { ms: false }), '2026-11-30T06:05:04+0000');
 });
 
 test('fromDidaTime：+0000 / +00:00 / Z 都能解析', () => {
@@ -133,4 +136,92 @@ test('fetchCompletedAll：窗口满 200 条时二分，按 id 去重', async () 
         out.map((t) => t.id).sort(),
         ['sub2', 'sub3'],
     );
+});
+
+test('client.listFocus：GET /focus、type / from / to 查询参数、Bearer', async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify([{ id: 'f1', type: 0 }]), {
+            status: 200,
+        });
+    };
+
+    const client = createDidaClient({ token: 'tok', fetchImpl });
+    const records = await client.listFocus({
+        from: new Date(Date.UTC(2026, 10, 30)),
+        to: new Date(Date.UTC(2026, 10, 31)),
+        type: 0,
+    });
+
+    assert.equal(records.length, 1);
+    const last = calls.at(-1);
+    const url = new URL(last.url);
+    assert.equal(url.pathname, '/open/v1/focus');
+    assert.equal(url.searchParams.get('type'), '0');
+    assert.match(
+        url.searchParams.get('from'),
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0000$/,
+    );
+    assert.match(
+        url.searchParams.get('to'),
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+0000$/,
+    );
+    assert.equal(last.init.method, 'GET');
+    assert.equal(last.init.headers.Authorization, 'Bearer tok');
+});
+
+test('fetchFocusAll：番茄钟 / 正计时都查，30 天切窗，按 type:id 去重', async () => {
+    const calls = [];
+    const client = {
+        async listFocus({ from, to, type }) {
+            calls.push({ from, to, type });
+            return [
+                { id: `f${type}`, type: type },
+                { id: 'shared', type: type },
+            ];
+        },
+    };
+
+    const { records, unsupportedTypes } = await fetchFocusAll(client, {
+        from: '2026-11-01',
+        to: '2026-12-15',
+    });
+
+    assert.equal(calls.length, 4); // 45 天 → 2 个窗口 × 2 种类型
+    assert.deepEqual(unsupportedTypes, []);
+    assert.equal(records.length, 4);
+    assert.deepEqual(
+        records.map((r) => `${r.type}:${r.id}`).sort(),
+        ['0:f0', '0:shared', '1:f1', '1:shared'],
+    );
+});
+
+test('fetchFocusAll：单个 type 404 不影响另一个；两个都 404 时标记 unsupported', async () => {
+    const client = {
+        async listFocus({ type }) {
+            if (type === 1) {
+                throw new DidaError('not found', { status: 404 });
+            }
+            return [{ id: 'f0', type: 0 }];
+        },
+    };
+    const first = await fetchFocusAll(client, {
+        from: '2026-11-01',
+        to: '2026-11-02',
+    });
+    assert.equal(first.records.length, 1);
+    assert.deepEqual(first.unsupportedTypes, [1]);
+
+    const none = {
+        async listFocus() {
+            throw new DidaError('not found', { status: 404 });
+        },
+    };
+    const second = await fetchFocusAll(none, {
+        from: '2026-11-01',
+        to: '2026-11-02',
+    });
+    assert.equal(second.records.length, 0);
+    assert.deepEqual(second.unsupportedTypes, [0, 1]);
 });

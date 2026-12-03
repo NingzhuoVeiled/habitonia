@@ -5,7 +5,7 @@
  *   "Squat"                                              → 老写法，等于 weighted
  *   { "name": "Running", "type": "simple", "unit": "km" }
  *
- * - weighted：两个输入，重量（kg）+ 组数×次数。单位固定是 kg，不写进配置
+ * - weighted：每行一组，两个输入：重量（kg）+ 次数。单位固定是 kg，不写进配置
  * - simple：一个输入 + 一个自己设的单位，值写成 `5km` 这种，输入框里只显示数字
  */
 
@@ -33,6 +33,42 @@ export function parseExerciseNumber(text) {
     if (!m) return null;
     const v = Number(m[1]);
     return Number.isFinite(v) ? v : null;
+}
+
+/**
+ * 旧的 reps 写法 → 逐组数组，每组一条 { weight, reps }。
+ *   '5x5'   → 5 组 × 5 次（组数最多按 20 组算）
+ *   '7,5,5' → 7 / 5 / 5 三组
+ *   '8'     → 一组 8 次
+ *   ''      → 一组空记录（weight 原样带出）
+ */
+export function splitReps(reps, weight = '') {
+    const raw = String(reps ?? '').trim();
+    if (!raw) return [{ weight, reps: '' }];
+
+    const times = raw.match(/^(\d+)\s*[x×*]\s*(\d+)$/i);
+    if (times) {
+        const count = Math.min(20, Number(times[1]));
+        const each = Number(times[2]);
+        if (Number.isFinite(count) && count > 0 && Number.isFinite(each)) {
+            return Array.from({ length: count }, () => ({
+                weight,
+                reps: String(each),
+            }));
+        }
+    }
+
+    if (/[,\/]/.test(raw)) {
+        const parts = raw.split(/[,\/]/).map((s) => s.trim()).filter(Boolean);
+        if (parts.length > 1 && parts.every((s) => /^\d+$/.test(s))) {
+            return parts.map((repsEach) => ({
+                weight,
+                reps: String(Number(repsEach)),
+            }));
+        }
+    }
+
+    return [{ weight, reps: raw }];
 }
 
 export function normalizeExercises(list) {
@@ -119,5 +155,27 @@ export function serializeExercises(list) {
         if (e.type === 'simple' && e.unit) out.unit = e.unit;
         if (e.aliases.length > 0) out.aliases = e.aliases;
         return out;
+    });
+}
+
+/**
+ * 按保存的列顺序排列：`saved` 里有的按它的顺序，没出现的保持原顺序追加。
+ * 名字比较忽略大小写；空名字和重复项跳过。
+ */
+export function orderColumns(columns, saved) {
+    const list = Array.isArray(columns) ? columns : [];
+    const order = Array.isArray(saved) ? saved : [];
+    if (order.length === 0) return [...list];
+
+    const rank = new Map();
+    for (const name of order) {
+        const key = String(name ?? '').trim().toLowerCase();
+        if (key && !rank.has(key)) rank.set(key, rank.size);
+    }
+
+    return [...list].sort((a, b) => {
+        const ra = rank.get(String(a).toLowerCase()) ?? Infinity;
+        const rb = rank.get(String(b).toLowerCase()) ?? Infinity;
+        return ra === rb ? list.indexOf(a) - list.indexOf(b) : ra - rb;
     });
 }

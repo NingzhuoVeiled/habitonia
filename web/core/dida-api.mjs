@@ -1,7 +1,7 @@
 /**
  * dida-api.mjs — 滴答清单 Open API 的最小客户端。
  *
- * 只做三件事：列清单、查已完成任务、按时间窗口拉取。
+ * 只做四件事：列清单、查已完成任务、查专注记录、按时间窗口拉取。
  * 不读 localStorage、不碰 DOM；token 由调用方保管。
  *
  * 文档：https://developer.dida365.com/docs#/openapi
@@ -20,15 +20,20 @@ export class DidaError extends Error {
     }
 }
 
-/** 滴答要的是 `YYYY-MM-DDTHH:mm:ss.SSS+0000`，不是带冒号的 +00:00 */
-export function didaDate(value) {
+/**
+ * 滴答要的是 `YYYY-MM-DDTHH:mm:ss.SSS+0000`，不是带冒号的 +00:00。
+ * 专注接口文档写的是不带毫秒的格式，传 `{ ms: false }` 即可。
+ */
+export function didaDate(value, { ms = true } = {}) {
     const d = value instanceof Date ? value : new Date(value);
     if (Number.isNaN(d.getTime())) throw new Error(`dida: 非法时间 ${value}`);
     const p = (n) => String(n).padStart(2, '0');
     return (
         `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}` +
         `T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}` +
-        `.${String(d.getUTCMilliseconds()).padStart(3, '0')}+0000`
+        (ms
+            ? `.${String(d.getUTCMilliseconds()).padStart(3, '0')}+0000`
+            : '+0000')
     );
 }
 
@@ -144,6 +149,22 @@ export function createDidaClient({ token, fetchImpl = fetch, base = BASE } = {})
             });
             return Array.isArray(json) ? json : [];
         },
+
+        /**
+         * 查一段时间内的专注记录。`type`：0 = 番茄钟，1 = 正计时。
+         * 单次最多 30 天，超出时由调用方切窗。
+         */
+        async listFocus({ from, to, type } = {}) {
+            const query = new URLSearchParams();
+            if (from) query.set('from', didaDate(from, { ms: false }));
+            if (to) query.set('to', didaDate(to, { ms: false }));
+            if (type !== undefined && type !== null) {
+                query.set('type', String(type));
+            }
+            const qs = query.toString();
+            const json = await call(`/focus${qs ? `?${qs}` : ''}`);
+            return Array.isArray(json) ? json : [];
+        },
     };
 }
 
@@ -178,4 +199,51 @@ export async function fetchCompletedAll(
         await pull(w.from, w.to);
     }
     return [...out.values()];
+}
+
+/**
+ * 拉一段日期里的全部专注记录。
+ * 官方单次查询最多 30 天，所以按 30 天切窗；番茄钟 / 正计时分别查。
+ * 某个 type 返回 404 时视为该类型不可用，不影响另一个类型。
+ */
+export async function fetchFocusAll(
+    client,
+    { from, to, days = 30 } = {},
+) {
+    const out = new Map();
+    const unsupportedTypes = new Set();
+
+    for (const type of [0, 1]) {
+        let unsupported = false;
+        for (const w of dayWindows(from, to, days)) {
+            let records;
+            try {
+                records = await client.listFocus({
+                    from: w.from,
+                    to: w.to,
+                    type,
+                });
+            } catch (e) {
+                if (e?.status === 404) {
+                    unsupported = true;
+                    break;
+                }
+                throw e;
+            }
+
+            for (const record of records) {
+                if (!record || record.id === undefined || record.id === null) {
+                    continue;
+                }
+                const kind = Number(record.type ?? type) === 1 ? 1 : 0;
+                out.set(`${kind}:${record.id}`, { ...record, type: kind });
+            }
+        }
+        if (unsupported) unsupportedTypes.add(type);
+    }
+
+    return {
+        records: [...out.values()],
+        unsupportedTypes: [...unsupportedTypes],
+    };
 }

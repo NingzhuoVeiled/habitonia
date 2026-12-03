@@ -1,0 +1,12 @@
+# Habitonia — Cloudflare Pages + 好友 D1 绑定
+# 本地全栈：npm run dev:api
+# 线上：npm run deploy
+
+name = "habitonia"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "dist"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "habitonia-friends"
+database_id = "4ab4f1a8-305c-4404-9d07-1e3cb51f15d2"

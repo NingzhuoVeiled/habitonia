@@ -52,5 +52,11 @@ export async function loadDev() {
         if (text) dida[m] = text;
     }
 
-    return { habits, months, workouts, note, dida };
+    const focus = {};
+    for (const m of [...MONTHS, '2026-12']) {
+        const text = await grabOptional(`focus/${m}.md`);
+        if (text) focus[m] = text;
+    }
+
+    return { habits, months, workouts, note, dida, focus };
 }

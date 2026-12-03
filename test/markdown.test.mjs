@@ -71,10 +71,21 @@ test('粗体、斜体、链接、分隔线、代码块照旧', () => {
     assert.equal(mdToHtml('a *i* b'), '<p>a <em>i</em> b</p>');
     assert.equal(
         mdToHtml('[x](https://e.com)'),
-        '<p><a href="https://e.com" rel="noopener">x</a></p>',
+        '<p><a href="https://e.com" rel="noopener noreferrer" target="_blank">x</a></p>',
     );
     assert.equal(mdToHtml('---'), '<hr>');
     assert.equal(mdToHtml('```\n==x==\n```'), '<pre><code>==x==</code></pre>');
+});
+
+test('链接只允许 http(s) / mailto / 相对路径，危险协议降级成文字', () => {
+    assert.equal(mdToHtml('[x](mailto:a@b.com)'), '<p><a href="mailto:a@b.com" rel="noopener noreferrer">x</a></p>');
+    assert.equal(mdToHtml('[x](./notes.md)'), '<p><a href="./notes.md" rel="noopener noreferrer">x</a></p>');
+    assert.equal(mdToHtml('[x](#top)'), '<p><a href="#top" rel="noopener noreferrer">x</a></p>');
+    assert.equal(mdToHtml('[x](//evil.com)'), '<p><a href="//evil.com" rel="noopener noreferrer" target="_blank">x</a></p>');
+
+    assert.equal(mdToHtml('[click](javascript:alert%281%29)'), '<p>click</p>');
+    assert.equal(mdToHtml('[click](data:text/html,hi)'), '<p>click</p>');
+    assert.equal(mdToHtml('[click](vbscript:msgbox)'), '<p>click</p>');
 });
 
 test('HTML 被转义，高亮不会引出一个标签', () => {

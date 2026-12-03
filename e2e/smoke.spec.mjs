@@ -1,0 +1,303 @@
+import { test, expect } from '@playwright/test';
+
+/** 和 App 一样用本地日期，避免跨时区对不上 */
+function todayISO() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+async function openApp(page) {
+    await page.goto('/web/');
+    // 第一次打开会弹更新窗口；点「不再提示这个版本」后继续
+    const dismiss = page.locator('#releaseDismiss');
+    await dismiss.waitFor({ state: 'visible', timeout: 8000 });
+    await dismiss.click();
+    await expect(
+        page.getByRole('button', { name: /get up before 7:30/ }),
+    ).toBeVisible();
+}
+
+test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹', async ({ page }) => {
+    await page.goto('/web/');
+    const sheet = page.locator('.releasesheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText('v1.0.0');
+
+    // 默认跟随 App 语言（英文）；日期下方按钮切中文，再切回英文
+    await expect(page.locator('.releasekicker')).toHaveText("What's new");
+    await expect(page.locator('#releaseLang')).toContainText('中文');
+    await page.locator('#releaseLang').click();
+    await expect(page.locator('.releasekicker')).toHaveText('更新内容');
+    await expect(page.locator('#releaseLang')).toContainText('English');
+    await expect(sheet).toContainText('习惯页新增起床 / 睡觉打卡');
+    await page.locator('#releaseLang').click();
+    await expect(page.locator('.releasekicker')).toHaveText("What's new");
+    await expect(page.locator('#releaseLang')).toContainText('中文');
+
+    // ×：这次关掉，下次打开还会出现
+    await page.locator('#releaseClose').click();
+    await expect(sheet).toHaveCount(0);
+    await page.reload();
+    await expect(sheet).toBeVisible();
+
+    // 不再提示这个版本：记住当前版本
+    await page.locator('#releaseDismiss').click();
+    await expect(sheet).toHaveCount(0);
+    await page.reload();
+    await expect(sheet).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: /get up before 7:30/ }),
+    ).toBeVisible();
+
+    // 设置里能回看版本记录
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /What's new/ }).click();
+    const entry = page.locator('.releaseentry').first();
+    await expect(entry).toContainText('v1.0.0');
+    await expect(entry).toContainText('Current');
+});
+
+test('更新弹窗默认跟随 App 语言设置', async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('lift:prefs', JSON.stringify({ lang: 'zh' }));
+    });
+    await page.goto('/web/');
+    const sheet = page.locator('.releasesheet');
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('.releasekicker')).toHaveText('更新内容');
+    await expect(page.locator('#releaseLang')).toContainText('English');
+    await page.locator('#releaseDismiss').click();
+    await expect(sheet).toHaveCount(0);
+});
+
+test('五个 Tab 都能打开，笔记从习惯页顶栏进入', async ({ page }) => {
+    await openApp(page);
+
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    for (const [label, title] of [
+        ['Workout', 'Workout'],
+        ['Practice', 'Practice'],
+        ['Level', 'Level'],
+        ['Friends', 'Friends'],
+        ['Habits', 'Habits'],
+    ]) {
+        await nav.getByRole('button', { name: label, exact: true }).click();
+        await expect(page.locator('#pageTitle')).toHaveText(title);
+    }
+
+    // 笔记不再是底部 Tab：习惯页右上角、打卡按钮左边进
+    await expect(nav.getByRole('button', { name: 'Note', exact: true })).toHaveCount(0);
+    await page.locator('#noteBtn').click();
+    await expect(page.locator('.pushhead .pushtitle')).toHaveText('Note');
+    await expect(page.locator('#tabbar')).toBeHidden();
+
+    await page.locator('#backNote').click();
+    await expect(page.locator('#pageTitle')).toHaveText('Habits');
+    await expect(page.locator('#tabbar')).toBeVisible();
+});
+
+test('录两组不同重量：历史格换行，顺序保持', async ({ page }) => {
+    await openApp(page);
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Workout', exact: true })
+        .click();
+
+    // 找到 Bench Press 的第一组（动作配置顺序来自 fixtures，不写死索引）
+    const firstSet = page
+        .locator('.wrow')
+        .filter({ has: page.locator('[data-ex-stat="Bench Press"]') });
+    const weight = firstSet.locator('input[data-k="weight"]');
+    const reps = firstSet.locator('input[data-k="reps"]');
+    const i = await weight.getAttribute('data-i');
+
+    await weight.fill('60');
+    await reps.fill('5');
+    await firstSet.locator('[data-wadd]').click();
+
+    await page
+        .locator(`input[data-i="${i}"][data-s="1"][data-k="weight"]`)
+        .fill('65');
+    await page
+        .locator(`input[data-i="${i}"][data-s="1"][data-k="reps"]`)
+        .fill('5');
+
+    const row = page.locator(`table.history tbody tr[data-date="${todayISO()}"]`);
+    await expect(row).toHaveCount(1);
+    const headers = await page.locator('table.history thead th').allTextContents();
+    const col = headers.indexOf('Bench Press');
+    expect(col).toBeGreaterThan(0);
+    const cellLocator = row.locator('td').nth(col);
+    await expect(cellLocator).toContainText('60kg 5');
+    await expect(cellLocator).toContainText('65kg 5');
+    const cell = await cellLocator.innerText();
+    expect(cell.indexOf('60kg 5')).toBeLessThan(cell.indexOf('65kg 5'));
+
+    // 热力图要跟着记录一起更新，不能停留在“本月没有训练”
+    await expect(page.locator('#wtrain .wocap')).toContainText('1 session');
+});
+
+test('跨午夜自动切到新的一天', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-03T23:59:00') });
+    await openApp(page);
+    await expect(page.locator('#date')).toContainText('Dec 3');
+
+    await page.clock.fastForward('00:02:00');
+    await expect(page.locator('#date')).toContainText('Dec 4');
+});
+
+test('图表悬停显示日期和数据', async ({ page }) => {
+    await openApp(page);
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    await nav.getByRole('button', { name: 'Workout', exact: true }).click();
+
+    // 体重折线
+    const weightChart = page.locator('svg.wchart').first();
+    await expect(weightChart).toBeVisible();
+    const box = await weightChart.boundingBox();
+    await page.mouse.move(box.x + box.width * 0.55, box.y + box.height * 0.5);
+    const tip = page.locator('#charttip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('kg');
+
+    // 动作统计折线：tooltip 带当天完整组
+    await page.getByRole('button', { name: 'Stats for Bench Press' }).click();
+    const chart = page.locator('svg.wchart').first();
+    await expect(chart).toBeVisible();
+    const box2 = await chart.boundingBox();
+    await page.mouse.move(box2.x + box2.width * 0.6, box2.y + box2.height * 0.5);
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('kg');
+});
+
+test('设置里调历史列顺序，表头跟着变', async ({ page }) => {
+    await openApp(page);
+
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /Workout 6 exercises/ }).click();
+
+    const names = page.locator('[data-hcol-up]');
+    const before = await names.evaluateAll((els) =>
+        els.map((e) => e.dataset.hcolUp),
+    );
+    expect(before.length).toBeGreaterThan(1);
+
+    await page.locator('[data-hcol-down]').first().click();
+
+    const after = await names.evaluateAll((els) =>
+        els.map((e) => e.dataset.hcolUp),
+    );
+    expect(after[0]).toBe(before[1]);
+    expect(after[1]).toBe(before[0]);
+
+    // 回到 Workout 页，表头应该是新顺序
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Workout', exact: true })
+        .click();
+    const headers = page.locator('table.history thead th');
+    await expect(headers.nth(1)).toHaveText(after[0]);
+    await expect(headers.nth(2)).toHaveText(after[1]);
+});
+
+test('删除动作要确认，删完 5 秒内可以撤销', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /Workout 6 exercises/ }).click();
+
+    page.once('dialog', (dialog) => dialog.accept());
+
+    const squat = page.locator('[data-ex-edit="Squat"]');
+    await expect(squat).toHaveCount(1);
+    await page.locator('[data-ex="Squat"]').click();
+    await expect(squat).toHaveCount(0);
+
+    const undo = page.locator('#undo');
+    await expect(undo).toBeVisible();
+    await undo.getByRole('button', { name: 'Undo' }).click();
+
+    await expect(squat).toHaveCount(1);
+    await expect(undo).toBeHidden();
+});
+
+test('修炼页显示起床 / 睡觉月度图，节点带睡眠时长', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-03T23:40:00') });
+    await openApp(page);
+
+    // 12-03 晚上睡：23:40（直接点，不再有改时间输入）
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="sleep"]').click();
+    await page.locator('#clockClose').click();
+
+    // 过夜 7 小时 32 分 -> 12-04 早上 07:12 起
+    await page.clock.fastForward('07:32:00');
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="wake"]').click();
+    await page.locator('#clockClose').click();
+
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Practice', exact: true })
+        .click();
+
+    const charts = page.locator('svg.wchart');
+    await expect(charts).toHaveCount(1);
+    await expect(charts.first()).toBeVisible();
+
+    // 右上角本月平均：起床 / 睡觉 / 睡眠
+    const stats = page.locator('.clockstats');
+    await expect(stats.locator('.clockstat')).toHaveCount(3);
+    await expect(stats).toContainText('07:12');
+    await expect(stats).toContainText('23:40');
+    await expect(stats).toContainText('7h 32m');
+
+    // 一晚的节点：昨天 → 今天、入睡 → 起床、睡眠时长
+    await charts.first().scrollIntoViewIfNeeded();
+    await charts.first().hover();
+    const tip = page.locator('#charttip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Dec 3 → Dec 4');
+    await expect(tip).toContainText('23:40 → 07:12');
+    await expect(tip).toContainText('Slept 7h 32m');
+});
+
+test('起床打卡记录时间，并自动勾选绑定的早起习惯', async ({ page }) => {
+    await openApp(page);
+
+    // 设置里把第一个习惯标成早起习惯，目标 23:59（测试时总是准时）
+    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: /Habits 5 habits/ }).click();
+    await page.locator('[data-habit="get up before 7:30"]').click();
+    await page.locator('#ehEarly').check();
+    await page.locator('#ehEarlyTarget').fill('23:59');
+    await page.locator('#saveHabitEdit').click();
+
+    // 回 Habits 页，用顶栏时钟按钮打卡
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Habits', exact: true })
+        .click();
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="wake"]').click();
+
+    await expect(page.locator('[data-clock="wake"] b')).toHaveText(
+        /^\d{2}:\d{2}$/,
+    );
+    const row = page.locator('.row[data-name="get up before 7:30"]');
+    await expect(row).toHaveClass(/\bon\b/);
+    await expect(row.locator('.val')).toHaveText(/^\d{2}:\d{2}$/);
+
+    // 误点可以撤销：时间清掉，自动勾上的早起习惯也退回
+    const undo = page.locator('[data-clock-undo="wake"]');
+    await expect(undo).toBeVisible();
+    await undo.click();
+    await expect(page.locator('[data-clock="wake"] b')).toHaveText(
+        'Tap to record',
+    );
+    await expect(page.locator('[data-clock-undo="wake"]')).toHaveCount(0);
+    await expect(row).not.toHaveClass(/\bon\b/);
+    await expect(row.locator('.val')).toHaveCount(0);
+
+    await page.locator('#clockClose').click();
+});

@@ -147,6 +147,26 @@ test('updateHabit 设置 / 清空维度', () => {
     assert.equal('soul' in cleared[0], false);
 });
 
+test('updateHabit 设置 / 清空早起习惯和目标时间', () => {
+    const habits = [{ name: 'get up' }];
+    const set = updateHabit(habits, 'get up', {
+        early: true,
+        earlyTarget: '7:5',
+    });
+    assert.equal(set[0].early, true);
+    assert.equal(set[0].earlyTarget, '07:05');
+
+    const fallback = updateHabit(habits, 'get up', {
+        early: true,
+        earlyTarget: 'abc',
+    });
+    assert.equal(fallback[0].earlyTarget, '07:30');
+
+    const cleared = updateHabit(set, 'get up', { early: false });
+    assert.equal('early' in cleared[0], false);
+    assert.equal('earlyTarget' in cleared[0], false);
+});
+
 test('updateHabit 只更新传入的字段，其余字段不动', () => {
     const habits = [
         { name: 'x', minimum: '1 min', launcher: ['a'], annotation: 'b' },

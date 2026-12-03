@@ -13,6 +13,7 @@ const SHELL = [
     './core/habit-log.mjs',
     './core/markdown.mjs',
     './core/merge.mjs',
+    './core/git-config.mjs',
     './core/workout-table.mjs',
     './core/workout-names.mjs',
     './icons/icon-192.png',
@@ -40,8 +41,10 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
-    // 只接管自己域名的 GET；GitHub/Gitee API 交给网络
+    // 只接管自己域名的 GET；GitHub/Gitee、好友 API 交给网络
     if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+    // 好友状态有自己的本地缓存，不要再往 Cache Storage 里存一份
+    if (url.pathname.startsWith('/api/')) return;
 
     event.respondWith(
         (async () => {

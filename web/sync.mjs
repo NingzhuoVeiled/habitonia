@@ -10,19 +10,36 @@
  */
 
 import { createTransport } from './transport.mjs';
-import { mergeDida, mergeLogs, mergePlain } from './core/merge.mjs';
+import {
+    mergeDida,
+    mergeFocus,
+    mergeLogs,
+    mergePlain,
+} from './core/merge.mjs';
 
 const TEXT = (p) => `lift:file:${p}`;
 const BASE = (p) => `lift:base:${p}`;
 const SHA = (p) => `lift:sha:${p}`;
 
 const isLog = (p) =>
-    p.startsWith('habit/') || p.startsWith('workout/') || p.startsWith('dida/');
+    p.startsWith('habit/') ||
+    p.startsWith('workout/') ||
+    p.startsWith('dida/') ||
+    p.startsWith('focus/');
+
+function mergeFor(path, base, remote, local) {
+    if (path.startsWith('dida/')) return mergeDida(base, remote, local);
+    if (path.startsWith('focus/')) return mergeFocus(base, remote, local);
+    return isLog(path)
+        ? mergeLogs(base, remote, local)
+        : mergePlain(base, remote, local);
+}
 
 function commitMessage(path, date) {
     if (path.startsWith('habit/')) return `habit: ${date}`;
     if (path.startsWith('workout/')) return `workout: ${date}`;
     if (path.startsWith('dida/')) return `dida: ${date}`;
+    if (path.startsWith('focus/')) return `focus: ${date}`;
     return 'note: update';
 }
 
@@ -43,20 +60,37 @@ export function createRepo({
             return null;
         }
     };
+    // 配额满时 localStorage 会写不进去。不能静默丢：文本留在内存里，
+    // 同步层照常推到 Git；状态栏和顶部横幅提示用户导出备份。
+    const unsaved = new Map();
+    const baseCache = new Map();
+    let storageFull = false;
     const write = (k, v) => {
         try {
             storage.setItem(k, v);
+            return true;
         } catch {
-            /* 配额满就算了 */
+            storageFull = true;
+            return false;
         }
     };
-
-    const getText = (p) => read(TEXT(p)) ?? '';
-    const getBase = (p) => read(BASE(p));
+    const getText = (p) => (unsaved.has(p) ? unsaved.get(p) : read(TEXT(p)) ?? '');
+    const getBase = (p) => (baseCache.has(p) ? baseCache.get(p) : read(BASE(p)));
     const getSha = (p) => read(SHA(p)) ?? '';
 
     function setLocal(p, text) {
-        write(TEXT(p), text);
+        if (write(TEXT(p), text)) {
+            unsaved.delete(p);
+            if (unsaved.size === 0) storageFull = false;
+        } else {
+            unsaved.set(p, text);
+        }
+    }
+
+    // 基线写失败时留在内存里，避免 isDirty 永远为真造成反复推送
+    function setBase(p, text) {
+        if (write(BASE(p), text)) baseCache.delete(p);
+        else baseCache.set(p, text);
     }
 
     function isDirty(p) {
@@ -76,12 +110,22 @@ export function createRepo({
         } catch {
             /* ignore */
         }
+        // 还没写进 localStorage 的新文件也要进队列
+        for (const p of unsaved.keys()) {
+            const base = getBase(p);
+            if (base === null ? getText(p) !== '' : getText(p) !== base) out.add(p);
+        }
         return out;
     }
 
     function status(extra = {}) {
         const pending = dirtyPaths().size;
-        onStatus({ pending, connected: !!transport, ...extra });
+        onStatus({
+            pending,
+            connected: !!transport,
+            storageFull: storageFull || unsaved.size > 0,
+            ...extra,
+        });
     }
 
     /** 读远端一个文件；如果本地有未推送改动，先把它推上去再读 */
@@ -96,7 +140,7 @@ export function createRepo({
         const before = getText(p);
         const { text, sha } = await transport.read(p);
         write(SHA(p), sha ?? '');
-        write(BASE(p), text);
+        setBase(p, text);
         if (getText(p) === before) setLocal(p, text);
         return getText(p);
     }
@@ -133,11 +177,7 @@ export function createRepo({
             const text =
                 remoteText === null
                     ? local
-                    : p.startsWith('dida/')
-                      ? mergeDida(base, remoteText, local)
-                      : isLog(p)
-                        ? mergeLogs(base, remoteText, local)
-                        : mergePlain(base, remoteText, local);
+                    : mergeFor(p, base, remoteText, local);
 
             try {
                 const res = await transport.write(
@@ -149,7 +189,7 @@ export function createRepo({
                 // 请求期间用户可能又点了一下：本地变了就别回写，
                 // 保留更新的那份，让它留在脏队列里等下一轮。
                 if (getText(p) === local) setLocal(p, text);
-                write(BASE(p), text);
+                setBase(p, text);
                 write(SHA(p), res?.sha ?? '');
                 return true;
             } catch (e) {

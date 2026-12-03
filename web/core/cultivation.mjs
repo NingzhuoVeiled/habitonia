@@ -4,17 +4,20 @@
  * 经验不存计数器，全部从日志推导：总修为决定境界，单个习惯的完成天数
  * 决定那一维的阶数。这里只做数，不读文件、不碰 DOM。
  *
- * 曲线按「5 个习惯全勤 = 100 XP/天」校准：
- *  - 总修为 36,500 = 全勤一年到渡劫大圆满
+ * 曲线按「全勤当天习惯 XP 翻倍」校准：
+ *  - 6 个习惯全勤 = 120 XP/天（5 个习惯是 100/天）
+ *  - english / study 各自对应的滴答任务再 +5，全满实际 130 XP/天
+ *  - 总修为 47,450 = 130 XP/天 × 365 天到渡劫大圆满
  *  - 单维 3,600 = 每天完成，一年到 9 阶
  *
  * 滴答任务是额外经验：每项 +5、没有每日上限，会让曲线提前到顶。
  */
 
+import { isRestDay } from './habit-config.mjs';
+
 export const XP_PER_HABIT = 10;
-export const XP_PERFECT_DAY = 50;
 export const XP_PER_TASK = 5;
-export const MAX_XP = 36500;
+export const MAX_XP = 47450;
 
 /** 四个固定维度；Level 页、习惯编辑和滴答标签映射共用这个顺序 */
 export const DIMENSIONS = ['肉身', '韧性', '智慧', '灵魂'];
@@ -54,14 +57,116 @@ export function taskXp(tasks, rules = []) {
 
 /**
  * 一天的修为。perfect 由调用方按「当天该做的习惯是否全做了」判断，
- * 因为周末休息的习惯不应该算进分母。
+ * 因为周末休息的习惯不应该算进分母。全勤不是固定 +50，而是当天
+ * 习惯 XP 翻倍：6 个全做 = 60 + 60 = 120。
  */
 export function dayXp(done, perfect = false) {
     const n = Math.max(0, Math.floor(Number(done) || 0));
     const all = !!perfect && n > 0;
     return {
-        xp: n * XP_PER_HABIT + (all ? XP_PERFECT_DAY : 0),
+        xp: n * XP_PER_HABIT * (all ? 2 : 1),
         perfect: all,
+    };
+}
+
+/** 日志里按名字（含别名）找某个习惯当天的行 */
+function entryFor(habit, list) {
+    if (!Array.isArray(list)) return null;
+    for (const name of [habit.name, ...(habit.aliases ?? [])]) {
+        const entry = list.find((x) => x.name === name);
+        if (entry) return entry;
+    }
+    return null;
+}
+
+/**
+ * XP 收支明细：把日志还原成一条条可读的收入。
+ *
+ * - 习惯：每完成一个 +10
+ * - 全勤加成：当天该做的习惯全做时，再记一条与基础习惯 XP 等额的加成
+ * - 滴答任务：命中标签映射的每个 +5
+ *
+ * 目前没有扣减项。取消勾选会直接删掉日志行，不是一笔可追溯的支出，
+ * 所以 expenses 恒为 0；收支面板会把这一点写清楚。
+ */
+export function xpLedger({
+    habits = [],
+    byDate = new Map(),
+    didaByDate = new Map(),
+    rules = [],
+    since,
+    taskSince = since,
+    today,
+    isRest = isRestDay,
+} = {}) {
+    const habitFrom = since ?? today ?? '';
+    const taskFrom = taskSince ?? habitFrom;
+    const dates = new Set([
+        ...(byDate?.keys?.() ?? []),
+        ...(didaByDate?.keys?.() ?? []),
+    ]);
+    const days = [];
+    let income = 0;
+
+    for (const date of [...dates].sort()) {
+        if (!today || date > today) continue;
+        const entries = [];
+
+        if (date >= habitFrom) {
+            const done = [];
+            for (const habit of habits) {
+                const entry = entryFor(habit, byDate.get(date));
+                if (!entry?.checked || entry.skipped) continue;
+                done.push(habit.name);
+                entries.push({
+                    kind: 'habit',
+                    name: habit.name,
+                    soul: habit.soul || '',
+                    xp: XP_PER_HABIT,
+                });
+            }
+
+            const active = habits.filter((h) => !isRest(h, date));
+            const perfect =
+                active.length > 0 &&
+                active.every((h) => done.includes(h.name));
+            if (perfect) {
+                entries.push({
+                    kind: 'bonus',
+                    name: 'Perfect day',
+                    soul: '',
+                    xp: done.length * XP_PER_HABIT,
+                });
+            }
+        }
+
+        if (date >= taskFrom) {
+            for (const task of didaByDate.get(date) ?? []) {
+                if (!task || task.checked === false) continue;
+                const soul = soulForTags(task.tags, rules);
+                if (!soul) continue;
+                entries.push({
+                    kind: 'task',
+                    name: task.name || '',
+                    soul,
+                    xp: XP_PER_TASK,
+                });
+            }
+        }
+
+        const total = entries.reduce((sum, entry) => sum + entry.xp, 0);
+        if (total <= 0) continue;
+        income += total;
+        days.push({ date, entries, total });
+    }
+
+    days.reverse();
+    const expenses = 0;
+    return {
+        days,
+        income,
+        expenses,
+        net: income - expenses,
     };
 }
 
@@ -69,37 +174,37 @@ export function dayXp(done, perfect = false) {
 
 const REALM_DEFS = [
     ['练气一层', 0, '练气', '一层'],
-    ['练气二层', 100, '练气', '二层'],
-    ['练气三层', 200, '练气', '三层'],
-    ['练气四层', 300, '练气', '四层'],
-    ['练气五层', 400, '练气', '五层'],
-    ['练气六层', 500, '练气', '六层'],
-    ['练气七层', 600, '练气', '七层'],
-    ['练气八层', 700, '练气', '八层'],
-    ['练气九层', 800, '练气', '九层'],
-    ['筑基初期', 900, '筑基', '初期'],
-    ['筑基中期', 1600, '筑基', '中期'],
-    ['筑基后期', 2300, '筑基', '后期'],
-    ['金丹初期', 3000, '金丹', '初期'],
-    ['金丹中期', 4200, '金丹', '中期'],
-    ['金丹后期', 5400, '金丹', '后期'],
-    ['元婴初期', 6500, '元婴', '初期'],
-    ['元婴中期', 8200, '元婴', '中期'],
-    ['元婴后期', 9900, '元婴', '后期'],
-    ['化神初期', 11500, '化神', '初期'],
-    ['化神中期', 13500, '化神', '中期'],
-    ['化神后期', 15500, '化神', '后期'],
-    ['炼虚初期', 17500, '炼虚', '初期'],
-    ['炼虚中期', 19500, '炼虚', '中期'],
-    ['炼虚后期', 21500, '炼虚', '后期'],
-    ['合体初期', 23500, '合体', '初期'],
-    ['合体中期', 25200, '合体', '中期'],
-    ['合体后期', 26900, '合体', '后期'],
-    ['大乘初期', 28500, '大乘', '初期'],
-    ['大乘中期', 30000, '大乘', '中期'],
-    ['大乘后期', 31500, '大乘', '后期'],
-    ['渡劫', 33000, '渡劫', '渡劫'],
-    ['渡劫大圆满', 36500, '渡劫', '大圆满'],
+    ['练气二层', 130, '练气', '二层'],
+    ['练气三层', 260, '练气', '三层'],
+    ['练气四层', 390, '练气', '四层'],
+    ['练气五层', 520, '练气', '五层'],
+    ['练气六层', 650, '练气', '六层'],
+    ['练气七层', 780, '练气', '七层'],
+    ['练气八层', 910, '练气', '八层'],
+    ['练气九层', 1040, '练气', '九层'],
+    ['筑基初期', 1170, '筑基', '初期'],
+    ['筑基中期', 2080, '筑基', '中期'],
+    ['筑基后期', 2990, '筑基', '后期'],
+    ['金丹初期', 3900, '金丹', '初期'],
+    ['金丹中期', 5460, '金丹', '中期'],
+    ['金丹后期', 7020, '金丹', '后期'],
+    ['元婴初期', 8450, '元婴', '初期'],
+    ['元婴中期', 10660, '元婴', '中期'],
+    ['元婴后期', 12870, '元婴', '后期'],
+    ['化神初期', 14950, '化神', '初期'],
+    ['化神中期', 17550, '化神', '中期'],
+    ['化神后期', 20150, '化神', '后期'],
+    ['炼虚初期', 22750, '炼虚', '初期'],
+    ['炼虚中期', 25350, '炼虚', '中期'],
+    ['炼虚后期', 27950, '炼虚', '后期'],
+    ['合体初期', 30550, '合体', '初期'],
+    ['合体中期', 32760, '合体', '中期'],
+    ['合体后期', 34970, '合体', '后期'],
+    ['大乘初期', 37050, '大乘', '初期'],
+    ['大乘中期', 39000, '大乘', '中期'],
+    ['大乘后期', 40950, '大乘', '后期'],
+    ['渡劫', 42900, '渡劫', '渡劫'],
+    ['渡劫大圆满', 47450, '渡劫', '大圆满'],
 ];
 
 export const REALM_STEPS = REALM_DEFS.map(([name, at, group, stage], index) => ({

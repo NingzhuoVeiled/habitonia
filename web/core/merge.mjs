@@ -9,9 +9,14 @@
 
 import { parse } from './habit-log.mjs';
 import { parseDida } from './dida-log.mjs';
+import { parseFocus } from './focus-log.mjs';
 
 const K = (date, name) => `${date}\u0000${name}`;
 const DK = (e) => (e.id ? `id\u0000${e.id}` : K(e.date, e.name));
+const FK = (e) =>
+    e.id && e.type
+        ? `focus\u0000${e.type}\u0000${e.id}`
+        : K(e.date, e.name);
 
 function index(text) {
     const parsed = parse(text);
@@ -69,24 +74,24 @@ export function mergePlain(base, remote, local) {
     return local;
 }
 
-/* ── 滴答任务日志：按 task id 合并，同名任务不会互相覆盖 ── */
+/* ── 按 id 合并的日志：滴答任务 / 专注 ── */
 
-function didaIndex(text) {
-    const parsed = parseDida(text);
+function keyedIndex(text, parseFn, keyFn) {
+    const parsed = parseFn(text);
     const map = new Map();
     for (const e of parsed.entries) {
-        if (e.date) map.set(DK(e), e.raw);
+        if (e.date) map.set(keyFn(e), e.raw);
     }
     return { lines: parsed.lines, entries: parsed.entries, map };
 }
 
-export function mergeDida(base, remote, local) {
+function mergeKeyed(base, remote, local, parseFn, keyFn) {
     if (remote === base) return local;
     if (local === base) return remote;
 
-    const B = didaIndex(base);
-    const R = didaIndex(remote);
-    const L = didaIndex(local);
+    const B = keyedIndex(base, parseFn, keyFn);
+    const R = keyedIndex(remote, parseFn, keyFn);
+    const L = keyedIndex(local, parseFn, keyFn);
 
     const pick = (k) => {
         const l = L.map.get(k);
@@ -100,7 +105,7 @@ export function mergeDida(base, remote, local) {
 
     const lines = L.lines.slice();
     for (const e of L.entries) {
-        const v = pick(DK(e));
+        const v = pick(keyFn(e));
         if (v === undefined) lines[e.line] = null;
         else lines[e.line] = v;
     }
@@ -117,4 +122,12 @@ export function mergeDida(base, remote, local) {
     if (!text.endsWith('\n')) text += '\n';
     if (!text.endsWith('\n\n')) text += '\n';
     return `${text}${extra.join('\n')}\n`;
+}
+
+export function mergeDida(base, remote, local) {
+    return mergeKeyed(base, remote, local, parseDida, DK);
+}
+
+export function mergeFocus(base, remote, local) {
+    return mergeKeyed(base, remote, local, parseFocus, FK);
 }

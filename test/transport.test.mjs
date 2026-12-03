@@ -88,6 +88,33 @@ test('写文件：PUT、base64 内容、带上 sha', async () => {
     assert.equal(decodeBase64(body.content), '- [x] a\n');
 });
 
+test('Gitee 新建文件：没有 sha 时用 POST，token 放 body', async () => {
+    const fetchImpl = mockFetch(() => ({ status: 201, json: { content: { sha: 'g2' } } }));
+    const t = createTransport(cfgGitee, fetchImpl);
+    const res = await t.write('habit/2026-12.md', '- [x] a\n', null, 'habit: 2026-12-01');
+
+    assert.equal(res.sha, 'g2');
+    const { url, init } = fetchImpl.calls[0];
+    assert.equal(url, 'https://gitee.com/api/v5/repos/me/habit-and-workout/contents/habit/2026-12.md');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers.Authorization, undefined);
+    const body = JSON.parse(init.body);
+    assert.equal(body.sha, undefined);
+    assert.equal(body.access_token, 'gt_test');
+    assert.equal(body.branch, 'main');
+    assert.equal(decodeBase64(body.content), '- [x] a\n');
+});
+
+test('Gitee 更新文件：有 sha 时用 PUT', async () => {
+    const fetchImpl = mockFetch(() => ({ json: { content: { sha: 'g3' } } }));
+    const t = createTransport(cfgGitee, fetchImpl);
+    await t.write('habit/2026-12.md', 'x', 'g2', 'habit: 2026-12-02');
+
+    const { init } = fetchImpl.calls[0];
+    assert.equal(init.method, 'PUT');
+    assert.equal(JSON.parse(init.body).sha, 'g2');
+});
+
 test('冲突状态码标记成 conflict，供上层重试', async () => {
     const fetchImpl = mockFetch(() => ({ status: 409, json: {} }));
     const t = createTransport(cfgGithub, fetchImpl);

@@ -1,0 +1,77 @@
+/**
+ * releases.mjs — 版本号与更新记录。
+ *
+ * 发新版时：把新条目插到 RELEASES 最前面（version 用 1.1.0 / 1.2.0 这种），
+ * CURRENT_VERSION 永远取第一条。用户看过的版本记在 localStorage 里，
+ * 下一版版本号变了就会再弹一次更新窗口。
+ */
+
+export const RELEASES = [
+    {
+        version: '1.0.0',
+        date: '2026-12-04',
+        items: [
+            {
+                en: 'Wake-up and sleep check-in on the Habits page, with undo and early-rising habits.',
+                zh: '习惯页新增起床 / 睡觉打卡：误点可撤销，可绑定早起习惯自动勾选。',
+            },
+            {
+                en: 'A sleep chart at the top of Practice: bedtime above, wake-up below, the sleep band filled in, plus this month’s averages.',
+                zh: '修炼页顶部新增睡眠图：睡觉在上、起床在下，中间填充睡眠区间，并显示本月平均起床 / 睡觉 / 睡眠时长。',
+            },
+            {
+                en: 'Notes now open from the Habits header; the bottom Note tab is gone.',
+                zh: '笔记入口移到习惯页右上角，底部不再占一个 Tab。',
+            },
+            {
+                en: 'Workout history breaks into a new line when the weight changes, and chart tooltips show the day’s sets.',
+                zh: '健身历史在同一重量内合并、换重量换行；图表节点提示显示当天完整数据。',
+            },
+            {
+                en: 'Safer sync and data handling: storage-full warnings, delete undo, and friend API rate limits.',
+                zh: '同步与数据更稳：存储满提示、删除撤销、好友接口限流。',
+            },
+        ],
+    },
+    {
+        version: '0.9.0',
+        date: '2026-11-28',
+        items: [
+            {
+                en: 'Cultivation levels with realms and four dimensions.',
+                zh: '新增修为等级：境界与四维。',
+            },
+            {
+                en: 'Dida completed tasks and focus time on the Practice page.',
+                zh: '修炼页接入滴答已完成任务和专注时长。',
+            },
+            {
+                en: 'Friend cards: share a code and see each other’s realm and last 7 days.',
+                zh: '好友卡：好友码互看段位和最近 7 天。',
+            },
+            {
+                en: 'Weight and exercise charts with point tooltips.',
+                zh: '体重 / 动作折线图与节点提示。',
+            },
+        ],
+    },
+];
+
+export const CURRENT_VERSION = RELEASES[0].version;
+
+/** 按当前语言取一条更新说明 */
+export function releaseText(item, lang) {
+    return lang === 'zh' ? item.zh : item.en;
+}
+
+/**
+ * seen 之后的新版本（新 → 旧）。
+ * seen 为空（第一次打开）只返回最新一版；seen 已是最新返回空；
+ * seen 不在列表里（很久没更新 / 清理过缓存）返回全部。
+ */
+export function releasesSince(seen) {
+    if (!seen) return RELEASES.slice(0, 1);
+    const i = RELEASES.findIndex((r) => r.version === seen);
+    if (i < 0) return RELEASES.slice();
+    return RELEASES.slice(0, i);
+}

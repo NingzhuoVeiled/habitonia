@@ -47,10 +47,17 @@ export function mdToHtml(md) {
         t = t.replace(/(^|[^=])==([^\s=](?:[^=\n]*[^\s=])?)==/g, '$1<mark>$2</mark>');
         t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         t = t.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
-        t = t.replace(
-            /\[([^\]]+)\]\(([^)\s]+)\)/g,
-            '<a href="$2" rel="noopener">$1</a>',
-        );
+        t = t.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, text, href) => {
+            // 只允许 http(s) / mailto / 相对路径；javascript:、data: 这类
+            // 会在 App 源里执行，能读走 localStorage 里的 token，直接降级成纯文本
+            const raw = String(href).trim();
+            const scheme = raw.match(/^([a-z][a-z0-9+.-]*):/i);
+            if (scheme && !/^(https?|mailto)$/i.test(scheme[1])) return text;
+            const external = /^(https?:|\/\/)/i.test(raw);
+            return `<a href="${raw}" rel="noopener noreferrer"${
+                external ? ' target="_blank"' : ''
+            }>${text}</a>`;
+        });
         // 代码占位符换回来
         return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
     };

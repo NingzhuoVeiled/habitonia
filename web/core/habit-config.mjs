@@ -5,6 +5,8 @@
  * 不碰每天的日志行，也不依赖 DOM / 网络 / Obsidian。
  */
 
+import { DEFAULT_EARLY_TARGET, normalizeClock } from './clock.mjs';
+
 /** 移动数组元素；index 或目标越界时返回 null */
 export function moveItem(list, index, delta) {
     const next = Array.isArray(list) ? list.slice() : [];
@@ -115,6 +117,16 @@ export function updateHabit(habits, oldName, fields = {}) {
     }
     if (fields.weekendRest !== undefined) {
         next.weekendRest = fields.weekendRest ? 'on' : 'off';
+    }
+    if (fields.early !== undefined) {
+        if (fields.early) {
+            next.early = true;
+            next.earlyTarget =
+                normalizeClock(fields.earlyTarget) || DEFAULT_EARLY_TARGET;
+        } else {
+            delete next.early;
+            delete next.earlyTarget;
+        }
     }
     if (fields.soul !== undefined) {
         const soul = String(fields.soul).trim();

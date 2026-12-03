@@ -21,6 +21,27 @@
       <button class="datebtn" id="date" type="button" aria-label="Open stats"></button>
     </div>
     <div class="topactions">
+      <button class="iconbtn" id="addFriendTop" type="button" aria-label="Add friend" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9.5" cy="8" r="3.2"/>
+          <path d="M3.2 20c0-3.4 2.8-6.2 6.3-6.2 1.4 0 2.7.5 3.8 1.3"/>
+          <path d="M18 13.5v6M15 16.5h6"/>
+        </svg>
+      </button>
+      <button class="iconbtn" id="noteBtn" type="button" aria-label="Note" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 5.5l4 4"/>
+        </svg>
+      </button>
+      <button class="iconbtn" id="clockBtn" type="button" aria-label="Daily check-in" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8.5"/>
+          <path d="M12 7v5l3.2 2"/>
+        </svg>
+      </button>
       <button class="syncdot" id="syncdot" type="button" aria-label="Sync status"></button>
       <button class="iconbtn" id="openSettings" type="button" aria-label="Settings" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -31,6 +52,8 @@
       </button>
     </div>
   </header>
+
+  <div class="storagewarn" id="storageWarn" role="alert" hidden></div>
 
   <main id="view" aria-live="polite"></main>
 
@@ -49,13 +72,6 @@
       </svg>
       <span>Workout</span>
     </button>
-    <button class="tab" data-page="note" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-           stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 5.5l4 4"/>
-      </svg>
-      <span>Note</span>
-    </button>
     <button class="tab" data-page="practice" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
            stroke-linecap="round" stroke-linejoin="round">
@@ -71,10 +87,22 @@
       </svg>
       <span>Level</span>
     </button>
+    <button class="tab" data-page="friends" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+           stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="8" r="3.2"/>
+        <path d="M2.8 20c0-3.4 2.8-6.2 6.2-6.2s6.2 2.8 6.2 6.2"/>
+        <circle cx="17.2" cy="9" r="2.6"/>
+        <path d="M15.8 14.2c3 .2 5.4 2.5 5.4 5.4"/>
+      </svg>
+      <span>Friends</span>
+    </button>
   </nav>
 </div>
 
 <div id="overlay"></div>
+<div id="undo" class="undotoast" role="status" hidden></div>
+<div id="charttip" class="charttip" role="status" hidden></div>
 
 <script>
   // 开发期错误可见化：任何脚本错误直接显示在页面上，不用开控制台
