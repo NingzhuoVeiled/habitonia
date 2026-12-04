@@ -323,7 +323,8 @@ test('起床打卡记录时间，并自动勾选绑定的早起习惯', async ({
     await expect(row).toHaveClass(/\bon\b/);
     await expect(row.locator('.val')).toHaveText(/^\d{2}:\d{2}$/);
 
-    // 误点可以撤销：时间清掉，自动勾上的早起习惯也退回
+    // 误点可以撤销：左滑后点最左边的撤销，时间清掉，自动勾上的早起习惯也退回
+    await swipeClockLeft(page, 'wake');
     const undo = page.locator('[data-clock-undo="wake"]');
     await expect(undo).toBeVisible();
     await undo.click();

@@ -324,6 +324,15 @@ function clockRow(key, label, time, editing) {
     const kind = key === 'wake' ? 'sun' : 'moon';
     const actions = time
         ? `<div class="clockactions">
+             <button class="clockact undo" data-clock-undo="${key}" type="button"
+                     aria-label="${esc(tr('Undo'))}">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                 <polyline points="9 14 4 9 9 4"/>
+                 <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+               </svg>
+               <span>${esc(tr('Undo'))}</span>
+             </button>
              <button class="clockact edit" data-clock-edit="${key}" type="button"
                      aria-label="${esc(tr('Edit time'))}">
                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -353,18 +362,6 @@ function clockRow(key, label, time, editing) {
               <span class="clocklabel">${esc(tr(label))}</span>
               <b>${time ? esc(time) : esc(tr('Tap to record'))}</b>
             </button>
-            ${
-                time
-                    ? `<button class="clockundo" data-clock-undo="${key}" type="button"
-                               aria-label="${esc(tr('Undo'))}">
-                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                              stroke-linecap="round" stroke-linejoin="round">
-                           <polyline points="9 14 4 9 9 4"/>
-                           <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
-                         </svg>
-                       </button>`
-                    : ''
-            }
           </div>
         </div>
         ${editing === key ? editorHtml(key, time) : ''}
@@ -402,7 +399,7 @@ function clockSheetHtml(result = null, editing = null) {
           tr('Record the actual time; the wake-up time can check your early-rising habit.'),
       )}</div>
       <div class="sheet-sub">${esc(
-          tr('Swipe left on a recorded time to edit or delete it.'),
+          tr('Swipe left on a recorded time to undo, edit or delete it.'),
       )}</div>
       ${clockRow('wake', 'Wake-up time', times.wake, editing)}
       ${clockRow('sleep', 'Sleep time', times.sleep, editing)}
@@ -424,7 +421,6 @@ export function openClockSheet() {
     host.append(wrap);
 
     const sheet = wrap.querySelector('.clocksheet');
-    const SWIPE_W = 128;
 
     const closeSwipes = (except = null) => {
         for (const row of sheet.querySelectorAll('.clockswipe.open')) {
@@ -443,6 +439,7 @@ export function openClockSheet() {
 
             let startX = 0;
             let startY = 0;
+            let width = 168;
             let startOffset = 0;
             let offset = 0;
             let dragging = false;
@@ -452,9 +449,10 @@ export function openClockSheet() {
             fg.addEventListener('pointerdown', (ev) => {
                 if (ev.pointerType === 'mouse' && ev.button !== 0) return;
                 closeSwipes(row);
+                width = actions.getBoundingClientRect().width || 168;
                 startX = ev.clientX;
                 startY = ev.clientY;
-                startOffset = row.classList.contains('open') ? SWIPE_W : 0;
+                startOffset = row.classList.contains('open') ? width : 0;
                 offset = startOffset;
                 dragging = true;
                 moved = false;
@@ -477,11 +475,11 @@ export function openClockSheet() {
                     fg.setPointerCapture?.(ev.pointerId);
                 }
                 offset = Math.min(
-                    SWIPE_W,
+                    width,
                     Math.max(0, startOffset - mx),
                 );
                 actions.style.transform = `translateX(${
-                    100 - (offset / SWIPE_W) * 100
+                    100 - (offset / width) * 100
                 }%)`;
                 if (ev.cancelable) ev.preventDefault();
             });
@@ -492,7 +490,7 @@ export function openClockSheet() {
                 row.classList.remove('dragging');
                 actions.style.transform = '';
                 if (moved) {
-                    row.classList.toggle('open', offset > SWIPE_W / 2);
+                    row.classList.toggle('open', offset > width / 2);
                     suppress = true;
                     setTimeout(() => {
                         suppress = false;

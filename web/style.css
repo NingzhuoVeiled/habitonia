@@ -1832,7 +1832,7 @@ table.history td:last-child {
     position: absolute;
     inset: 0 0 0 auto;
     z-index: 2;
-    width: 128px;
+    width: clamp(144px, 42%, 168px);
     display: flex;
     transform: translateX(100%);
     transition: transform 0.2s ease;
@@ -1864,6 +1864,10 @@ table.history td:last-child {
     line-height: 1.15;
     text-align: center;
     cursor: pointer;
+}
+
+.clockact.undo {
+    background: #8e8e93;
 }
 
 .clockact.edit {
@@ -1953,40 +1957,6 @@ table.history td:last-child {
     text-align: left;
     cursor: pointer;
     font: inherit;
-}
-
-/* 误点撤销：在胶囊内部右侧，只有记录过时间才出现 */
-.clockundo {
-    position: relative;
-    z-index: 1;
-    flex: 0 0 auto;
-    align-self: center;
-    width: 46px;
-    height: 46px;
-    margin-right: 14px;
-    padding: 0;
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.4);
-    color: #5a3600;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-}
-
-.clockbig.moon .clockundo {
-    border-color: rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.14);
-    color: #eef2ff;
-}
-
-.clockundo svg {
-    width: 22px;
-    height: 22px;
-}
-
-.clockundo:active {
-    transform: scale(0.94);
 }
 
 /* 左滑「修改时间」展开的小编辑行 */
