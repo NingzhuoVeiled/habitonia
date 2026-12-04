@@ -3848,6 +3848,11 @@ table.history td:last-child {
     padding: 15px 16px 13px;
 }
 
+/* 睡眠图卡片没有分区标题，和下面的今日 XP 拉开与其他分区一致的距离 */
+.clockchartcard + .prhero {
+    margin-top: 22px;
+}
+
 .prhero-top {
     display: flex;
     align-items: center;

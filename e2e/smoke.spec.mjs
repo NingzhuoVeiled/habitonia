@@ -356,6 +356,12 @@ test('修炼页显示起床 / 睡觉月度图，节点带睡眠时长', async ({
     await expect(tip).toContainText('Dec 3 → Dec 4');
     await expect(tip).toContainText('23:40 → 07:12');
     await expect(tip).toContainText('Slept 7h 32m');
+
+    // 睡眠图和「今日获得 XP」两张卡片之间要有分区级间距
+    const gap = await page
+        .locator('.clockchartcard + .prhero')
+        .evaluate((el) => getComputedStyle(el).marginTop);
+    expect(gap).toBe('22px');
 });
 
 test('起床打卡记录时间，并自动勾选绑定的早起习惯', async ({ page }) => {
