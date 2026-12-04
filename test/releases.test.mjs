@@ -5,6 +5,7 @@ import {
     CURRENT_VERSION,
     GITEE_RELEASES_URL,
     RELEASES,
+    compareVersions,
     releaseDownloadUrl,
     releaseText,
     releasesSince,
@@ -61,4 +62,14 @@ test('releaseDownloadUrl：默认去 Gitee 发行版页，单条可覆盖', () =
         'https://example.com/v1',
     );
     assert.equal(releaseDownloadUrl(null), GITEE_RELEASES_URL);
+});
+
+test('compareVersions：按数字段比较，忽略 v 前缀和缺省段', () => {
+    assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
+    assert.equal(compareVersions('v1.0.1', '1.0.0'), 1);
+    assert.equal(compareVersions('1.0.0', '1.0.1'), -1);
+    assert.equal(compareVersions('1.10.0', '1.9.9'), 1);
+    assert.equal(compareVersions('2.0', '1.9.9'), 1);
+    assert.equal(compareVersions('1.0', '1.0.0'), 0);
+    assert.equal(compareVersions('', '0.0.0'), 0);
 });

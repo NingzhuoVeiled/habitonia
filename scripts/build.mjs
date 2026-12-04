@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CURRENT_VERSION, GITEE_RELEASES_URL, RELEASES } from '../web/core/releases.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'web');
@@ -65,8 +66,24 @@ async function main() {
     );
     await writeFile(appPath, app);
 
-    // 3. sw.js：清单按实际文件生成，缓存名带指纹
-    const files = (await walk(OUT)).filter((p) => p !== 'sw.js' && p !== '.nojekyll').sort();
+    // 3. version.json：已安装的 APK 启动时查线上最新版本；浏览器走 SW 自动更新，不用它
+    await writeFile(
+        join(OUT, 'version.json'),
+        `${JSON.stringify(
+            {
+                version: CURRENT_VERSION,
+                date: RELEASES[0].date,
+                download: GITEE_RELEASES_URL,
+            },
+            null,
+            2,
+        )}\n`,
+    );
+
+    // 4. sw.js：清单按实际文件生成，缓存名带指纹
+    const files = (await walk(OUT))
+        .filter((p) => p !== 'sw.js' && p !== '.nojekyll' && p !== 'version.json')
+        .sort();
     const hash = createHash('sha256');
     for (const p of files) hash.update(p).update(await readFile(join(OUT, p)));
     const version = hash.digest('hex').slice(0, 8);
@@ -85,7 +102,7 @@ async function main() {
     sw = sw.slice(0, start) + `const SHELL = [\n${list}\n` + sw.slice(end);
     await writeFile(swPath, sw);
 
-    // 4. GitHub Pages 别走 Jekyll
+    // 5. GitHub Pages 别走 Jekyll
     await writeFile(join(OUT, '.nojekyll'), '');
 
     console.log(`dist/  ${shell.length} 个文件  cache=habitonia-${version}`);

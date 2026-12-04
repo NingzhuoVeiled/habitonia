@@ -18,8 +18,6 @@ async function openApp(page) {
     const dismiss = page.locator('#releaseDismiss');
     await dismiss.waitFor({ state: 'visible', timeout: 8000 });
     await dismiss.click();
-    // 公告关掉后是去 Gitee 下载新版的窗口
-    await page.locator('#updateClose').click();
     await expect(
         page.getByRole('button', { name: /get up before 7:30/ }),
     ).toBeVisible();
@@ -54,30 +52,18 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     await expect(page.locator('.releasekicker')).toHaveText("What's new");
     await expect(page.locator('#releaseLang')).toContainText('中文');
 
-    // ×：这次关掉，下次打开还会出现；随后是去 Gitee 下载新版的窗口
+    // ×：这次关掉，下次打开还会出现
     await page.locator('#releaseClose').click();
     await expect(sheet).toHaveCount(0);
-    await expect(update).toBeVisible();
-    await expect(update).toContainText('v0.9.0');
-    await expect(update).toContainText('v1.0.0');
-    await expect(update).toContainText('Update version');
-    await expect(page.locator('#updateDownload')).toHaveAttribute(
-        'href',
-        'https://gitee.com/ningzhuo/habitonia/releases',
-    );
-    await page.locator('#updateClose').click();
+    // 浏览器 PWA 自动更新，不弹 APK 的下载窗
     await expect(update).toHaveCount(0);
-
     await page.reload();
     await expect(sheet).toBeVisible();
 
-    // 不再提示这个版本：记住当前版本；下载窗口照常跟在公告之后
+    // 不再提示这个版本：记住当前版本
     await page.locator('#releaseDismiss').click();
     await expect(sheet).toHaveCount(0);
-    await expect(update).toBeVisible();
-    await page.locator('#updateClose').click();
     await expect(update).toHaveCount(0);
-
     await page.reload();
     await expect(sheet).toHaveCount(0);
     await expect(update).toHaveCount(0);
@@ -104,13 +90,86 @@ test('更新弹窗默认跟随 App 语言设置', async ({ page }) => {
     await expect(page.locator('#releaseLang')).toContainText('English');
     await page.locator('#releaseDismiss').click();
     await expect(sheet).toHaveCount(0);
+    await expect(page.locator('.updatesheet')).toHaveCount(0);
+});
 
-    // 下载窗口跟随当前语言，不需要再切一次
+/** 模拟 Capacitor 原生壳，并把线上版本号 mock 掉 */
+async function openAsApk(page, versionInfo) {
+    await page.addInitScript(() => {
+        window.Capacitor = { isNativePlatform: () => true };
+    });
+    await page.route('https://habitonia.pages.dev/version.json*', (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(versionInfo),
+        }),
+    );
+    await page.goto('/web/');
+}
+
+test('APK 版本落后：公告关掉后弹 Gitee 下载窗', async ({ page }) => {
+    await openAsApk(page, {
+        version: '1.0.1',
+        date: '2026-12-10',
+        download: 'https://gitee.com/ningzhuo/habitonia/releases',
+    });
+
+    const sheet = page.locator('.releasesheet');
     const update = page.locator('.updatesheet');
+    await expect(sheet).toBeVisible();
+    // 公告还开着，下载窗等它关
+    await expect(update).toHaveCount(0);
+
+    await page.locator('#releaseDismiss').click();
+    await expect(sheet).toHaveCount(0);
     await expect(update).toBeVisible();
-    await expect(update.locator('#updateKicker')).toHaveText('发现新版本');
-    await expect(update).toContainText('更新版本');
-    await expect(update).toContainText('从 Gitee 下载');
+    await expect(update).toContainText('v1.0.0');
+    await expect(update).toContainText('v1.0.1');
+    await expect(update).toContainText('2026-12-10');
+    await expect(page.locator('#updateDownload')).toHaveAttribute(
+        'href',
+        'https://gitee.com/ningzhuo/habitonia/releases',
+    );
+
+    await page.locator('#updateClose').click();
+    await expect(update).toHaveCount(0);
+});
+
+test('APK 已是最新版本：不弹下载窗', async ({ page }) => {
+    let checked = false;
+    await page.addInitScript(() => {
+        window.Capacitor = { isNativePlatform: () => true };
+    });
+    await page.route('https://habitonia.pages.dev/version.json*', (route) => {
+        checked = true;
+        route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ version: '1.0.0' }),
+        });
+    });
+    await page.goto('/web/');
+    await page.locator('#releaseDismiss').click();
+    await expect.poll(() => checked).toBe(true);
+    await expect(page.locator('.updatesheet')).toHaveCount(0);
+});
+
+test('浏览器不查 APK 版本，也不弹下载窗', async ({ page }) => {
+    let checked = false;
+    await page.route('https://habitonia.pages.dev/version.json*', (route) => {
+        checked = true;
+        route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ version: '9.9.9' }),
+        });
+    });
+    await page.goto('/web/');
+    await page.locator('#releaseDismiss').click();
+    await page.waitForTimeout(300);
+    expect(checked).toBe(false);
+    await expect(page.locator('.updatesheet')).toHaveCount(0);
 });
 
 test('五个 Tab 都能打开，笔记从习惯页顶栏进入', async ({ page }) => {

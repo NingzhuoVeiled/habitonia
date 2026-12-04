@@ -24,8 +24,8 @@ export const RELEASES = [
                 zh: '设置里的连接改为「同步与备份」：托管商用 GitHub / Gitee 两个按钮切换，页尾内置两家各自的完整连接教程。',
             },
             {
-                en: 'After the release notes, a download card shows the version change and links straight to the Gitee release page.',
-                zh: '公告关掉之后会再弹一张下载卡：显示版本号变化，点胶囊按钮直达 Gitee 发行版页面下载。',
+                en: 'APK builds check for a newer release at launch; when behind, a download card links straight to the Gitee release page.',
+                zh: 'APK 启动时会检查线上新版本；版本落后就弹出下载卡，点胶囊按钮直达 Gitee 发行版页面下载。',
             },
             {
                 en: 'A state (mood) trend chart on each habit’s monthly page, following the month above it.',
@@ -74,8 +74,28 @@ export const CURRENT_VERSION = RELEASES[0].version;
 /** 下载入口：国内走 Gitee 的发行版页面；单条 release 可以覆盖 */
 export const GITEE_RELEASES_URL = 'https://gitee.com/ningzhuo/habitonia/releases';
 
+/** APK 启动时用它检查线上最新版本；构建时由 CURRENT_VERSION 生成 */
+export const LATEST_VERSION_URL = 'https://habitonia.pages.dev/version.json';
+
 export function releaseDownloadUrl(release) {
     return release?.download || GITEE_RELEASES_URL;
+}
+
+/** 数字版本比较：a 比 b 新返回 1，相同返回 0，更旧返回 -1 */
+export function compareVersions(a, b) {
+    const parse = (value) =>
+        String(value ?? '')
+            .replace(/^v/i, '')
+            .split('.')
+            .map((part) => parseInt(part, 10) || 0);
+    const left = parse(a);
+    const right = parse(b);
+    for (let i = 0; i < Math.max(left.length, right.length); i++) {
+        const x = left[i] ?? 0;
+        const y = right[i] ?? 0;
+        if (x !== y) return x > y ? 1 : -1;
+    }
+    return 0;
 }
 
 /** 按当前语言取一条更新说明 */

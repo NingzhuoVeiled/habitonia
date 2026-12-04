@@ -115,7 +115,7 @@ import {
 import { renderPractice } from './pages/practice.mjs';
 import { renderLevel, openXpLog } from './pages/level.mjs';
 import { renderAddFriend, renderFriends } from './pages/friends.mjs';
-import { maybeShowReleaseNotes } from './pages/releases.mjs';
+import { checkApkUpdate, maybeShowReleaseNotes } from './pages/releases.mjs';
 
 async function loadPreview() {
     const dev = await loadDev();
@@ -1395,6 +1395,7 @@ async function boot() {
     startFriendsPolling();
     await reload();
     maybeShowReleaseNotes();
+    checkApkUpdate();
     Promise.resolve(syncDidaAll())
         .then(() => schedulePublish(1500))
         .catch(() => {});

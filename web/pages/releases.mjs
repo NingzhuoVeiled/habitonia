@@ -6,7 +6,9 @@ import { esc } from '../core/markdown.mjs';
 import { translate } from '../core/i18n.mjs';
 import {
     CURRENT_VERSION,
+    LATEST_VERSION_URL,
     RELEASES,
+    compareVersions,
     releaseDownloadUrl,
     releaseText,
     releasesSince,
@@ -68,6 +70,10 @@ export function releaseHistorySection() {
 }
 
 let shownThisLoad = false;
+let releaseOpen = false;
+let apkChecked = false;
+let apkUpdate = null;
+let apkUpdateShown = false;
 
 /** 启动时调用：有没看过的新版本就弹一次 */
 export function maybeShowReleaseNotes() {
@@ -75,20 +81,64 @@ export function maybeShowReleaseNotes() {
     shownThisLoad = true;
     const seen = seenVersion();
     if (seen === CURRENT_VERSION) return;
-    openReleaseNotes({ seen, chainDownload: true });
+    openReleaseNotes({ seen });
 }
 
 /**
- * 公告关掉之后的第二个弹窗：版本号变化 + 去 Gitee 下载新版的胶囊按钮。
- * 只跟随启动时的公告出现，设置里回看版本记录不会触发。
+ * APK 专用：向线上要 version.json，比内置版本新就准备下载弹窗。
+ * 浏览器 PWA 每次打开都会自动更新，不弹这个。
  */
-function openUpdateDownload(release, lang = state.prefs.lang) {
+export async function checkApkUpdate() {
+    if (apkChecked) return;
+    apkChecked = true;
+    if (globalThis.Capacitor?.isNativePlatform?.() !== true) return;
+
+    const info = await fetchLatestVersion();
+    if (!info) return;
+    if (compareVersions(info.version, CURRENT_VERSION) <= 0) return;
+
+    apkUpdate = info;
+    // 公告还开着：等它关掉再弹，保持「公告之后」的顺序
+    if (!releaseOpen) showApkUpdate(state.prefs.lang);
+}
+
+/** 线上最新版本；4 秒超时或任何错误都当作没更新 */
+async function fetchLatestVersion() {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 4000);
+    try {
+        const res = await fetch(`${LATEST_VERSION_URL}?t=${Date.now()}`, {
+            cache: 'no-store',
+            signal: ctrl.signal,
+        });
+        if (!res.ok) return null;
+        const data = await res.json();
+        return data && typeof data.version === 'string' && data.version
+            ? data
+            : null;
+    } catch {
+        return null;
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function showApkUpdate(lang) {
+    if (!apkUpdate || apkUpdateShown) return;
+    // 时钟面板之类的浮层正开着就不硬顶掉，下次启动再说
+    if ($('overlay')?.childElementCount) return;
+    apkUpdateShown = true;
+    openUpdateDownload(apkUpdate, lang);
+}
+
+/** 版本落后提示：内置版本 → 线上最新版本 + Gitee 胶囊 */
+function openUpdateDownload(info, lang = state.prefs.lang) {
     const host = $('overlay');
     if (!host) return;
 
     const t = (text) => translate(lang, text);
-    const index = RELEASES.findIndex((r) => r.version === release.version);
-    const previous = index >= 0 ? RELEASES[index + 1] : null;
+    const from = CURRENT_VERSION;
+    const to = info.version;
 
     host.replaceChildren();
     const wrap = document.createElement('div');
@@ -102,21 +152,17 @@ function openUpdateDownload(release, lang = state.prefs.lang) {
                 t('New version'),
             )}</div>
             <div class="updateversions">
-              ${
-                  previous
-                      ? `<span class="updateold">v${esc(previous.version)}</span>
-                         <span class="updatearrow">→</span>`
-                      : ''
-              }
-              <b class="updatenew">v${esc(release.version)}</b>
+              <span class="updateold">v${esc(from)}</span>
+              <span class="updatearrow">→</span>
+              <b class="updatenew">v${esc(to)}</b>
             </div>
-            <div class="updatedate">${esc(release.date)}</div>
+            ${info.date ? `<div class="updatedate">${esc(info.date)}</div>` : ''}
           </div>
           <button class="frclose" id="updateClose" type="button"
                   aria-label="${esc(t('Close'))}">×</button>
         </div>
         <a class="updatepill" id="updateDownload"
-           href="${esc(releaseDownloadUrl(release))}"
+           href="${esc(releaseDownloadUrl(info))}"
            target="_blank" rel="noopener noreferrer">
           <span class="updateicon" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -128,7 +174,7 @@ function openUpdateDownload(release, lang = state.prefs.lang) {
             <b>${esc(t('Update version'))}</b>
             <i>${esc(t('Download from Gitee'))}</i>
           </span>
-          <span class="updatepillver">v${esc(release.version)}</span>
+          <span class="updatepillver">v${esc(to)}</span>
         </a>
       </div>`;
     host.append(wrap);
@@ -160,10 +206,7 @@ function openUpdateDownload(release, lang = state.prefs.lang) {
  * - × / 点背景：先关掉，下次打开还会出现
  * - 「不再提示这个版本」：记住当前版本，下一版再弹
  */
-export function openReleaseNotes({
-    seen = seenVersion(),
-    chainDownload = false,
-} = {}) {
+export function openReleaseNotes({ seen = seenVersion() } = {}) {
     const host = $('overlay');
     if (!host) return;
 
@@ -245,14 +288,13 @@ export function openReleaseNotes({
     const onKey = (ev) => {
         if (ev.key === 'Escape') close();
     };
-    let nextUpdate = chainDownload;
+    releaseOpen = true;
     const close = () => {
         document.removeEventListener('keydown', onKey);
         wrap.remove();
-        if (nextUpdate) {
-            nextUpdate = false;
-            openUpdateDownload(latest, lang);
-        }
+        releaseOpen = false;
+        // APK 版本落后时，公告之后接着弹下载窗
+        showApkUpdate(lang);
     };
     document.addEventListener('keydown', onKey);
 
