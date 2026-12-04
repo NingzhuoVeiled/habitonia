@@ -8,6 +8,20 @@
 
 export const RELEASES = [
     {
+        version: '1.1.0',
+        date: '2026-12-04',
+        items: [
+            {
+                en: 'Backfill has a Late night option: sleep after midnight is still counted on the previous day.',
+                zh: '补记新增「熬夜」选项：过了午夜才睡，时间仍算前一天。',
+            },
+            {
+                en: 'Chart tooltips shift toward the middle near the edges and are larger; sleep duration now sits on its own line.',
+                zh: '图表节点提示靠近左右边界时会往中间偏移，框和文字加大；睡眠时长单独显示在下方。',
+            },
+        ],
+    },
+    {
         version: '1.0.0',
         date: '2026-12-04',
         items: [
