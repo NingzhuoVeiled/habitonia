@@ -7,3 +7,7 @@ blob-report/
 .zcode/
 .DS_Store
 *.log
+
+# Android signing
+*.jks
+*.keystore

@@ -12,7 +12,23 @@ import {
     randomSecret,
 } from './core/friend-identity.mjs';
 
-export const FRIEND_API = '/api/friends';
+/**
+ * 网页里走同源相对路径；Capacitor 壳的页面在 https://localhost，
+ * 相对路径会打到本地 WebView 上，必须指向线上好友服务。
+ */
+const NATIVE_API = 'https://habitonia.pages.dev/api/friends';
+
+function inNativeShell() {
+    if (globalThis.Capacitor?.isNativePlatform?.()) return true;
+    return (
+        typeof location !== 'undefined' &&
+        location.protocol === 'https:' &&
+        (location.hostname === 'localhost' ||
+            location.hostname === '127.0.0.1')
+    );
+}
+
+export const FRIEND_API = inNativeShell() ? NATIVE_API : '/api/friends';
 export const ME_KEY = 'lift:friend:me';
 export const CACHE_KEY = 'lift:friend:cache';
 export const OUTBOX_KEY = 'lift:friend:outbox';

@@ -17,15 +17,46 @@ const HEADERS = {
     'cache-control': 'no-store',
 };
 
-function json(body, status = 200, extra = {}) {
-    return new Response(JSON.stringify(body), {
-        status,
-        headers: { ...HEADERS, ...extra },
-    });
+/**
+ * Capacitor 壳里的页面 origin 是 https://localhost（Android）或
+ * capacitor://localhost（iOS）。浏览器和线上页面不需要 CORS 头，
+ * 所以这里只对原生壳的 origin 放行。
+ */
+const NATIVE_ORIGINS = new Set([
+    'https://localhost',
+    'capacitor://localhost',
+    'http://localhost',
+]);
+
+function corsHeaders(request) {
+    const origin = request.headers.get('origin') ?? '';
+    if (!NATIVE_ORIGINS.has(origin)) return {};
+    return {
+        'access-control-allow-origin': origin,
+        'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'access-control-allow-headers': 'content-type, authorization',
+        'access-control-max-age': '86400',
+        vary: 'origin',
+    };
 }
 
 export async function onRequest(context) {
     const { request, env } = context;
+    const cors = corsHeaders(request);
+    const json = (body, status = 200, extra = {}) =>
+        new Response(JSON.stringify(body), {
+            status,
+            headers: { ...HEADERS, ...cors, ...extra },
+        });
+
+    // 预检不碰 D1，也不该被限流；直接回 204
+    if (request.method === 'OPTIONS') {
+        return new Response(null, {
+            status: 204,
+            headers: { ...HEADERS, ...cors },
+        });
+    }
+
     if (!env?.DB) {
         return json({ ok: false, error: 'D1 binding DB is not configured' }, 500);
     }

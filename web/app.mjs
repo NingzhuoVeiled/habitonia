@@ -36,6 +36,7 @@ import {
     setLang,
     tr,
     ensureVisibleTabPage,
+    firstVisibleTab,
     registerPage,
 } from './runtime.mjs';
 import {
@@ -156,6 +157,38 @@ async function loadLocalMode() {
         .finally(() => schedulePublish(1500));
 }
 
+/**
+ * 原生壳里没有浏览器下载：写到缓存目录，再调系统分享面板。
+ * 返回 'ok' | 'cancel' | 'failed' | false（false = 不是原生壳）。
+ */
+async function shareNativeBackup(text, filename) {
+    const cap = globalThis.Capacitor;
+    if (!cap?.isNativePlatform?.()) return false;
+    const plugins = cap.Plugins;
+    if (!plugins?.Filesystem || !plugins?.Share) return 'failed';
+    try {
+        await plugins.Filesystem.writeFile({
+            path: filename,
+            data: text,
+            directory: 'CACHE',
+            encoding: 'utf8',
+        });
+        const { uri } = await plugins.Filesystem.getUri({
+            path: filename,
+            directory: 'CACHE',
+        });
+        await plugins.Share.share({
+            title: 'Habitonia backup',
+            url: uri,
+        });
+        return 'ok';
+    } catch (error) {
+        return /cancel/i.test(String(error?.message || ''))
+            ? 'cancel'
+            : 'failed';
+    }
+}
+
 function downloadBackup(text, filename) {
     try {
         const blob = new Blob([text], { type: 'application/json' });
@@ -235,6 +268,18 @@ async function exportBackup() {
             2,
         );
         const filename = backupFileName(state.today);
+
+        const native = await shareNativeBackup(text, filename);
+        if (native === 'ok') {
+            flash(tr('Backup shared'));
+            return;
+        }
+        if (native === 'cancel') return;
+        if (native === 'failed') {
+            flash(tr('Backup failed'), true);
+            return;
+        }
+
         const file =
             typeof File === 'function'
                 ? new File([text], filename, { type: 'application/json' })
@@ -1347,6 +1392,67 @@ function bind() {
     });
 
     window.addEventListener('online', afterResume);
+
+    function closeTopOverlay() {
+        const host = document.getElementById('overlay');
+        if (!host || !host.childElementCount) return false;
+        const btn = host.querySelector(
+            '[id^="close"], [id$="Close"], [id$="close"], .frclose',
+        );
+        if (btn) {
+            btn.click();
+            return true;
+        }
+        // 没有关闭按钮的浮层（时钟面板等）点背板关
+        const backdrop = host.firstElementChild;
+        if (backdrop) {
+            backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        }
+        return true;
+    }
+
+    // Android 硬件返回键：浮层 → 详情页 → 第一个 Tab → 退出
+    const capApp = globalThis.Capacitor?.Plugins?.App;
+    if (capApp?.addListener) {
+        capApp.addListener('backButton', () => {
+            if (closeTopOverlay()) return;
+            if (state.connectOpen) {
+                state.connectOpen = false;
+                render();
+                return;
+            }
+            if (state.page === 'note') {
+                if (state.noteEditing) {
+                    state.noteEditing = false;
+                    saveNoteText();
+                }
+                setPage('habit');
+                return;
+            }
+            if (state.page === 'habit-stat') {
+                backToHabits();
+                return;
+            }
+            if (state.page === 'workout-stat') {
+                backToWorkout();
+                return;
+            }
+            if (state.page === 'stats') {
+                backToHabits();
+                return;
+            }
+            if (state.page === 'addfriend') {
+                setPage('friends');
+                return;
+            }
+            const first = firstVisibleTab();
+            if (state.page !== first) {
+                setPage(first);
+                return;
+            }
+            capApp.exitApp();
+        });
+    }
 
     window.addEventListener('hashchange', () => {
         const { page, name } = readHash();

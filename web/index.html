@@ -123,7 +123,11 @@
 </script>
 <script type="module" src="./app.mjs"></script>
 <script>
-  if ('serviceWorker' in navigator) {
+  // 原生壳里资源本来就是本地的，SW 只会多一层缓存、让发版更难
+  const nativeShell =
+    !!globalThis.Capacitor?.isNativePlatform?.() ||
+    (location.protocol === 'https:' && location.hostname === 'localhost');
+  if ('serviceWorker' in navigator && !nativeShell) {
     addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
