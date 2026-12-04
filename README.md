@@ -39,6 +39,7 @@
 - 只有点「不再提示这个版本」才会把当前版本记到本机 `lift:releaseSeen`；点 × 或背景只是本次关闭，下次打开还会弹。下一版版本号不同，会重新走一遍。
 - 公告关掉后会接着弹第二张「下载新版」卡片：上方是 `本机版本 → 线上最新版本`，下方的大胶囊按钮显示「更新版本」，点击跳到 `GITEE_RELEASES_URL`（`https://gitee.com/ningzhuo/habitonia/releases`）。单条 release 可以用 `download` 字段覆盖这个地址。
 - 这张下载卡只给 **Capacitor 原生壳（APK）** 用：启动时 `checkApkUpdate()` 会拉 `https://habitonia.pages.dev/version.json`（构建时由 `CURRENT_VERSION` 生成，含 `version` / `date` / `download`），比内置版本新才弹；浏览器 PWA 走 Service Worker 自动更新，不查也不弹。APK 已是最新版本时两个窗口都不出现。
+- 设置 → About → What's new 页面最上方另有一个常驻的「下载最新版本」按钮，任何平台都能手动跳到同一个 Gitee 发行版页面；不依赖版本检查。
 - 设置 → About → What's new 可以随时回看全部版本记录。
 
 ## 数据格式

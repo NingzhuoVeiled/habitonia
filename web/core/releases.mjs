@@ -24,8 +24,8 @@ export const RELEASES = [
                 zh: '设置里的连接改为「同步与备份」：托管商用 GitHub / Gitee 两个按钮切换，页尾内置两家各自的完整连接教程。',
             },
             {
-                en: 'APK builds check for a newer release at launch; when behind, a download card links straight to the Gitee release page.',
-                zh: 'APK 启动时会检查线上新版本；版本落后就弹出下载卡，点胶囊按钮直达 Gitee 发行版页面下载。',
+                en: 'APK builds check for a newer release at launch; when behind, a download card appears, and Settings → What\'s new has a manual download button for the latest version.',
+                zh: 'APK 启动时会检查线上新版本；版本落后就弹出下载卡，设置 → 关于 → 更新内容 里也有手动下载最新版本的按钮。',
             },
             {
                 en: 'A state (mood) trend chart on each habit’s monthly page, following the month above it.',

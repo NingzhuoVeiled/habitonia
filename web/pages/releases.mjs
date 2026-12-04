@@ -6,6 +6,7 @@ import { esc } from '../core/markdown.mjs';
 import { translate } from '../core/i18n.mjs';
 import {
     CURRENT_VERSION,
+    GITEE_RELEASES_URL,
     LATEST_VERSION_URL,
     RELEASES,
     compareVersions,
@@ -43,6 +44,25 @@ function itemsHtml(release, lang = state.prefs.lang) {
 /** 设置 → What's new 的正文（外层已有设置页标题和返回键） */
 export function releaseHistorySection() {
     return `
+      <div class="savebar" style="margin-top:0">
+        <a class="savebtn releaseget" id="releasesDownload"
+           href="${esc(GITEE_RELEASES_URL)}"
+           target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true">
+            <path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>
+          </svg>
+          ${esc(tr('Download the latest version'))}
+        </a>
+      </div>
+      <p class="hint" style="padding:8px 4px 18px">
+        ${esc(
+            tr(
+                'The latest APK is on the Gitee release page. Installing over the current app keeps your data.',
+            ),
+        )}
+      </p>
       <div class="card releasehistory">
         ${RELEASES.map(
             (r) => `

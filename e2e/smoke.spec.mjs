@@ -77,6 +77,18 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     const entry = page.locator('.releaseentry').first();
     await expect(entry).toContainText('v1.0.0');
     await expect(entry).toContainText('Current');
+
+    // 页面最上方是去 Gitee 装最新版的按钮，下面是更新历史
+    const download = page.locator('#releasesDownload');
+    await expect(download).toContainText('Download the latest version');
+    await expect(download).toHaveAttribute(
+        'href',
+        'https://gitee.com/ningzhuo/habitonia/releases',
+    );
+    await expect(download).toHaveAttribute('target', '_blank');
+    const buttonBox = await download.boundingBox();
+    const historyBox = await page.locator('.releasehistory').boundingBox();
+    expect(buttonBox.y).toBeLessThan(historyBox.y);
 });
 
 test('更新弹窗默认跟随 App 语言设置', async ({ page }) => {

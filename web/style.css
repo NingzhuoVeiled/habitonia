@@ -2448,6 +2448,21 @@ table.history td:last-child {
     padding: 4px 16px;
 }
 
+/* What's new 底部的下载入口：整行按钮 */
+.releaseget {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+}
+
+.releaseget svg {
+    width: 17px;
+    height: 17px;
+}
+
 .releaseentry {
     padding: 14px 0;
 }

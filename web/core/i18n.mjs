@@ -206,6 +206,9 @@ export const ZH = {
     'New version': '发现新版本',
     'Update version': '更新版本',
     'Download from Gitee': '从 Gitee 下载',
+    'Download the latest version': '下载最新版本',
+    'The latest APK is on the Gitee release page. Installing over the current app keeps your data.':
+        '最新 APK 在 Gitee 发行版页面；下载后覆盖安装即可，数据不会丢。',
     'Current': '当前',
     "Don't show this version again": '不再提示这个版本',
     'Switch to Chinese': '切换到中文',
