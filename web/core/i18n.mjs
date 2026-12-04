@@ -542,10 +542,11 @@ export const ZH = {
         '记录实际时间；起床打卡会自动勾选不晚于目标时间的早起习惯。',
     'Sleep time recorded': '已记录睡觉时间',
     'Checked {names} for you': '已自动勾选：{names}',
-    'Later than {target} — {names} not checked': '晚于 {target}，未自动勾选：{names}',
+    'Later than {target} — {names} marked not done':
+        '晚于 {target}，已标记未完成：{names}',
     'Time recorded': '时间已记录',
     '{label} undone': '已撤销：{label}',
-    'Also unchecked {names}': '同时取消勾选：{names}',
+    'Also restored {names}': '同时恢复：{names}',
     'Edit time': '修改时间',
     'Delete this record': '删除本次记录',
     'New time': '新的时间',

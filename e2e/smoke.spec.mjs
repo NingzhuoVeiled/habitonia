@@ -343,6 +343,34 @@ test('起床打卡记录时间，并自动勾选绑定的早起习惯', async ({
     await page.locator('#clockClose').click();
 });
 
+test('晚于目标时间自动标记未完成，撤销可恢复', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-04T08:00:00') });
+    await openApp(page);
+
+    // 早起目标设成 00:00，08:00 打卡必定晚于目标
+    await page.locator('#openSettings').click();
+    await page.getByRole('button', { name: /Habits 5 habits/ }).click();
+    await page.locator('[data-habit="get up before 7:30"]').click();
+    await page.locator('#ehEarly').check();
+    await page.locator('#ehEarlyTarget').fill('00:00');
+    await page.locator('#saveHabitEdit').click();
+
+    // 关闭设置，回 Habits 页打卡
+    await page.locator('#openSettings').click();
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="wake"]').click();
+
+    const row = page.locator('.row[data-name="get up before 7:30"]');
+    await expect(row).toHaveClass(/missed/);
+    await expect(page.locator('.clockmsg')).toContainText('marked not done');
+
+    // 撤销后回到打卡前的状态
+    await swipeClockLeft(page, 'wake');
+    await page.locator('[data-clock-undo="wake"]').click();
+    await expect(row).not.toHaveClass(/missed/);
+    await expect(page.locator('.clockmsg')).toContainText('restored');
+});
+
 test('打卡胶囊左滑：改时间 / 删除记录', async ({ page }) => {
     await openApp(page);
     await page.locator('#clockBtn').click();

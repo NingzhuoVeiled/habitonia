@@ -12,8 +12,8 @@ export const RELEASES = [
         date: '2026-12-04',
         items: [
             {
-                en: 'Wake-up and sleep check-in on the Habits page, with swipe-to-undo/edit/delete, a 7-day backfill editor, and early-rising habits.',
-                zh: '习惯页新增起床 / 睡觉打卡：左滑可撤销、改时间或删除，左上角可补记最近 7 天，可绑定早起习惯自动勾选。',
+                en: 'Wake-up and sleep check-in on the Habits page, with swipe-to-undo/edit/delete, a 7-day backfill editor, and early-rising habits that auto-check on time or mark not done when late.',
+                zh: '习惯页新增起床 / 睡觉打卡：左滑可撤销、改时间或删除，左上角可补记最近 7 天；早起习惯准时自动勾选，晚了自动标记未完成。',
             },
             {
                 en: 'A sleep chart at the top of Practice: bedtime above, wake-up below, the sleep band filled in, plus this month’s averages.',

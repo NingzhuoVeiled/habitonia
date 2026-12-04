@@ -4,11 +4,13 @@
  * 时间写到 habit 月文件的一行：
  *   - [x] clock [wake:: 07:12] [sleep:: 23:40] [date:: 2026-12-04]
  *
- * 起床打卡会顺带检查绑定为"早起习惯"的习惯：不晚于目标时间就自动勾选。
+ * 起床打卡会顺带检查绑定为"早起习惯"的习惯：
+ * 不晚于目标时间自动勾选完成，晚于目标时间自动标记未完成。
  */
 
 import { parse, ensureDay, setEntry, findEntry } from '../core/habit-log.mjs';
 import { esc } from '../core/markdown.mjs';
+import { isRestDay } from '../core/habit-config.mjs';
 import {
     CLOCK_NAME,
     clockOf,
@@ -20,6 +22,7 @@ import {
     state,
     $,
     tr,
+    entryOf,
     isChecked,
     refreshDerived,
     renderStatus,
@@ -29,28 +32,47 @@ import {
 import { renderHabits } from './habits.mjs';
 import { schedulePublish } from '../friends-runtime.mjs';
 
-/** 今天由起床打卡自动勾上的习惯名；撤销起床时间时只退这些，原本就勾着的不动 */
+/** 今天由起床打卡自动改过的习惯状态；撤销起床时间时恢复 */
 const AUTO_KEY = 'lift:clockAuto';
 
-function autoCheckedOf(date) {
+const statusOf = (x) => ({
+    checked: !!x?.checked,
+    skipped: !!x?.skipped,
+});
+
+function autoStatesOf(date) {
     try {
         const saved = JSON.parse(localStorage.getItem(AUTO_KEY) || 'null');
-        if (saved?.date === date && Array.isArray(saved.names)) {
-            return new Set(saved.names.filter((n) => typeof n === 'string'));
+        if (saved?.date !== date) return [];
+        if (Array.isArray(saved.states)) {
+            return saved.states
+                .filter((s) => s && typeof s.name === 'string')
+                .map((s) => ({
+                    name: s.name,
+                    before: statusOf(s.before),
+                    applied: statusOf(s.applied),
+                }));
+        }
+        // 旧版本只存了自动勾选的名字
+        if (Array.isArray(saved.names)) {
+            return saved.names
+                .filter((n) => typeof n === 'string')
+                .map((name) => ({
+                    name,
+                    before: { checked: false, skipped: false },
+                    applied: { checked: true, skipped: false },
+                }));
         }
     } catch {
         /* 坏数据当没有 */
     }
-    return new Set();
+    return [];
 }
 
-function saveAutoChecked(date, names) {
+function saveAutoStates(date, states) {
     try {
-        if (names.size) {
-            localStorage.setItem(
-                AUTO_KEY,
-                JSON.stringify({ date, names: [...names] }),
-            );
+        if (states.length) {
+            localStorage.setItem(AUTO_KEY, JSON.stringify({ date, states }));
         } else {
             localStorage.removeItem(AUTO_KEY);
         }
@@ -59,11 +81,15 @@ function saveAutoChecked(date, names) {
     }
 }
 
-function rememberAutoChecked(date, names) {
-    if (!names.length) return;
-    const set = autoCheckedOf(date);
-    for (const name of names) set.add(name);
-    saveAutoChecked(date, set);
+function rememberAutoStates(date, entries) {
+    if (!entries.length) return;
+    const states = autoStatesOf(date);
+    for (const entry of entries) {
+        const found = states.find((s) => s.name === entry.name);
+        if (found) found.applied = entry.applied;
+        else states.push(entry);
+    }
+    saveAutoStates(date, states);
 }
 
 export function clockEntry(date = state.today) {
@@ -75,8 +101,12 @@ export function clockTimes(date = state.today) {
     return clockOf(clockEntry(date));
 }
 
-/** 把某个习惯今天那一行勾成 checked（不碰 mood / note / time） */
-function setHabitChecked(habit, checked) {
+function habitStatus(habit) {
+    return statusOf(entryOf(habit, state.today));
+}
+
+/** 把某个习惯今天那一行改成完成 / 未完成（不碰 mood / note / time） */
+function setHabitStatus(habit, { checked, skipped }) {
     const month = state.today.slice(0, 7);
     const path = `habit/${month}.md`;
 
@@ -91,12 +121,15 @@ function setHabitChecked(habit, checked) {
         if (target) break;
     }
     if (!target) return false;
+    if (target.checked === checked && target.skipped === skipped) {
+        return false;
+    }
 
     text = setEntry(text, {
         date: state.today,
         name: target.name,
         checked,
-        skip: false,
+        skip: skipped,
     });
     state.months[month] = text;
     state.repo.set(path, text);
@@ -130,15 +163,42 @@ export function recordClock(key, value) {
 
     let decision = { checked: [], late: [] };
     if (key === 'wake') {
-        decision = earlyDecision(state.habits, time);
-        const newly = [];
+        const raw = earlyDecision(state.habits, time);
+        // 周末休息的早起习惯不因为晚起被打上"未完成"
+        const late = raw.late.filter(({ name }) => {
+            const habit = state.habits.find((h) => h.name === name);
+            return !!habit && !isRestDay(habit, state.today);
+        });
+        decision = { checked: raw.checked, late };
+
+        const changed = [];
         for (const name of decision.checked) {
             const habit = state.habits.find((h) => h.name === name);
             // 已经勾着的就别再动，撤销时也不该把它取消
             if (!habit || isChecked(habit)) continue;
-            if (setHabitChecked(habit, true)) newly.push(name);
+            const before = habitStatus(habit);
+            if (setHabitStatus(habit, { checked: true, skipped: false })) {
+                changed.push({
+                    name,
+                    before,
+                    applied: { checked: true, skipped: false },
+                });
+            }
         }
-        rememberAutoChecked(state.today, newly);
+        for (const { name } of decision.late) {
+            const habit = state.habits.find((h) => h.name === name);
+            if (!habit) continue;
+            const before = habitStatus(habit);
+            if (!before.checked && before.skipped) continue; // 已经是未完成
+            if (setHabitStatus(habit, { checked: false, skipped: true })) {
+                changed.push({
+                    name,
+                    before,
+                    applied: { checked: false, skipped: true },
+                });
+            }
+        }
+        rememberAutoStates(state.today, changed);
     }
 
     refreshDerived();
@@ -171,7 +231,7 @@ function dropClockLine(text, date = state.today) {
 
 /**
  * 撤销某个时间（误点用）：清掉 wake / sleep。
- * 撤销起床时间时，把这次打卡自动勾上的早起习惯也退回勾选前的状态；
+ * 撤销起床时间时，把这次打卡自动改成完成 / 未完成的早起习惯恢复原状；
  * 两个时间都清空后，整行 clock 一起删掉。
  */
 export function undoClock(key) {
@@ -196,16 +256,26 @@ export function undoClock(key) {
     state.months[month] = text;
     state.repo.set(path, text);
 
-    const unchecked = [];
+    const restored = [];
     if (key === 'wake') {
-        const names = autoCheckedOf(state.today);
-        if (names.size) {
-            for (const name of names) {
-                const habit = state.habits.find((h) => h.name === name);
-                if (!habit || !isChecked(habit)) continue;
-                if (setHabitChecked(habit, false)) unchecked.push(name);
+        const states = autoStatesOf(state.today);
+        if (states.length) {
+            for (const record of states) {
+                const habit = state.habits.find((h) => h.name === record.name);
+                if (!habit) continue;
+                const now = habitStatus(habit);
+                // 用户自己又改过状态的话，不要覆盖他的改动
+                if (
+                    now.checked !== record.applied.checked ||
+                    now.skipped !== record.applied.skipped
+                ) {
+                    continue;
+                }
+                if (setHabitStatus(habit, record.before)) {
+                    restored.push(record.name);
+                }
             }
-            saveAutoChecked(state.today, new Set());
+            saveAutoStates(state.today, []);
         }
     }
 
@@ -213,7 +283,7 @@ export function undoClock(key) {
     renderHabits();
     renderStatus();
     schedulePublish();
-    return { undo: key, unchecked };
+    return { undo: key, restored };
 }
 
 /**
@@ -268,10 +338,10 @@ function resultText(result) {
     if (result.undo) {
         const label = result.undo === 'sleep' ? tr('Sleep time') : tr('Wake-up time');
         const parts = [tr('{label} undone', { label })];
-        if (result.unchecked?.length) {
+        if (result.restored?.length) {
             parts.push(
-                tr('Also unchecked {names}', {
-                    names: result.unchecked.join('、'),
+                tr('Also restored {names}', {
+                    names: result.restored.join('、'),
                 }),
             );
         }
@@ -288,7 +358,7 @@ function resultText(result) {
     }
     if (result.late.length) {
         parts.push(
-            tr('Later than {target} — {names} not checked', {
+            tr('Later than {target} — {names} marked not done', {
                 target: result.late[0].target,
                 names: result.late.map((x) => x.name).join('、'),
             }),
