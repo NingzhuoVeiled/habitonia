@@ -1998,6 +1998,143 @@ table.history td:last-child {
     display: none;
 }
 
+/* 左上角补记入口 + 最近 7 天编辑 */
+.clocktopline {
+    display: flex;
+    margin-bottom: 2px;
+}
+
+.clockbackfill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--sep);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.clockbackfill svg {
+    width: 14px;
+    height: 14px;
+}
+
+.clockbackfill:active {
+    background: var(--sep);
+}
+
+.clockbfheadbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+
+.clockbfheadbar .backbtn {
+    width: 32px;
+    height: 32px;
+    margin-left: -6px;
+}
+
+/* 补记视图：头和保存按钮固定，中间 7 天列表单独滚动 */
+.clocksheet.backfilling {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.clocksheet.backfilling .clockbflist {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.clocksheet.backfilling .sheet-actions {
+    flex: 0 0 auto;
+    margin-top: 10px;
+}
+
+.clockbflist {
+    margin-top: 10px;
+}
+
+.clockbfrow {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--sep);
+}
+
+.clockbfrow:last-child {
+    border-bottom: 0;
+}
+
+.clockbfrowhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.clockbfdate {
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.clockbfdel {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.clockbfdel svg {
+    width: 17px;
+    height: 17px;
+}
+
+.clockbfdel:active {
+    background: var(--sep);
+}
+
+.clockbffields {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.clockbffield {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.clockbffield input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 6px 8px;
+}
+
 .clocklabel {
     font-size: 13px;
     font-weight: 600;

@@ -264,7 +264,7 @@ export function saveClockDay(date, { wake = '', sleep = '' } = {}) {
 }
 
 function resultText(result) {
-    if (result.savedDate) return tr('Yesterday saved');
+    if (result.savedDate) return tr('Backfill saved');
     if (result.undo) {
         const label = result.undo === 'sleep' ? tr('Sleep time') : tr('Wake-up time');
         const parts = [tr('{label} undone', { label })];
@@ -385,6 +385,65 @@ function editorHtml(key, time) {
       </div>`;
 }
 
+/** 补记：最近 7 天（不含今天） */
+function backfillDates() {
+    const out = [];
+    for (let i = 1; i <= 7; i++) out.push(shiftDate(state.today, -i));
+    return out;
+}
+
+function backfillHtml(message = '') {
+    const rows = backfillDates()
+        .map((date) => {
+            const t = clockTimes(date);
+            return `
+              <div class="clockbfrow" data-back-date="${date}">
+                <div class="clockbfrowhead">
+                  <span class="clockbfdate">${esc(topDate(date))}</span>
+                  <button class="clockbfdel" data-back-delete="${date}" type="button"
+                          aria-label="${esc(tr("Delete this day's check-in"))}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+                    </svg>
+                  </button>
+                </div>
+                <div class="clockbffields">
+                  <label class="clockbffield">
+                    <span>${esc(tr('Wake-up time'))}</span>
+                    <input type="time" data-back-wake="${date}" value="${esc(t.wake)}">
+                  </label>
+                  <label class="clockbffield">
+                    <span>${esc(tr('Sleep time'))}</span>
+                    <input type="time" data-back-sleep="${date}" value="${esc(t.sleep)}">
+                  </label>
+                </div>
+              </div>`;
+        })
+        .join('');
+
+    return `
+      <div class="clockbfheadbar">
+        <button class="backbtn" id="clockBack" type="button"
+                aria-label="${esc(tr('Back'))}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>
+        </button>
+        <span class="sheet-title">${esc(tr('Backfill'))}</span>
+      </div>
+      <div class="sheet-sub">${esc(
+          tr('Fill in or clear wake / sleep times for the last 7 days.'),
+      )}</div>
+      ${message ? `<p class="clockmsg">${esc(message)}</p>` : ''}
+      <div class="clockbflist">${rows}</div>
+      <div class="sheet-actions">
+        <button class="savebtn" id="clockBackSave" type="button">${esc(tr('Save'))}</button>
+        <button class="editbtn muted" id="clockBackCancel" type="button">${esc(
+            tr('Cancel'),
+        )}</button>
+      </div>`;
+}
+
 function clockSheetHtml(result = null, editing = null) {
     const times = clockTimes();
     const message = result
@@ -394,6 +453,16 @@ function clockSheetHtml(result = null, editing = null) {
         : '';
 
     return `
+      <div class="clocktopline">
+        <button class="clockbackfill" id="clockBackfill" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="3"/>
+            <path d="M8 3v4M16 3v4M3 10h18M12 13v6M9 16h6"/>
+          </svg>
+          <span>${esc(tr('Backfill'))}</span>
+        </button>
+      </div>
       <div class="sheet-title">${esc(tr('Daily check-in'))}</div>
       <div class="sheet-sub">${esc(
           tr('Record the actual time; the wake-up time can check your early-rising habit.'),
@@ -527,6 +596,7 @@ export function openClockSheet() {
     };
 
     const paint = (result, editing = null) => {
+        sheet.classList.remove('backfilling');
         sheet.innerHTML = clockSheetHtml(result, editing);
         bindSwipes();
         if (editing) {
@@ -537,6 +607,34 @@ export function openClockSheet() {
         }
     };
 
+    const paintBackfill = (message = '') => {
+        sheet.classList.add('backfilling');
+        sheet.innerHTML = backfillHtml(message);
+    };
+
+    const saveBackfill = () => {
+        let changed = false;
+        for (const row of sheet.querySelectorAll(
+            '.clockbfrow[data-back-date]',
+        )) {
+            const date = row.dataset.backDate;
+            const wake = row.querySelector('[data-back-wake]')?.value ?? '';
+            const sleep =
+                row.querySelector('[data-back-sleep]')?.value ?? '';
+            const now = clockTimes(date);
+            if (wake === now.wake && sleep === now.sleep) continue;
+            if (
+                (wake && !normalizeClock(wake)) ||
+                (sleep && !normalizeClock(sleep))
+            ) {
+                paintBackfill(tr('Enter a valid time'));
+                return;
+            }
+            if (saveClockDay(date, { wake, sleep })) changed = true;
+        }
+        paint(changed ? { savedDate: 'backfill' } : null);
+    };
+
     bindSwipes();
 
     wrap.addEventListener('click', (ev) => {
@@ -544,6 +642,37 @@ export function openClockSheet() {
 
         if (ev.target === wrap || ev.target.closest('#clockClose')) {
             wrap.remove();
+            return;
+        }
+
+        if (ev.target.closest('#clockBackfill')) {
+            paintBackfill();
+            return;
+        }
+
+        if (
+            ev.target.closest('#clockBack') ||
+            ev.target.closest('#clockBackCancel')
+        ) {
+            paint();
+            return;
+        }
+
+        if (ev.target.closest('#clockBackSave')) {
+            saveBackfill();
+            return;
+        }
+
+        const delDay = ev.target.closest('[data-back-delete]');
+        if (delDay) {
+            const date = delDay.dataset.backDelete;
+            const now = clockTimes(date);
+            if (!now.wake && !now.sleep) return;
+            if (!window.confirm(tr("Delete this day's check-in?"))) return;
+            saveClockDay(date, { wake: '', sleep: '' });
+            paintBackfill(
+                tr('Deleted {date}', { date: topDate(date) }),
+            );
             return;
         }
 

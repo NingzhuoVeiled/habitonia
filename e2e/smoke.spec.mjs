@@ -1,10 +1,15 @@
 import { test, expect } from '@playwright/test';
 
 /** 和 App 一样用本地日期，避免跨时区对不上 */
-function todayISO() {
+function dayISO(delta = 0) {
     const d = new Date();
+    d.setDate(d.getDate() + delta);
     const p = (n) => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function todayISO() {
+    return dayISO(0);
 }
 
 async function openApp(page) {
@@ -368,4 +373,49 @@ test('打卡胶囊左滑：改时间 / 删除记录', async ({ page }) => {
     await expect(
         page.locator('.clockswipe[data-clock-swipe="wake"] .clockactions'),
     ).toHaveCount(0);
+});
+
+test('补记：编辑 / 删除最近一天的起床睡觉', async ({ page }) => {
+    await openApp(page);
+    await page.locator('#clockBtn').click();
+    await page.locator('#clockBackfill').click();
+
+    const yesterday = dayISO(-1);
+    await expect(page.locator('.clockbfrow')).toHaveCount(7);
+    const row = page.locator(`.clockbfrow[data-back-date="${yesterday}"]`);
+    await expect(row).toHaveCount(1);
+
+    // 填入并保存
+    await row.locator('[data-back-wake]').fill('07:10');
+    await row.locator('[data-back-sleep]').fill('23:30');
+    await page.locator('#clockBackSave').click();
+    await expect(page.locator('.clockmsg')).toContainText('Backfill saved');
+
+    // 再打开补记，值已写回
+    await page.locator('#clockBackfill').click();
+    await expect(
+        page.locator(
+            `.clockbfrow[data-back-date="${yesterday}"] [data-back-wake]`,
+        ),
+    ).toHaveValue('07:10');
+    await expect(
+        page.locator(
+            `.clockbfrow[data-back-date="${yesterday}"] [data-back-sleep]`,
+        ),
+    ).toHaveValue('23:30');
+
+    // 删除这一天
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.locator(`[data-back-delete="${yesterday}"]`).click();
+    await expect(page.locator('.clockmsg')).toContainText('Deleted');
+    await expect(
+        page.locator(
+            `.clockbfrow[data-back-date="${yesterday}"] [data-back-wake]`,
+        ),
+    ).toHaveValue('');
+    await expect(
+        page.locator(
+            `.clockbfrow[data-back-date="${yesterday}"] [data-back-sleep]`,
+        ),
+    ).toHaveValue('');
 });

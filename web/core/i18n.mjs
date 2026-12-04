@@ -551,6 +551,13 @@ export const ZH = {
     'Enter a valid time': '请输入有效时间',
     'Swipe left on a recorded time to undo, edit or delete it.':
         '记录后向左滑，可以撤销、修改时间或删除这次记录。',
+    Backfill: '补记',
+    'Fill in or clear wake / sleep times for the last 7 days.':
+        '补记最近 7 天的起床 / 睡觉时间；留空保存会清掉该项。',
+    "Delete this day's check-in": '删除这一天的打卡记录',
+    "Delete this day's check-in?": '删除这一天的打卡记录？',
+    'Deleted {date}': '已删除：{date}',
+    'Backfill saved': '补记已保存',
     'Sleep & wake-up': '睡眠与起床',
     'Slept {duration}': '睡了 {duration}',
     'Avg wake-up': '平均起床',
