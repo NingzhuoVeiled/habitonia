@@ -13,6 +13,7 @@ import {
     CLOCK_NAME,
     clockOf,
     earlyDecision,
+    normalizeClock,
     nowClock,
 } from '../core/clock.mjs';
 import {
@@ -22,6 +23,8 @@ import {
     isChecked,
     refreshDerived,
     renderStatus,
+    shiftDate,
+    topDate,
 } from '../runtime.mjs';
 import { renderHabits } from './habits.mjs';
 import { schedulePublish } from '../friends-runtime.mjs';
@@ -101,12 +104,13 @@ function setHabitChecked(habit, checked) {
 }
 
 /**
- * 记录当前时间（起床 / 睡觉）。
+ * 记录时间（起床 / 睡觉）。value 省略 = 当前时间；传入非法值返回 null。
  * 起床时间会按 earlyDecision 自动勾选早起习惯。
  */
-export function recordClock(key) {
+export function recordClock(key, value) {
     if (key !== 'wake' && key !== 'sleep') return null;
-    const time = nowClock();
+    const time = value === undefined ? nowClock() : normalizeClock(value);
+    if (!time) return null;
 
     const month = state.today.slice(0, 7);
     const path = `habit/${month}.md`;
@@ -144,10 +148,10 @@ export function recordClock(key) {
     return { key, time, ...decision };
 }
 
-/** 删掉当天那行 clock 留下的空行也顺手收掉 */
-function dropClockLine(text) {
+/** 删掉某天那行 clock 留下的空行也顺手收掉 */
+function dropClockLine(text, date = state.today) {
     const parsed = parse(text);
-    const entry = findEntry(parsed, state.today, CLOCK_NAME);
+    const entry = findEntry(parsed, date, CLOCK_NAME);
     if (!entry) return text;
     const lines = parsed.lines.slice();
     lines.splice(entry.line, 1);
@@ -212,7 +216,55 @@ export function undoClock(key) {
     return { undo: key, unchecked };
 }
 
+/**
+ * 补记某一天（昨天）的起床 / 睡觉时间。
+ * 空字符串表示清掉这一项；两项都空时整行 clock 一起删掉。
+ * 补记不会回头自动勾选早起习惯，避免改动已经过去的历史。
+ */
+export function saveClockDay(date, { wake = '', sleep = '' } = {}) {
+    const month = date.slice(0, 7);
+    const path = `habit/${month}.md`;
+    const w = wake ? normalizeClock(wake) : '';
+    const s = sleep ? normalizeClock(sleep) : '';
+    if ((wake && !w) || (sleep && !s)) return null;
+
+    let text = state.months[month] ?? '';
+    const had = findEntry(parse(text), date, CLOCK_NAME);
+    if (!had && !w && !s) return { date, wake: '', sleep: '' };
+
+    if (!had) {
+        text = ensureDay(text, { date, habits: [{ name: CLOCK_NAME }] });
+    }
+    text = setEntry(text, {
+        date,
+        name: CLOCK_NAME,
+        checked: true,
+        valueKey: 'wake',
+        value: w || null,
+    });
+    text = setEntry(text, {
+        date,
+        name: CLOCK_NAME,
+        checked: true,
+        valueKey: 'sleep',
+        value: s || null,
+    });
+
+    const left = clockOf(findEntry(parse(text), date, CLOCK_NAME));
+    if (!left.wake && !left.sleep) text = dropClockLine(text, date);
+
+    state.months[month] = text;
+    state.repo.set(path, text);
+
+    refreshDerived();
+    renderHabits();
+    renderStatus();
+    schedulePublish();
+    return { date, wake: w, sleep: s };
+}
+
 function resultText(result) {
+    if (result.savedDate) return tr('Yesterday saved');
     if (result.undo) {
         const label = result.undo === 'sleep' ? tr('Sleep time') : tr('Wake-up time');
         const parts = [tr('{label} undone', { label })];
@@ -268,33 +320,75 @@ function skySvg(kind) {
     </svg>`;
 }
 
-function clockRow(key, label, time) {
+function clockRow(key, label, time, editing) {
     const kind = key === 'wake' ? 'sun' : 'moon';
+    const actions = time
+        ? `<div class="clockactions">
+             <button class="clockact edit" data-clock-edit="${key}" type="button"
+                     aria-label="${esc(tr('Edit time'))}">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                 <path d="M4 20h4L18.5 9.5l-4-4L4 16v4z"/><path d="M13.5 5.5l4 4"/>
+               </svg>
+               <span>${esc(tr('Edit time'))}</span>
+             </button>
+             <button class="clockact del" data-clock-delete="${key}" type="button"
+                     aria-label="${esc(tr('Delete this record'))}">
+               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                 <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+               </svg>
+               <span>${esc(tr('Remove'))}</span>
+             </button>
+           </div>`
+        : '';
+
     return `
       <div class="clockrow">
-        <div class="clockbig ${kind}">
-          ${skySvg(kind)}
-          <button class="clockmain" data-clock="${key}" type="button">
-            <span class="clocklabel">${esc(tr(label))}</span>
-            <b>${time ? esc(time) : esc(tr('Tap to record'))}</b>
-          </button>
-          ${
-              time
-                  ? `<button class="clockundo" data-clock-undo="${key}" type="button"
-                             aria-label="${esc(tr('Undo'))}">
-                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                         <polyline points="9 14 4 9 9 4"/>
-                         <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
-                       </svg>
-                     </button>`
-                  : ''
-          }
+        <div class="clockswipe" data-clock-swipe="${key}">
+          ${actions}
+          <div class="clockbig ${kind}">
+            ${skySvg(kind)}
+            <button class="clockmain" data-clock="${key}" type="button">
+              <span class="clocklabel">${esc(tr(label))}</span>
+              <b>${time ? esc(time) : esc(tr('Tap to record'))}</b>
+            </button>
+            ${
+                time
+                    ? `<button class="clockundo" data-clock-undo="${key}" type="button"
+                               aria-label="${esc(tr('Undo'))}">
+                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                              stroke-linecap="round" stroke-linejoin="round">
+                           <polyline points="9 14 4 9 9 4"/>
+                           <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+                         </svg>
+                       </button>`
+                    : ''
+            }
+          </div>
         </div>
+        ${editing === key ? editorHtml(key, time) : ''}
       </div>`;
 }
 
-function clockSheetHtml(result = null) {
+/** 左滑「修改时间」展开的小编辑行 */
+function editorHtml(key, time) {
+    return `
+      <div class="clockedit" data-clock-editor="${key}">
+        <span class="clockedit-label">${esc(tr('New time'))}</span>
+        <input type="time" data-clock-input="${key}" value="${esc(time ?? '')}"
+               aria-label="${esc(tr('New time'))}">
+        <button class="savebtn small" data-clock-save="${key}" type="button">${esc(
+            tr('Save'),
+        )}</button>
+        <button class="editbtn muted" data-clock-cancel="${key}" type="button">${esc(
+            tr('Cancel'),
+        )}</button>
+        <span class="clockedit-err" data-clock-error="${key}" hidden></span>
+      </div>`;
+}
+
+function clockSheetHtml(result = null, editing = null) {
     const times = clockTimes();
     const message = result
         ? `<p class="clockmsg${result.late?.length ? ' warn' : ''}">${esc(
@@ -307,8 +401,11 @@ function clockSheetHtml(result = null) {
       <div class="sheet-sub">${esc(
           tr('Record the actual time; the wake-up time can check your early-rising habit.'),
       )}</div>
-      ${clockRow('wake', 'Wake-up time', times.wake)}
-      ${clockRow('sleep', 'Sleep time', times.sleep)}
+      <div class="sheet-sub">${esc(
+          tr('Swipe left on a recorded time to edit or delete it.'),
+      )}</div>
+      ${clockRow('wake', 'Wake-up time', times.wake, editing)}
+      ${clockRow('sleep', 'Sleep time', times.sleep, editing)}
       ${message}
       <div class="sheet-actions">
         <button class="editbtn muted" id="clockClose" type="button">${esc(tr('Done'))}</button>
@@ -326,22 +423,178 @@ export function openClockSheet() {
         aria-label="${esc(tr('Daily check-in'))}">${clockSheetHtml()}</div>`;
     host.append(wrap);
 
-    const paint = (result) => {
-        const sheet = wrap.querySelector('.clocksheet');
-        if (sheet) sheet.innerHTML = clockSheetHtml(result);
+    const sheet = wrap.querySelector('.clocksheet');
+    const SWIPE_W = 128;
+
+    const closeSwipes = (except = null) => {
+        for (const row of sheet.querySelectorAll('.clockswipe.open')) {
+            if (row === except) continue;
+            row.classList.remove('open');
+            const actions = row.querySelector('.clockactions');
+            if (actions) actions.style.transform = '';
+        }
     };
 
+    const bindSwipes = () => {
+        for (const row of sheet.querySelectorAll('.clockswipe')) {
+            const fg = row.querySelector('.clockbig');
+            const actions = row.querySelector('.clockactions');
+            if (!fg || !actions) continue;
+
+            let startX = 0;
+            let startY = 0;
+            let startOffset = 0;
+            let offset = 0;
+            let dragging = false;
+            let moved = false;
+            let suppress = false;
+
+            fg.addEventListener('pointerdown', (ev) => {
+                if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+                closeSwipes(row);
+                startX = ev.clientX;
+                startY = ev.clientY;
+                startOffset = row.classList.contains('open') ? SWIPE_W : 0;
+                offset = startOffset;
+                dragging = true;
+                moved = false;
+                row.classList.add('dragging');
+            });
+
+            fg.addEventListener('pointermove', (ev) => {
+                if (!dragging) return;
+                const mx = ev.clientX - startX;
+                const my = ev.clientY - startY;
+                if (!moved) {
+                    if (Math.abs(mx) < 8) return;
+                    if (Math.abs(my) > Math.abs(mx)) {
+                        dragging = false;
+                        row.classList.remove('dragging');
+                        return;
+                    }
+                    moved = true;
+                    closeSwipes(row);
+                    fg.setPointerCapture?.(ev.pointerId);
+                }
+                offset = Math.min(
+                    SWIPE_W,
+                    Math.max(0, startOffset - mx),
+                );
+                actions.style.transform = `translateX(${
+                    100 - (offset / SWIPE_W) * 100
+                }%)`;
+                if (ev.cancelable) ev.preventDefault();
+            });
+
+            const end = () => {
+                if (!dragging) return;
+                dragging = false;
+                row.classList.remove('dragging');
+                actions.style.transform = '';
+                if (moved) {
+                    row.classList.toggle('open', offset > SWIPE_W / 2);
+                    suppress = true;
+                    setTimeout(() => {
+                        suppress = false;
+                    }, 0);
+                }
+            };
+            fg.addEventListener('pointerup', end);
+            fg.addEventListener('pointercancel', end);
+
+            // 键盘 Tab 到隐藏的动作时，也把这一行展开
+            actions.addEventListener('focusin', () => {
+                row.classList.add('open');
+            });
+
+            // 拖完之后的 click 不要当成"点了一下胶囊"
+            fg.addEventListener(
+                'click',
+                (ev) => {
+                    if (suppress) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        suppress = false;
+                        return;
+                    }
+                    if (row.classList.contains('open')) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        row.classList.remove('open');
+                    }
+                },
+                true,
+            );
+        }
+    };
+
+    const paint = (result, editing = null) => {
+        sheet.innerHTML = clockSheetHtml(result, editing);
+        bindSwipes();
+        if (editing) {
+            const input = sheet.querySelector(
+                `[data-clock-input="${editing}"]`,
+            );
+            input?.focus();
+        }
+    };
+
+    bindSwipes();
+
     wrap.addEventListener('click', (ev) => {
+        if (!ev.target.closest('.clockswipe')) closeSwipes();
+
         if (ev.target === wrap || ev.target.closest('#clockClose')) {
             wrap.remove();
             return;
         }
+
+        const edit = ev.target.closest('[data-clock-edit]');
+        if (edit) {
+            paint(null, edit.dataset.clockEdit);
+            return;
+        }
+
+        const del = ev.target.closest('[data-clock-delete]');
+        if (del) {
+            closeSwipes();
+            const result = undoClock(del.dataset.clockDelete);
+            if (result) paint(result);
+            return;
+        }
+
+        const save = ev.target.closest('[data-clock-save]');
+        if (save) {
+            const key = save.dataset.clockSave;
+            const input = sheet.querySelector(`[data-clock-input="${key}"]`);
+            const err = sheet.querySelector(`[data-clock-error="${key}"]`);
+            const value = input?.value ?? '';
+            if (!normalizeClock(value)) {
+                if (err) {
+                    err.textContent = tr('Enter a valid time');
+                    err.hidden = false;
+                }
+                input?.focus();
+                return;
+            }
+            const result = recordClock(key, value);
+            if (result) paint(result);
+            return;
+        }
+
+        const cancel = ev.target.closest('[data-clock-cancel]');
+        if (cancel) {
+            paint();
+            return;
+        }
+
         const undo = ev.target.closest('[data-clock-undo]');
         if (undo) {
             const result = undoClock(undo.dataset.clockUndo);
             if (result) paint(result);
             return;
         }
+
         const big = ev.target.closest('[data-clock]');
         if (big) {
             const result = recordClock(big.dataset.clock);

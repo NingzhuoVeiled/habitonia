@@ -18,6 +18,17 @@ async function openApp(page) {
     ).toBeVisible();
 }
 
+/** 在打卡胶囊上向左拖，露出右侧动作 */
+async function swipeClockLeft(page, key) {
+    const fg = page.locator(`.clockswipe[data-clock-swipe="${key}"] .clockbig`);
+    const box = await fg.boundingBox();
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width * 0.7, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.7 - 150, y, { steps: 12 });
+    await page.mouse.up();
+}
+
 test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹', async ({ page }) => {
     await page.goto('/web/');
     const sheet = page.locator('.releasesheet');
@@ -324,4 +335,36 @@ test('起床打卡记录时间，并自动勾选绑定的早起习惯', async ({
     await expect(row.locator('.val')).toHaveCount(0);
 
     await page.locator('#clockClose').click();
+});
+
+test('打卡胶囊左滑：改时间 / 删除记录', async ({ page }) => {
+    await openApp(page);
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="wake"]').click();
+    await expect(page.locator('[data-clock="wake"] b')).toHaveText(
+        /^\d{2}:\d{2}$/,
+    );
+
+    const row = page.locator('.clockswipe[data-clock-swipe="wake"]');
+    await swipeClockLeft(page, 'wake');
+    await expect(row).toHaveClass(/open/);
+
+    // 修改时间
+    await page.locator('[data-clock-edit="wake"]').click();
+    const editor = page.locator('[data-clock-editor="wake"]');
+    await expect(editor).toBeVisible();
+    await editor.locator('[data-clock-input="wake"]').fill('06:30');
+    await editor.locator('[data-clock-save="wake"]').click();
+    await expect(page.locator('[data-clock="wake"] b')).toHaveText('06:30');
+
+    // 再左滑删除
+    await swipeClockLeft(page, 'wake');
+    await expect(row).toHaveClass(/open/);
+    await page.locator('[data-clock-delete="wake"]').click();
+    await expect(page.locator('[data-clock="wake"] b')).toHaveText(
+        'Tap to record',
+    );
+    await expect(
+        page.locator('.clockswipe[data-clock-swipe="wake"] .clockactions'),
+    ).toHaveCount(0);
 });

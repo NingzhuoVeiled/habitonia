@@ -545,6 +545,12 @@ export const ZH = {
     'Time recorded': '时间已记录',
     '{label} undone': '已撤销：{label}',
     'Also unchecked {names}': '同时取消勾选：{names}',
+    'Edit time': '修改时间',
+    'Delete this record': '删除本次记录',
+    'New time': '新的时间',
+    'Enter a valid time': '请输入有效时间',
+    'Swipe left on a recorded time to edit or delete it.':
+        '记录后向左滑，可以修改时间或删除这次记录。',
     'Sleep & wake-up': '睡眠与起床',
     'Slept {duration}': '睡了 {duration}',
     'Avg wake-up': '平均起床',
