@@ -375,6 +375,38 @@ test('打卡胶囊左滑：改时间 / 删除记录', async ({ page }) => {
     ).toHaveCount(0);
 });
 
+test('习惯月度页：状态折线跟着月份走', async ({ page }) => {
+    await openApp(page);
+
+    // 进第一个习惯的月度页
+    await page.locator('.row[data-name="get up before 7:30"] .name').click();
+    await expect(page.locator('.statecard')).toBeVisible();
+    await expect(page.locator('.statecard')).toContainText(
+        'No records this month',
+    );
+
+    // 给 12-01 记一个状态 4
+    await page.locator('.hcal-cell[data-date="2026-12-01"]').click();
+    await page.locator('[data-mood="4"]').click();
+    await page.locator('#saveState').click();
+    const chart = page.locator('.statecard svg.wchart');
+    await expect(chart).toHaveCount(1);
+    await chart.hover();
+    const tip = page.locator('#charttip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('4/5');
+    await expect(tip).toContainText('Good');
+
+    // 切到 11 月：没有状态 → 空态；切回 12 月 → 折线回来
+    await page.locator('[data-mcal="-1"]').click();
+    await expect(page.locator('.statecard svg.wchart')).toHaveCount(0);
+    await expect(page.locator('.statecard')).toContainText(
+        'No records this month',
+    );
+    await page.locator('[data-mcal="1"]').click();
+    await expect(page.locator('.statecard svg.wchart')).toHaveCount(1);
+});
+
 test('补记：编辑 / 删除最近一天的起床睡觉', async ({ page }) => {
     await openApp(page);
     await page.locator('#clockBtn').click();

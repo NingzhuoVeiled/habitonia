@@ -481,6 +481,98 @@ export function openDaySheet(habit, date) {
     paint();
 }
 
+/** 月度状态（心情 1–5）折线；纵轴固定 1–5，横轴是整个月 */
+function stateChartSvg({ month, daysInMonth, points, detail }) {
+    const W = 340;
+    const H = 150;
+    const LEFT = 30;
+    const RIGHT = 10;
+    const TOP = 12;
+    const BOTTOM = H - 18;
+    const x = (date) => {
+        const day = Number(date.slice(8, 10));
+        return (
+            LEFT +
+            ((day - 1) / Math.max(1, daysInMonth - 1)) *
+                (W - LEFT - RIGHT)
+        );
+    };
+    const y = (v) => BOTTOM - ((v - 1) / 4) * (BOTTOM - TOP);
+
+    const line = points
+        .map(
+            (p, i) =>
+                `${i === 0 ? 'M' : 'L'}${x(p.date).toFixed(1)} ${y(
+                    p.value,
+                ).toFixed(1)}`,
+        )
+        .join(' ');
+
+    let body = '';
+    if (points.length > 1) {
+        body += `<path class="warea" d="${line} L${x(points.at(-1).date).toFixed(
+            1,
+        )} ${BOTTOM} L${x(points[0].date).toFixed(1)} ${BOTTOM} Z"/>`;
+    }
+    body += `<path class="wline" d="${line}"/>`;
+    body += points
+        .map(
+            (p) =>
+                `<circle class="wdot" cx="${x(p.date).toFixed(1)}" cy="${y(
+                    p.value,
+                ).toFixed(1)}" r="3" style="fill:${
+                    MOOD_COLOR[p.value - 1]
+                }"/>`,
+        )
+        .join('');
+
+    const grid = [1, 2, 3, 4, 5]
+        .map(
+            (v) =>
+                `<line class="ygrid" x1="${LEFT}" y1="${y(v).toFixed(
+                    1,
+                )}" x2="${W - RIGHT}" y2="${y(v).toFixed(1)}"/>` +
+                `<text class="ytick" x="${LEFT - 6}" y="${(
+                    y(v) + 3.5
+                ).toFixed(1)}" text-anchor="end">${v}</text>`,
+        )
+        .join('');
+
+    const xDays = [...new Set([1, 10, 20, daysInMonth])].filter(
+        (d) => d <= daysInMonth,
+    );
+    const xTicks = xDays
+        .map((d) => {
+            const date = `${month}-${String(d).padStart(2, '0')}`;
+            const anchor =
+                d === 1 && d !== daysInMonth
+                    ? 'start'
+                    : d === daysInMonth && d !== 1
+                      ? 'end'
+                      : 'middle';
+            return `<text class="ctick" x="${x(date).toFixed(
+                1,
+            )}" y="${H - 3}" text-anchor="${anchor}">${d}</text>`;
+        })
+        .join('');
+
+    const chart = {
+        h: H,
+        unit: '',
+        points: points.map((p) => ({
+            d: p.date,
+            v: p.value,
+            x: +x(p.date).toFixed(1),
+            y: +y(p.value).toFixed(1),
+        })),
+        detail,
+    };
+
+    return `<svg class="wchart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(
+        tr('State trend'),
+    )}" data-chart="${esc(JSON.stringify(chart))}">${grid}${body}${xTicks}</svg>`;
+}
+
 export function renderHabitStat() {
     const habit = state.habits.find((h) => h.name === state.habitName);
     if (!habit) {
@@ -585,6 +677,29 @@ export function renderHabitStat() {
           </div>`);
     }
 
+    // 状态折线：这个月有记心情的日子；月份跟着上面的日历走
+    const moodPoints = [];
+    const moodDetail = {};
+    for (let d = 1; d <= daysInMonth; d++) {
+        const date = `${month}-${String(d).padStart(2, '0')}`;
+        if (date > state.today) break;
+        const mood = moodOf(habit, date);
+        if (!mood || mood < 1 || mood > 5) continue;
+        moodPoints.push({ date, value: mood });
+        const note = noteOf(habit, date).trim();
+        moodDetail[date] = `${mood}/5 · ${tr(MOOD_LABEL[mood - 1])}${
+            note ? `\n${note}` : ''
+        }`;
+    }
+    const stateChart = moodPoints.length
+        ? stateChartSvg({
+              month,
+              daysInMonth,
+              points: moodPoints,
+              detail: moodDetail,
+          })
+        : `<div class="empty">${esc(tr('No records this month'))}</div>`;
+
     $('view').innerHTML = `
       <div class="pushhead">
         <button class="backbtn" id="backHabits" aria-label="${esc(tr('Back'))}">
@@ -642,6 +757,11 @@ export function renderHabitStat() {
             <div class="svalue">${streak}<i>${esc(tr('Days'))}</i></div>
           </div>
         </div>
+      </div>
+
+      <div class="card statecard">
+        <div class="schead">${esc(tr('State trend'))}</div>
+        ${stateChart}
       </div>
 
       <div class="card mlist">

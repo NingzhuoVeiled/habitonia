@@ -141,6 +141,7 @@ export const ZH = {
     'How did it go?': '这次感觉怎么样？',
     total: '累计',
     'Check-ins Statistics': '打卡统计',
+    'State trend': '状态统计',
     'Monthly check-ins': '本月打卡',
     'Total check-ins': '累计打卡',
     'Check-in rate': '完成率',

@@ -20,6 +20,10 @@ export const RELEASES = [
                 zh: '修炼页顶部新增睡眠图：睡觉在上、起床在下，中间填充睡眠区间，并显示本月平均起床 / 睡觉 / 睡眠时长。',
             },
             {
+                en: 'A state (mood) trend chart on each habit’s monthly page, following the month above it.',
+                zh: '每个习惯的月度页新增状态（心情）折线图，月份跟着上方热力图走。',
+            },
+            {
                 en: 'Notes now open from the Habits header; the bottom Note tab is gone.',
                 zh: '笔记入口移到习惯页右上角，底部不再占一个 Tab。',
             },

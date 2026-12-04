@@ -1529,6 +1529,14 @@ table.history td:last-child {
     padding: 14px 14px 16px;
 }
 
+.statecard {
+    padding: 14px 14px 10px;
+}
+
+.statecard .wchart {
+    margin-top: 0;
+}
+
 .schead {
     font-size: 17px;
     font-weight: 700;
