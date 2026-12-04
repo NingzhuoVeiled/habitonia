@@ -28,7 +28,7 @@
 | Level | 底部 Tab | 总修为（练气 → 筑基 → … → 渡劫）和四个维度（肉身 / 韧性 / 智慧 / 灵魂）的 1–9 阶，维度按阶数从高到低排；每个习惯完成 +10；当天该做的习惯全做，习惯 XP 翻倍（6 个全做 = 120）；命中标签的滴答任务再 +5（english / study 两个任务也做完 = 130/天）。境界卡右上角 `XP log` 打开收支明细：顶部可切换今天 / 最近 7 天 / 全部时间（默认全部时间），按天列出习惯 / 全勤双倍 / 滴答任务的每一笔 XP，并汇总所选范围的收入、支出、净收入 |
 | Friends | 底部 Tab | 好友列表和待处理请求；右上角 `+` 进入 Add friend 页（My code / 输入好友码 / 分享 / 停止共享）。点好友从底部弹出 3/4 屏详情：对方的段位 + 最近 7 天习惯卡片，段位卡右上角「四维」按钮弹出四维悬浮窗，卡底显示四维今天的 XP 增加（习惯 + 任务，按好友卡最近一次更新），下拉把手 / 点背景 / 点 × 都能关；连击 ≥ 7 的行和 Habits 页一样扫光 + 闪电。前台每 15 秒自动刷新 |
 | Stats | 点顶部日期 | 每个习惯一张 20 周 GitHub 式热力图 + 累计 / 连击 |
-| Settings | 点右上角齿轮（或同步圆点） | 先进入设置导航，再进子页：Profile（好友看到的显示名）、Connection（Git / 本地模式）、Data（备份与恢复）、Friends（好友列表 / 删除好友）、Habits、Workout、Dida、Appearance、Tabs（底部标签的显隐与左右顺序，至少保留一个）、Language（English / 中文）、Note、About → What's new（版本记录）。子页标题加大加粗，返回键回导航；齿轮或 Done 关闭 |
+| Settings | 点右上角齿轮（或同步圆点） | 先进入设置导航，再进子页：Profile（好友看到的显示名）、Sync & backup（GitHub / Gitee 托管商与本机模式 + 内置连接教程）、Data（备份与恢复）、Friends（好友列表 / 删除好友）、Habits、Workout、Dida、Appearance、Tabs（底部标签的显隐与左右顺序，至少保留一个）、Language（English / 中文）、Note、About → What's new（版本记录）。子页标题加大加粗，返回键回导航；齿轮或 Done 关闭 |
 
 ## 版本更新 / What's new
 
@@ -214,7 +214,7 @@ Habits 页右上角的时钟按钮记录当天的起床和睡觉时间，写在 
 
 ### 本地模式
 
-不是所有人都想维护一个 Git 仓库。Settings → Connection 里有 `Use local mode`；Settings → Language 可以切换 English / 中文（默认跟随系统语言，按设备保存）：
+不是所有人都想维护一个 Git 仓库。Settings → Sync & backup 里有 `Use local mode`；Settings → Language 可以切换 English / 中文（默认跟随系统语言，按设备保存）：
 
 - 数据仍然用同一套 markdown（`habits.json` + `habit/*.md` + `workout/*.md` + `dida/*.md` + `focus/*.md` + `notes.md`），存在这台设备的 `localStorage`，不需要 GitHub、不需要 token。
 - 页面、解析、修为、滴答同步全部复用同一套代码；区别只是没有 transport。
@@ -367,12 +367,14 @@ npx --yes wrangler@latest d1 execute habitonia-friends --remote --file=server/sc
 ## 装到 iPhone 上
 
 1. Safari 打开站点（**必须 Safari**，Chrome 加不了主屏）；
-2. 在连接页填 Owner / Repo / Branch / Token → `Connect`；或者点 `Use local mode`，数据只放这台设备；
+2. 在 Settings → Sync & backup 里选 GitHub 或 Gitee，填 Owner / Repo / Branch / Token → `Connect`；或者点 `Use local mode`，数据只放这台设备；
 3. （可选）设置 → Dida → 填个人 API Token；在滴答网页版「设置 → 账户 → API Token」生成，再回设置里加标签映射；
 4. （可选）Settings → Profile 填显示名；Friends → 右上角 `+` → `Create my code`，把好友码发给朋友；
 5. 分享 → 添加到主屏幕。
 
-Token 是 GitHub fine-grained PAT：`Only select repositories` 里**只勾数据仓库**，权限只要 `Contents: Read and write`；Gitee 则在「设置 → 私人令牌」生成，勾 `projects` 权限。GitHub / Gitee 的 Owner、Repo、Branch、Token **分开保存**，切换 Host 时另一家的内容原样留着；表单改动只有点 `Connect` 才会替换当前连接。Token 只存在这台设备的 `localStorage` 里，不经过 Cloudflare。换域名或换端口都要重新填一次（按 origin 隔离）。滴答的 token 同样只在本机。
+托管商在 Sync & backup 顶部用 GitHub / Gitee 两个按钮切换，页面最下方的 **Setup guide（操作文档）** 有内置的分步教程：建仓库 → 生成令牌 → 填表单 → 确认同步，两家的差异（默认分支 `main` vs `master`、令牌权限）也都写在里面。
+
+Token 是 GitHub fine-grained PAT：`Only select repositories` 里**只勾数据仓库**，权限只要 `Contents: Read and write`；Gitee 则在「设置 → 私人令牌」生成，勾 `projects` 权限。GitHub / Gitee 的 Owner、Repo、Branch、Token **分开保存**，切换托管商按钮时另一家的内容原样留着；表单改动只有点 `Connect` 才会替换当前连接。Token 只存在这台设备的 `localStorage` 里，不经过 Cloudflare。换域名或换端口都要重新填一次（按 origin 隔离）。滴答的 token 同样只在本机。
 
 ## 代码结构
 
@@ -385,7 +387,7 @@ web/
     habits.mjs            Habits / 单个习惯月度页 / Stats
     workout.mjs           Workout / 体重 / 训练热力图 / 动作统计
     note.mjs              Note
-    settings.mjs          设置导航 / Profile / Connection / Data / Friends / 习惯与动作编辑 / 显示偏好
+    settings.mjs          设置导航 / Profile / Sync & backup / 连接教程 / Data / Friends / 习惯与动作编辑 / 显示偏好
     practice.mjs          Practice
     level.mjs             Level
     friends.mjs           Friends 列表 / 请求 / Add friend 页 / 好友详情 sheet
@@ -408,6 +410,7 @@ web/
     i18n.mjs              全局语言：英文原文 → 中文查表、系统语言检测
     tab-prefs.mjs         底部 Tab 的顺序与显隐：归一化、左右移动、至少保留一个
     git-config.mjs        Git 配置：GitHub / Gitee 各存一份，切换 Host 不互相覆盖
+    setup-guides.mjs      Settings → 同步与备份 内置的 GitHub / Gitee 连接教程（英文 / 中文）
   sync.mjs              本地镜像 + 脏队列 + 防抖 + 重试
   transport.mjs         Git Contents API（GitHub / Gitee）
   friends-api.mjs       好友服务端客户端：注册 / 上传 / state / 请求

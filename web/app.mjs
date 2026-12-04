@@ -593,17 +593,6 @@ function bind() {
         }
     });
 
-    $('view').addEventListener('change', (ev) => {
-        if (ev.target.id !== 'c-host') return;
-        const next = ev.target.value === 'gitee' ? 'gitee' : 'github';
-        const previous = state.cfgHost || state.cfg?.host || 'github';
-        if (next === previous) return;
-        // 切换托管商：当前表单先记到原来那家，再显示新那家保存过的内容
-        saveCfgDraft(cfgFromForm(previous));
-        state.cfgHost = next;
-        render();
-    });
-
     $('view').addEventListener('click', (ev) => {
         if (ev.target.closest('#retry')) {
             reload();
@@ -622,7 +611,18 @@ function bind() {
                 return;
             }
             if (ev.target.closest('#settingsBack')) {
-                state.settingsView = '';
+                state.settingsView = ev.target.closest('#settingsBack').dataset.back || '';
+                render();
+                return;
+            }
+            const cfgHostBtn = ev.target.closest('[data-cfg-host]');
+            if (cfgHostBtn) {
+                const next = cfgHostBtn.dataset.cfgHost === 'gitee' ? 'gitee' : 'github';
+                const previous = state.cfgHost || state.cfg?.host || 'github';
+                if (next === previous) return;
+                // 切换托管商：当前表单先记到原来那家，再显示新那家保存过的内容
+                saveCfgDraft(cfgFromForm(previous));
+                state.cfgHost = next;
                 render();
                 return;
             }
@@ -712,7 +712,7 @@ function bind() {
                 return;
             }
             if (ev.target.closest('#c-save')) {
-                const cfg = cfgFromForm($('c-host').value);
+                const cfg = cfgFromForm(state.cfgHost || state.cfg?.host || 'github');
                 if (!cfg.owner || !cfg.repo || !cfg.token) {
                     flash(tr('Owner, repository and token are required'), true);
                     return;

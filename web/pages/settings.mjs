@@ -62,6 +62,7 @@ import {
 import { configuredExercises, historyColumns, seedRows } from './workout.mjs';
 import { releaseHistorySection } from './releases.mjs';
 import { CURRENT_VERSION } from '../core/releases.mjs';
+import { SETUP_GUIDES } from '../core/setup-guides.mjs';
 import { MODE_LOCAL, loadMode } from '../local.mjs';
 import { LANGS } from '../core/i18n.mjs';
 import {
@@ -112,7 +113,7 @@ export function toggleTabPref(key, on) {
 
 const SETTINGS_VIEWS = {
     profile: 'Profile',
-    connection: 'Connection',
+    connection: 'Sync & backup',
     data: 'Data',
     dida: 'Dida',
     habits: 'Habits',
@@ -123,6 +124,8 @@ const SETTINGS_VIEWS = {
     language: 'Language',
     note: 'Note',
     releases: "What's new",
+    'guide-github': 'GitHub setup',
+    'guide-gitee': 'Gitee setup',
 };
 
 function formatCode(code) {
@@ -138,9 +141,11 @@ function navRow(view, title, detail) {
     </button>`;
 }
 
-function settingsHead(title) {
+function settingsHead(title, back = '') {
     return `<div class="sethead">
-      <button class="backbtn" id="settingsBack" aria-label="${esc(tr('Back to settings'))}">
+      <button class="backbtn" id="settingsBack" data-back="${esc(back)}" aria-label="${esc(
+          tr(back ? 'Back' : 'Back to settings'),
+      )}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
              stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>
       </button>
@@ -188,15 +193,15 @@ function connectionSection() {
       <div class="card setup">
         ${
             local
-                ? `<p class="hint" style="padding:8px 4px 10px">${esc(tr('Local mode · data is stored on this device. Connect a repository below to sync it.'))}</p>`
+                ? `<p class="hint" style="padding:8px 14px 2px">${esc(tr('Local mode · data is stored on this device. Connect a repository below to sync it.'))}</p>`
                 : ''
         }
-        <label class="field"><span>${esc(tr('Host'))}</span>
-          <select id="c-host">
-            <option value="github"${c.host === 'github' ? ' selected' : ''}>GitHub</option>
-            <option value="gitee"${c.host === 'gitee' ? ' selected' : ''}>Gitee</option>
-          </select>
-        </label>
+        <div class="hostpick">
+          <div class="seg2" role="group" aria-label="${esc(tr('Host'))}">
+            <button type="button" data-cfg-host="github" aria-pressed="${c.host === 'github'}" class="${c.host === 'github' ? 'on' : ''}">GitHub</button>
+            <button type="button" data-cfg-host="gitee" aria-pressed="${c.host === 'gitee'}" class="${c.host === 'gitee' ? 'on' : ''}">Gitee</button>
+          </div>
+        </div>
         <label class="field"><span>${esc(tr('Owner'))}</span>
           <input id="c-owner" value="${esc(c.owner)}" autocapitalize="off" autocorrect="off">
         </label>
@@ -222,6 +227,55 @@ function connectionSection() {
       }
       <p class="hint" style="padding:8px 4px 0">
         ${esc(tr('The token stays on this device and only needs read/write on this repository.'))}
+      </p>
+
+      <div class="section">${esc(tr('Setup guide'))}</div>
+      <div class="card setnav">
+        ${navRow('guide-github', 'GitHub', tr('How to create a token and connect'))}
+        ${navRow('guide-gitee', 'Gitee', tr('How to create a token and connect'))}
+      </div>`;
+}
+
+/** 正文里的 `代码` 和 **按钮** 转成标记；先转义再加标签，链接单独处理 */
+function guideText(text) {
+    return esc(text)
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+}
+
+function guideSection(host) {
+    const guide = SETUP_GUIDES[host];
+    const lang = state.prefs.lang === 'zh' ? 'zh' : 'en';
+    const t = (pair) => guideText(pair[lang]);
+
+    return `
+      <div class="card guide">
+        <p class="guideintro">${t(guide.intro)}</p>
+        <ol class="guidesteps">
+          ${guide.steps
+              .map(
+                  (step) => `<li>
+                    <b class="guidesteptitle">${t(step.title)}</b>
+                    <p class="guidestepbody">${t(step.body)}</p>
+                    ${
+                        step.link
+                            ? `<a class="guidelink" href="${esc(step.link.href)}" target="_blank"
+                                  rel="noopener noreferrer">${esc(step.link[lang])} ↗</a>`
+                            : ''
+                    }
+                  </li>`,
+              )
+              .join('')}
+        </ol>
+      </div>
+      <div class="card guide">
+        <div class="guidesub">${esc(tr('Notes'))}</div>
+        <ul class="guidenotes">
+          ${guide.notes[lang].map((note) => `<li>${guideText(note)}</li>`).join('')}
+        </ul>
+      </div>
+      <p class="hint" style="padding:8px 4px 0">
+        ${esc(tr('You can switch the host at any time; the other host’s settings are kept.'))}
       </p>`;
 }
 
@@ -568,7 +622,7 @@ function settingsHub() {
       <div class="section" style="margin-top:0">${esc(tr('Account'))}</div>
       <div class="card setnav">
         ${navRow('profile', 'Profile', profileName())}
-        ${navRow('connection', 'Connection', connectionDetail)}
+        ${navRow('connection', 'Sync & backup', connectionDetail)}
         ${navRow('data', 'Data', 'Backup & restore')}
       </div>
       <div class="section">${esc(tr('Friends'))}</div>
@@ -610,13 +664,16 @@ function settingsSection(view) {
     if (view === 'language') return languageSection();
     if (view === 'note') return noteSection();
     if (view === 'releases') return releaseHistorySection();
+    if (view === 'guide-github') return guideSection('github');
+    if (view === 'guide-gitee') return guideSection('gitee');
     return settingsHub();
 }
 
 export function renderConnect() {
     const view = SETTINGS_VIEWS[state.settingsView] ? state.settingsView : '';
+    const back = view.startsWith('guide-') ? 'connection' : '';
     const body = view
-        ? `${settingsHead(SETTINGS_VIEWS[view])}${settingsSection(view)}`
+        ? `${settingsHead(SETTINGS_VIEWS[view], back)}${settingsSection(view)}`
         : settingsHub();
     $('view').innerHTML = `<div class="settings">${body}<p class="hint warn" id="hint"></p></div>`;
 }
@@ -841,7 +898,7 @@ export function removeHabit(name) {
     };
 }
 
-export const FIELD_IDS = ['c-host', 'c-owner', 'c-repo', 'c-branch', 'c-token', 'd-token'];
+export const FIELD_IDS = ['c-owner', 'c-repo', 'c-branch', 'c-token', 'd-token'];
 
 export function snapshotForm() {
     const out = {};

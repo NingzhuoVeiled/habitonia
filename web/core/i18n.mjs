@@ -408,7 +408,15 @@ export const ZH = {
 
     // ── 设置 ──
     'Display name': '显示名',
+    'Sync & backup': '同步与备份',
     'Host': '托管商',
+    'Setup guide': '操作文档',
+    'GitHub setup': 'GitHub 连接教程',
+    'Gitee setup': 'Gitee 连接教程',
+    'How to create a token and connect': '如何创建令牌并连接',
+    'You can switch the host at any time; the other host’s settings are kept.':
+        '随时可以切换托管商，另一家的配置会保留。',
+    Notes: '注意',
     'Owner': '所有者',
     'Repository': '仓库',
     'Branch': '分支',

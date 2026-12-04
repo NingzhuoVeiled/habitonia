@@ -217,6 +217,48 @@ test('设置里调历史列顺序，表头跟着变', async ({ page }) => {
     await expect(headers.nth(2)).toHaveText(after[1]);
 });
 
+test('同步与备份：托管商按钮可切换，底部教程能进入并返回', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+
+    // 原来的“连接”改名成“同步与备份”
+    await page.getByRole('button', { name: /Sync & backup/ }).click();
+    await expect(page.locator('.sethead h1')).toHaveText('Sync & backup');
+
+    // 托管商是按钮：GitHub 在左、Gitee 在右，点哪家高亮哪家
+    const github = page.locator('[data-cfg-host="github"]');
+    const gitee = page.locator('[data-cfg-host="gitee"]');
+    await expect(github).toHaveClass(/on/);
+    const gb = await github.boundingBox();
+    const ib = await gitee.boundingBox();
+    expect(gb.x).toBeLessThan(ib.x);
+
+    await gitee.click();
+    await expect(gitee).toHaveClass(/on/);
+    await expect(github).not.toHaveClass(/on/);
+    await expect(page.locator('#c-owner')).toBeVisible();
+    await expect(page.locator('#c-token')).toBeVisible();
+
+    // 页面最下方的操作文档：GitHub / Gitee 各一篇完整教程
+    await page.getByRole('button', { name: /GitHub How to create a token and connect/ }).click();
+    await expect(page.locator('.sethead h1')).toHaveText('GitHub setup');
+    await expect(page.locator('.guidesteps li')).toHaveCount(6);
+    await expect(page.locator('.guidelink').first()).toHaveAttribute(
+        'href',
+        'https://github.com/new',
+    );
+    await expect(page.locator('.guide').first()).toContainText('Contents');
+
+    // 教程的返回键回同步与备份，不是设置首页
+    await page.locator('#settingsBack').click();
+    await expect(page.locator('.sethead h1')).toHaveText('Sync & backup');
+
+    await page.getByRole('button', { name: /Gitee How to create a token and connect/ }).click();
+    await expect(page.locator('.sethead h1')).toHaveText('Gitee setup');
+    await expect(page.locator('.guidestepbody').first()).toContainText('master');
+    await expect(page.locator('.guidenotes')).toContainText('projects');
+});
+
 test('删除动作要确认，删完 5 秒内可以撤销', async ({ page }) => {
     await openApp(page);
     await page.getByRole('button', { name: 'Settings' }).click();

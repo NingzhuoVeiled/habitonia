@@ -4755,6 +4755,118 @@ table.history td:last-child {
     font-weight: 700;
 }
 
+/* 托管商：左 GitHub / 右 Gitee 的整行切换 */
+.hostpick {
+    padding: 12px 14px 10px;
+}
+
+/* 设置里的内置连接教程 */
+.guide {
+    padding: 16px 16px 18px;
+}
+
+.guide + .guide {
+    margin-top: 12px;
+}
+
+.guideintro {
+    margin: 0 0 18px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.guidesteps {
+    list-style: none;
+    counter-reset: guidestep;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.guidesteps li {
+    counter-increment: guidestep;
+    position: relative;
+    padding-left: 30px;
+}
+
+.guidesteps li::before {
+    content: counter(guidestep);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.guidesteptitle {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 14.5px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.guidestepbody {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.guide code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    word-break: break-word;
+}
+
+.guide b {
+    color: var(--text);
+    font-weight: 600;
+}
+
+.guidelink {
+    display: inline-block;
+    margin-top: 7px;
+    color: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.guidesub {
+    margin-bottom: 9px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text);
+}
+
+.guidenotes {
+    margin: 0;
+    padding-left: 17px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
 .settings .frlist {
     margin-top: 0;
 }
