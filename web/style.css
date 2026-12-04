@@ -2143,6 +2143,43 @@ table.history td:last-child {
     padding: 6px 8px;
 }
 
+/* 睡觉时间左边的「熬夜」：时间仍算这一天，只是发生在次日凌晨 */
+.clockbfsleep {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.clockbfsleep input[type='time'] {
+    flex: 1 1 auto;
+}
+
+.clockbflate {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.clockbflate input {
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--accent);
+    background: transparent;
+}
+
+.clockbflate:has(input:checked) {
+    color: var(--accent);
+    font-weight: 600;
+}
+
 .clocklabel {
     font-size: 13px;
     font-weight: 600;
@@ -2878,16 +2915,17 @@ table.history td:last-child {
     z-index: 80;
     display: flex;
     flex-direction: column;
-    gap: 1px;
-    max-width: 220px;
-    padding: 7px 10px;
-    border-radius: 10px;
+    gap: 3px;
+    min-width: 156px;
+    max-width: 260px;
+    padding: 9px 13px;
+    border-radius: 12px;
     background: var(--card);
     color: var(--text);
     border: 1px solid var(--sep);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    font-size: 12px;
-    line-height: 1.4;
+    font-size: 13px;
+    line-height: 1.45;
     text-align: center;
     pointer-events: none;
 }
@@ -2897,7 +2935,9 @@ table.history td:last-child {
 }
 
 .charttip b {
+    font-size: 13.5px;
     font-weight: 600;
+    white-space: nowrap;
 }
 
 .charttip span {

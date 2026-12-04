@@ -255,10 +255,15 @@ export function showChartTip(svg, ev) {
     }`;
     tip.hidden = false;
 
-    const left = rect.left + (point.x / W) * rect.width;
+    const nodeLeft = rect.left + (point.x / W) * rect.width;
     const top = rect.top + (point.y / data.h) * rect.height;
-    const half = Math.max(40, tip.offsetWidth / 2);
-    tip.style.left = `${Math.max(half + 6, Math.min(window.innerWidth - half - 6, left))}px`;
+    // 靠近左右边界时把提示框往图中间挪，虚线仍然指着节点
+    const inset = Math.min(rect.width * 0.28, 120);
+    let left = nodeLeft;
+    if (left < rect.left + inset) left = rect.left + inset;
+    else if (left > rect.right - inset) left = rect.right - inset;
+    const half = Math.max(50, tip.offsetWidth / 2);
+    tip.style.left = `${Math.max(half + 8, Math.min(window.innerWidth - half - 8, left))}px`;
     tip.style.top = `${Math.max(8, top)}px`;
     tip.style.transform =
         top < 96 ? 'translate(-50%, 14px)' : 'translate(-50%, -115%)';
