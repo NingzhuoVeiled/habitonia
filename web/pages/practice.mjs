@@ -54,12 +54,17 @@ function nightsOfMonth() {
         const date = `${month}-${String(day).padStart(2, '0')}`;
         const times = clockTimes(date);
 
-        // 配对"昨晚"的入睡：优先昨天晚上的记录；昨天没记，才用今天凌晨补记的
+        // 配对"昨晚"的入睡：昨天晚上的记录（late = 次日凌晨补记）优先；
+        // 昨天没记，才用今天凌晨的普通记录（旧数据没有 late 标记）
         let bed = '';
-        const prev = clockTimes(shiftDate(date, -1)).sleep;
-        if (prev && clockMinutes(prev) >= 12 * 60) {
-            bed = prev;
-        } else if (times.sleep && clockMinutes(times.sleep) < 12 * 60) {
+        const prev = clockTimes(shiftDate(date, -1));
+        if (prev.sleep && (prev.late || clockMinutes(prev.sleep) >= 12 * 60)) {
+            bed = prev.sleep;
+        } else if (
+            !times.late &&
+            times.sleep &&
+            clockMinutes(times.sleep) < 12 * 60
+        ) {
             bed = times.sleep;
         }
 

@@ -638,3 +638,73 @@ test('补记：编辑 / 删除最近一天的起床睡觉', async ({ page }) => 
         ),
     ).toHaveValue('');
 });
+
+test('补记熬夜：凌晨睡觉仍算前一天，图表配对并避开边界', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-04T08:00:00') });
+    await openApp(page);
+
+    await page.locator('#clockBtn').click();
+    await page.locator('#clockBackfill').click();
+
+    // 先验证熬夜时间必须在 12:00 之前
+    await page.locator('[data-back-wake="2026-12-03"]').fill('07:30');
+    await page.locator('[data-back-sleep="2026-12-03"]').fill('23:00');
+    await page.locator('[data-back-late="2026-12-03"]').check();
+    await page.locator('#clockBackSave').click();
+    await expect(page.locator('.clockmsg')).toContainText(
+        'Late sleep must be before 12:00',
+    );
+
+    // 12-01 只补起床，用来检查左边界；12-03 的 01:00 勾熬夜
+    await page.locator('[data-back-wake="2026-12-01"]').fill('06:30');
+    await page.locator('[data-back-wake="2026-12-03"]').fill('07:30');
+    await page.locator('[data-back-sleep="2026-12-03"]').fill('01:00');
+    await page.locator('[data-back-late="2026-12-03"]').check();
+    await page.locator('#clockBackSave').click();
+    await expect(page.locator('.clockmsg')).toContainText('Backfill saved');
+
+    // 再打开补记：熬夜标记和时间都写回了这一天
+    await page.locator('#clockBackfill').click();
+    const lateRow = page.locator('.clockbfrow[data-back-date="2026-12-03"]');
+    await expect(lateRow.locator('[data-back-late]')).toBeChecked();
+    await expect(lateRow.locator('[data-back-sleep]')).toHaveValue('01:00');
+    await page.locator('#clockBack').click();
+    await page.locator('#clockClose').click();
+
+    // 今天 08:00 起床 → 图上应该是 01:00 → 08:00 的一夜
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="wake"]').click();
+    await page.locator('#clockClose').click();
+
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Practice', exact: true })
+        .click();
+    const chart = page.locator('svg.wchart').first();
+    await expect(chart).toBeVisible();
+    const box = await chart.boundingBox();
+    const tip = page.locator('#charttip');
+
+    // 左边界：提示框要往中间挪，字号比原来大
+    await page.mouse.move(box.x + box.width * 0.12, box.y + box.height * 0.5);
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Nov 30 → Dec 1');
+    let tipBox = await tip.boundingBox();
+    expect(tipBox.x + tipBox.width / 2).toBeGreaterThan(
+        box.x + box.width * 0.2,
+    );
+    const fontSize = await tip.evaluate(
+        (el) => getComputedStyle(el).fontSize,
+    );
+    expect(fontSize).toBe('13px');
+
+    // 右边界：整夜信息在下方多一行睡眠时长，提示框也往左挪
+    await page.mouse.move(box.x + box.width * 0.95, box.y + box.height * 0.5);
+    await expect(tip).toContainText('Dec 3 → Dec 4');
+    await expect(tip).toContainText('01:00 → 08:00');
+    await expect(tip).toContainText('Slept 7h');
+    tipBox = await tip.boundingBox();
+    expect(tipBox.x + tipBox.width / 2).toBeLessThan(
+        box.x + box.width * 0.8,
+    );
+});

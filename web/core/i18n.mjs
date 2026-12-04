@@ -551,6 +551,9 @@ export const ZH = {
     'Daily check-in': '今日打卡',
     'Wake-up time': '起床时间',
     'Sleep time': '睡觉时间',
+    'Late night': '熬夜',
+    'Slept after midnight': '过了午夜才睡',
+    'Late sleep must be before 12:00': '熬夜睡觉时间要早于 12:00',
     'Tap to record': '点击记录',
     'Record the actual time; the wake-up time can check your early-rising habit.':
         '记录实际时间；起床打卡会自动勾选不晚于目标时间的早起习惯。',
@@ -570,12 +573,14 @@ export const ZH = {
     Backfill: '补记',
     'Fill in or clear wake / sleep times for the last 7 days.':
         '补记最近 7 天的起床 / 睡觉时间；留空保存会清掉该项。',
+    'Fill in or clear wake / sleep times for the last 7 days. Tick late night if you slept after midnight.':
+        '补记最近 7 天的起床 / 睡觉时间；过了午夜才睡就勾上「熬夜」，时间仍算这一天。',
     "Delete this day's check-in": '删除这一天的打卡记录',
     "Delete this day's check-in?": '删除这一天的打卡记录？',
     'Deleted {date}': '已删除：{date}',
     'Backfill saved': '补记已保存',
     'Sleep & wake-up': '睡眠与起床',
-    'Slept {duration}': '睡了 {duration}',
+    'Slept {duration}': '睡眠时间 {duration}',
     'Avg wake-up': '平均起床',
     'Avg sleep': '平均睡觉',
     'Avg duration': '平均睡眠',

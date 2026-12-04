@@ -98,12 +98,16 @@ export function earlyTargetOf(habit) {
     return normalizeClock(habit?.earlyTarget) || DEFAULT_EARLY_TARGET;
 }
 
-/** 从日志行 entry 读 { wake, sleep } */
+/** 从日志行 entry 读 { wake, sleep, late }；late = 过了午夜才睡（仍算前一天） */
 export function clockOf(entry) {
     const tokens = entry?.tokens ?? [];
-    const read = (key) =>
-        normalizeClock(tokens.find((t) => t.key === key)?.value);
-    return { wake: read('wake'), sleep: read('sleep') };
+    const read = (key) => tokens.find((t) => t.key === key)?.value ?? '';
+    const late = String(read('late')).trim().toLowerCase();
+    return {
+        wake: normalizeClock(read('wake')),
+        sleep: normalizeClock(read('sleep')),
+        late: late === '1' || late === 'on' || late === 'yes' || late === 'true',
+    };
 }
 
 /**

@@ -51,10 +51,30 @@ test('clockOf：从日志行 token 里读起床/睡觉时间', () => {
                 { key: 'sleep', value: '23:40' },
             ],
         }),
-        { wake: '07:12', sleep: '23:40' },
+        { wake: '07:12', sleep: '23:40', late: false },
     );
-    assert.deepEqual(clockOf({ tokens: [] }), { wake: '', sleep: '' });
-    assert.deepEqual(clockOf(null), { wake: '', sleep: '' });
+    assert.deepEqual(clockOf({ tokens: [] }), {
+        wake: '',
+        sleep: '',
+        late: false,
+    });
+    assert.deepEqual(clockOf(null), { wake: '', sleep: '', late: false });
+});
+
+test('clockOf：late 标记表示过了午夜才睡', () => {
+    const read = (value) =>
+        clockOf({
+            tokens: [
+                { key: 'wake', value: '07:30' },
+                { key: 'sleep', value: '01:00' },
+                { key: 'late', value },
+            ],
+        }).late;
+    assert.equal(read('yes'), true);
+    assert.equal(read('on'), true);
+    assert.equal(read('1'), true);
+    assert.equal(read('no'), false);
+    assert.equal(read(''), false);
 });
 
 test('earlyDecision：按目标时间决定勾选还是晚点', () => {

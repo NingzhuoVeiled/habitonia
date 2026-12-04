@@ -13,6 +13,7 @@ import { esc } from '../core/markdown.mjs';
 import { isRestDay } from '../core/habit-config.mjs';
 import {
     CLOCK_NAME,
+    clockMinutes,
     clockOf,
     earlyDecision,
     normalizeClock,
@@ -289,18 +290,26 @@ export function undoClock(key) {
 /**
  * 补记某一天（昨天）的起床 / 睡觉时间。
  * 空字符串表示清掉这一项；两项都空时整行 clock 一起删掉。
+ * late = 过了午夜才睡：时间仍写在这一天，图表按"当天深夜"配对。
  * 补记不会回头自动勾选早起习惯，避免改动已经过去的历史。
  */
-export function saveClockDay(date, { wake = '', sleep = '' } = {}) {
+export function saveClockDay(
+    date,
+    { wake = '', sleep = '', late = false } = {},
+) {
     const month = date.slice(0, 7);
     const path = `habit/${month}.md`;
     const w = wake ? normalizeClock(wake) : '';
     const s = sleep ? normalizeClock(sleep) : '';
     if ((wake && !w) || (sleep && !s)) return null;
 
+    const isLate = !!late && !!s;
+    // 熬夜是"过了午夜、还没到中午"：12:00 之后不算
+    if (isLate && clockMinutes(s) >= 12 * 60) return null;
+
     let text = state.months[month] ?? '';
     const had = findEntry(parse(text), date, CLOCK_NAME);
-    if (!had && !w && !s) return { date, wake: '', sleep: '' };
+    if (!had && !w && !s) return { date, wake: '', sleep: '', late: false };
 
     if (!had) {
         text = ensureDay(text, { date, habits: [{ name: CLOCK_NAME }] });
@@ -319,6 +328,13 @@ export function saveClockDay(date, { wake = '', sleep = '' } = {}) {
         valueKey: 'sleep',
         value: s || null,
     });
+    text = setEntry(text, {
+        date,
+        name: CLOCK_NAME,
+        checked: true,
+        valueKey: 'late',
+        value: isLate ? 'yes' : null,
+    });
 
     const left = clockOf(findEntry(parse(text), date, CLOCK_NAME));
     if (!left.wake && !left.sleep) text = dropClockLine(text, date);
@@ -330,7 +346,7 @@ export function saveClockDay(date, { wake = '', sleep = '' } = {}) {
     renderHabits();
     renderStatus();
     schedulePublish();
-    return { date, wake: w, sleep: s };
+    return { date, wake: w, sleep: s, late: isLate };
 }
 
 function resultText(result) {
@@ -483,10 +499,17 @@ function backfillHtml(message = '') {
                     <span>${esc(tr('Wake-up time'))}</span>
                     <input type="time" data-back-wake="${date}" value="${esc(t.wake)}">
                   </label>
-                  <label class="clockbffield">
+                  <div class="clockbffield">
                     <span>${esc(tr('Sleep time'))}</span>
-                    <input type="time" data-back-sleep="${date}" value="${esc(t.sleep)}">
-                  </label>
+                    <div class="clockbfsleep">
+                      <label class="clockbflate" title="${esc(tr('Slept after midnight'))}">
+                        <input type="checkbox" data-back-late="${date}"${t.late ? ' checked' : ''}
+                               aria-label="${esc(tr('Slept after midnight'))}">
+                        <span>${esc(tr('Late night'))}</span>
+                      </label>
+                      <input type="time" data-back-sleep="${date}" value="${esc(t.sleep)}">
+                    </div>
+                  </div>
                 </div>
               </div>`;
         })
@@ -502,7 +525,9 @@ function backfillHtml(message = '') {
         <span class="sheet-title">${esc(tr('Backfill'))}</span>
       </div>
       <div class="sheet-sub">${esc(
-          tr('Fill in or clear wake / sleep times for the last 7 days.'),
+          tr(
+              'Fill in or clear wake / sleep times for the last 7 days. Tick late night if you slept after midnight.',
+          ),
       )}</div>
       ${message ? `<p class="clockmsg">${esc(message)}</p>` : ''}
       <div class="clockbflist">${rows}</div>
@@ -691,8 +716,17 @@ export function openClockSheet() {
             const wake = row.querySelector('[data-back-wake]')?.value ?? '';
             const sleep =
                 row.querySelector('[data-back-sleep]')?.value ?? '';
+            const late =
+                (row.querySelector('[data-back-late]')?.checked ?? false) &&
+                !!sleep;
             const now = clockTimes(date);
-            if (wake === now.wake && sleep === now.sleep) continue;
+            if (
+                wake === now.wake &&
+                sleep === now.sleep &&
+                late === now.late
+            ) {
+                continue;
+            }
             if (
                 (wake && !normalizeClock(wake)) ||
                 (sleep && !normalizeClock(sleep))
@@ -700,7 +734,11 @@ export function openClockSheet() {
                 paintBackfill(tr('Enter a valid time'));
                 return;
             }
-            if (saveClockDay(date, { wake, sleep })) changed = true;
+            if (late && clockMinutes(sleep) >= 12 * 60) {
+                paintBackfill(tr('Late sleep must be before 12:00'));
+                return;
+            }
+            if (saveClockDay(date, { wake, sleep, late })) changed = true;
         }
         paint(changed ? { savedDate: 'backfill' } : null);
     };
