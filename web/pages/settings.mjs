@@ -180,11 +180,13 @@ function connectionSection() {
     // GitHub / Gitee 各有一份草稿：切到哪家就显示哪家的
     const host = state.cfgHost || state.cfg?.host || 'github';
     const saved = loadCfgFor(host) ?? {};
+    // Gitee 网页端新建仓库默认分支是 master，空表单直接给对默认值
+    const defaultBranch = host === 'gitee' ? 'master' : 'main';
     const c = {
         host,
         owner: saved.owner ?? '',
         repo: saved.repo ?? '',
-        branch: saved.branch || 'main',
+        branch: saved.branch || defaultBranch,
         token: saved.token ?? '',
     };
     const local = loadMode() === MODE_LOCAL;

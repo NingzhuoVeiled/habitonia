@@ -238,6 +238,20 @@ test('同步与备份：托管商按钮可切换，底部教程能进入并返�
     await expect(github).not.toHaveClass(/on/);
     await expect(page.locator('#c-owner')).toBeVisible();
     await expect(page.locator('#c-token')).toBeVisible();
+    // Gitee 新建仓库默认 master，空表单直接给对默认值
+    await expect(page.locator('#c-branch')).toHaveValue('master');
+
+    // 两家的表单内容分开暂存，切回来还在
+    await page.locator('#c-owner').fill('alice');
+    await github.click();
+    await expect(page.locator('#c-owner')).toHaveValue('');
+    await expect(page.locator('#c-branch')).toHaveValue('main');
+    await page.locator('#c-owner').fill('bob');
+    await gitee.click();
+    await expect(page.locator('#c-owner')).toHaveValue('alice');
+    await github.click();
+    await expect(page.locator('#c-owner')).toHaveValue('bob');
+    await gitee.click();
 
     // 页面最下方的操作文档：GitHub / Gitee 各一篇完整教程
     await page.getByRole('button', { name: /GitHub How to create a token and connect/ }).click();

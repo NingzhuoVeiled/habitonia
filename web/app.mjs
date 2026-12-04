@@ -552,7 +552,10 @@ function cfgFromForm(host) {
         owner,
         repo,
         token,
-        branch: owner || repo || token ? branch || 'main' : '',
+        branch:
+            owner || repo || token
+                ? branch || (host === 'gitee' ? 'master' : 'main')
+                : '',
     };
 }
 
