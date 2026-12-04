@@ -64,7 +64,7 @@ export function parseWorkoutTable(text) {
  *   `5x10`        → { reps: '5x10' }           只有一个 token
  *   `36.25 5x5`   → { weight, reps }           第二个 token 含 x
  *   `9 5 3`       → { reps: '9,5,3' }          自重，逐组次数
- *   `25 10 7`     → { weight: 45, reps: '10,7' }
+ *   `25 10 7`     → { weight: 25, reps: '10,7' }
  */
 export function cellToEntry(cell, { bodyweight = false } = {}) {
     const s = String(cell ?? '').trim();

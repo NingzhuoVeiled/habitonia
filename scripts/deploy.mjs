@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
-const REPO = process.env.REPO ?? 'git@github.com:NingzhuoVeiled/habit-app.git';
+const REPO = process.env.REPO ?? 'git@github.com:NingzhuoVeiled/habitonia.git';
 
 function run(cmd, args, opts = {}) {
     return execFileSync(cmd, args, {

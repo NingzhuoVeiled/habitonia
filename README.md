@@ -1,6 +1,11 @@
 # Habitonia
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![CI](https://github.com/NingzhuoVeiled/habitonia/actions/workflows/ci.yml/badge.svg)](https://github.com/NingzhuoVeiled/habitonia/actions/workflows/ci.yml)
+
 **Habitonia**（习惯之国）是一个极简的习惯 + 健身打卡 PWA。加到 iPhone 主屏幕上用，数据是**纯 markdown**，存在你自己的私有 Git 仓库或这台设备上——没有账号体系，也没有第二份数据模型。好友层另有一个只存“卡片 + 好友关系”的 Cloudflare D1 小服务，不存日志。
+
+> A minimalist habit + workout tracker PWA. Your data is plain markdown in your own Git repo — no accounts, no server-side logs.
 
 已在线运行：<https://habitonia.pages.dev>
 
@@ -14,7 +19,8 @@
 
 | 页面 | 打开方式 | 内容 |
 | --- | --- | --- |
-| Habits | 底部 Tab | 今天每个习惯一行，点圆点完成（完成后可补心情 1–5 和一句备注）；行下方按顺序用 `- ` 列表显示最小要求 / 启动步骤 / 批注；右上角时钟按钮记录起床/睡觉时间（起床胶囊是太阳、睡觉胶囊是月亮；记录后胶囊内出现撤销，误点可撤回），起床不晚于目标时间会自动勾选绑定的早起习惯；下方是 Last 7 days，最近 7 天全勤的那一行会亮起来（扫光 + 闪电） |
+| Habits | 底部 Tab | 今天每个习惯一行，点圆点完成（完成后可补心情 1–5 和一句备注）；行下方按顺序用 `- ` 列表显示最小要求 / 启动步骤 / 批注；右上角时钟按钮记录起床/睡觉时间（起床胶囊是太阳、睡觉胶囊是月亮；记录后左滑可撤销 / 改时间 / 删除），起床不晚于目标时间会自动勾选绑定的早起习惯；下方是 Last 7 days，最近 7 天全勤的那一行会亮起来（扫光 + 闪电） |
+| Habit month | 点 Habits 行（圆点以外） | 月度热力图、打卡统计、状态（心情）折线图、习惯记录；顶部可翻月，折线图跟着上方热力图的月份走 |
 | Workout | 底部 Tab | 体重卡（折线 + 点击取点）、当月训练热力图（可翻月，格子内显示当天体重）、今天的动作表（自动保存；抗阻动作每行一组，填重量 kg + 次数，行右侧有复制本组 / 新增空组的按钮；非抗阻动作填一个数值 + 自己设的单位）、全部历史；点动作名进这个动作的统计页 |
 | Exercise | Workout 页点动作名 | 抗阻动作：全部时间的重量折线（第一次 → 最近一次）；单字段动作：本月折线 + 本年的折线，右上角 `kg` 开关把体重折线叠到两张图上（虚线、独立刻度） |
 | Note | Habits 页右上角 · 打卡按钮左边 | 单个 markdown 笔记文件，点 `Edit` 才进编辑；左上角返回键回 Habits |
@@ -312,7 +318,7 @@ Habits 页右上角的时钟按钮记录当天的起床和睡觉时间，写在 
 需要 Node 20+，零依赖。
 
 ```bash
-npm test                 # 197 个测试，node:test，无框架
+npm test                 # 259 个测试，node:test，无框架
 node scripts/dev-server.mjs   # http://127.0.0.1:8787/web/
 npm run dev:api          # build + wrangler pages dev，全栈 + 本地 D1（:8789）
 ```
@@ -321,7 +327,7 @@ npm run dev:api          # build + wrangler pages dev，全栈 + 本地 D1（:87
 
 **三种运行模式**：
 
-- **预览**：没配仓库也没选本地模式，读 `test/fixtures/` 里的真实数据样本，改动只留在内存里，刷新即复原——用来调界面不会碰到真数据。
+- **预览**：没配仓库也没选本地模式，读 `test/fixtures/` 里的合成数据样本（结构真实、内容虚构），改动只留在内存里，刷新即复原——用来调界面不会碰到真数据。
 - **本地**：设置里选 `Use local mode`，数据写 `localStorage` 的 `lift:file:*`，不需要 Git；Friends 仍可用。
 - **Git**：配了仓库就是原来的实时模式。
 
@@ -342,7 +348,7 @@ npm run serve:dist  # 本地起 dist/（:8788），验证线上形态
 3. 缓存名换成内容指纹 `habitonia-<hash>`，发新版自动换缓存；
 4. 写 `.nojekyll`。
 
-部署目标是 Cloudflare Pages 项目 `habitonia`，`wrangler` 走 OAuth，token 存在本机 `~/.config/.wrangler/`。`npm run deploy:github` 是备选路径（把 `dist/` 强制推到一个 GitHub Pages 仓库），当前不用——那需要公开仓库，而代码不想公开；GitHub Pages 也没有 Pages Functions，好友功能在那里不可用。
+部署目标是 Cloudflare Pages 项目 `habitonia`，`wrangler` 走 OAuth，token 存在本机 `~/.config/.wrangler/`。`npm run deploy:github` 是备选路径（把 `dist/` 强制推到一个 GitHub Pages 仓库），当前不用——GitHub Pages 没有 Pages Functions，好友功能在那里不可用。
 
 ### 好友服务端（一次性）
 
@@ -421,7 +427,7 @@ scripts/
   migrate-workout.mjs   一次性迁移脚本
 test/
   *.test.mjs            node:test，含解析、写入、合并、传输、渲染、好友卡、备份、服务端
-  fixtures/             真实格式的数据样本（含个人记录，仓库必须保持私有）
+  fixtures/             合成数据样本（结构真实、内容虚构，不含个人记录）
 ```
 
 ## 几个设计取舍
@@ -470,3 +476,9 @@ test/
 - 本地模式的 `localStorage` 可能被系统清理，换手机也不会自动同步；备份文件里含好友 secret，和密码一样保管。
 - 睡觉时间按点击时的本地日期记录；凌晨补记会算到新的一天，不做跨日归属推断。
 - 备份只允许在本地模式恢复；Git 模式下恢复会绕过仓库的历史，容易把远端覆盖掉。
+
+## 许可证
+
+[MIT](LICENSE) © 2026 Ningzhuo
+
+仓库里的 `test/fixtures/` 全部是合成数据，不对应任何真实个人记录。

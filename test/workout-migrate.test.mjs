@@ -40,10 +40,10 @@ test('同一格的不同写法都能拆成 重量 + 次数', () => {
         ['36.25 5x5', false, { weight: '36.25', reps: '5x5' }],
         ['9 5 3', true, { reps: '9,5,3' }],
         ['5x10', true, { reps: '5x10' }],
-        ['25 10 7', false, { weight: '45', reps: '10,7' }],
-        ['5 3x10', false, { weight: '7.5', reps: '3x10' }],
-        ['40 3x5', false, { weight: '60', reps: '3x5' }],
-        ['40kg 3x5', false, { weight: '60', reps: '3x5' }],
+        ['25 10 7', false, { weight: '25', reps: '10,7' }],
+        ['5 3x10', false, { weight: '5', reps: '3x10' }],
+        ['40 3x5', false, { weight: '40', reps: '3x5' }],
+        ['40kg 3x5', false, { weight: '40', reps: '3x5' }],
         ['', false, null],
     ];
     for (const [cell, bodyweight, want] of cases) {

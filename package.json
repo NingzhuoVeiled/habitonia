@@ -2,8 +2,17 @@
   "name": "habitonia",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
-  "description": "Habitonia（习惯之国）— 极简习惯打卡 PWA —— 数据源：life-system/habit-and-workout",
+  "description": "Habitonia（习惯之国）— 极简习惯 + 健身打卡 PWA。数据是纯 markdown，存在你自己的 Git 仓库；无账号、无服务端日志。",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NingzhuoVeiled/habitonia.git"
+  },
+  "homepage": "https://habitonia.pages.dev",
+  "bugs": {
+    "url": "https://github.com/NingzhuoVeiled/habitonia/issues"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "test:e2e": "playwright test",

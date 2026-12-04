@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "logDir": "habit",
+  "deferColor": "#f06292",
+  "weekendStreak": true,
+  "cultivation": {
+    "since": "2026-09-01"
+  },
+  "dida": {
+    "since": "2026-11-01",
+    "tags": [
+      { "tag": "学习", "soul": "智慧" },
+      { "tag": "工作", "soul": "智慧" },
+      { "tag": "生活", "soul": "灵魂" }
+    ]
+  },
+  "workout": {
+    "file": "workout",
+    "linkHabit": null,
+    "exercises": [
+      "Squat",
+      "Bench Press",
+      "Pull-up",
+      "Lat Pulldown",
+      "Lateral Raise",
+      "Hanging Leg Raise"
+    ]
+  },
+  "habits": [
+    {
+      "name": "get up before 7:30",
+      "soul": "韧性",
+      "weekendRest": "off",
+      "minimum": "完成早起流程",
+      "launcher": ["我会在按下闹钟后，喝水、洗漱、出门"]
+    },
+    {
+      "name": "play the piano 10min",
+      "aliases": ["play the piano"],
+      "soul": "灵魂",
+      "weekendRest": "off",
+      "minimum": "弹3min",
+      "launcher": ["我会在坐上小板凳后，开始练琴"]
+    },
+    {
+      "name": "workout",
+      "aliases": ["exercise"],
+      "soul": "肉身",
+      "weekendRest": "off",
+      "minimum": "跑步1km",
+      "launcher": ["我会在穿上跑鞋后，去跑步"]
+    },
+    {
+      "name": "english speaking 10min",
+      "aliases": ["english speaking"],
+      "soul": "智慧",
+      "weekendRest": "off",
+      "minimum": "read one page / speak 3min"
+    },
+    {
+      "name": "study 1h",
+      "soul": "智慧",
+      "weekendRest": "off",
+      "minimum": "algo / project / course",
+      "annotation": "先坐下来，做 10 分钟就算赢。\n\n为什么：先开始，再谈做多少。"
+    }
+  ]
+}
