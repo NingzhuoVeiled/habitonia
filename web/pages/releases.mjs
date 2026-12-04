@@ -7,6 +7,7 @@ import { translate } from '../core/i18n.mjs';
 import {
     CURRENT_VERSION,
     RELEASES,
+    releaseDownloadUrl,
     releaseText,
     releasesSince,
 } from '../core/releases.mjs';
@@ -74,7 +75,83 @@ export function maybeShowReleaseNotes() {
     shownThisLoad = true;
     const seen = seenVersion();
     if (seen === CURRENT_VERSION) return;
-    openReleaseNotes({ seen });
+    openReleaseNotes({ seen, chainDownload: true });
+}
+
+/**
+ * 公告关掉之后的第二个弹窗：版本号变化 + 去 Gitee 下载新版的胶囊按钮。
+ * 只跟随启动时的公告出现，设置里回看版本记录不会触发。
+ */
+function openUpdateDownload(release, lang = state.prefs.lang) {
+    const host = $('overlay');
+    if (!host) return;
+
+    const t = (text) => translate(lang, text);
+    const index = RELEASES.findIndex((r) => r.version === release.version);
+    const previous = index >= 0 ? RELEASES[index + 1] : null;
+
+    host.replaceChildren();
+    const wrap = document.createElement('div');
+    wrap.className = 'overlay updatecover';
+    wrap.innerHTML = `
+      <div class="sheet updatesheet" role="dialog" aria-modal="true"
+           aria-labelledby="updateKicker" tabindex="-1">
+        <div class="updatehead">
+          <div>
+            <div class="releasekicker" id="updateKicker">${esc(
+                t('New version'),
+            )}</div>
+            <div class="updateversions">
+              ${
+                  previous
+                      ? `<span class="updateold">v${esc(previous.version)}</span>
+                         <span class="updatearrow">→</span>`
+                      : ''
+              }
+              <b class="updatenew">v${esc(release.version)}</b>
+            </div>
+            <div class="updatedate">${esc(release.date)}</div>
+          </div>
+          <button class="frclose" id="updateClose" type="button"
+                  aria-label="${esc(t('Close'))}">×</button>
+        </div>
+        <a class="updatepill" id="updateDownload"
+           href="${esc(releaseDownloadUrl(release))}"
+           target="_blank" rel="noopener noreferrer">
+          <span class="updateicon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 4v11"/><path d="M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>
+            </svg>
+          </span>
+          <span class="updatepillmain">
+            <b>${esc(t('Update version'))}</b>
+            <i>${esc(t('Download from Gitee'))}</i>
+          </span>
+          <span class="updatepillver">v${esc(release.version)}</span>
+        </a>
+      </div>`;
+    host.append(wrap);
+
+    const onKey = (ev) => {
+        if (ev.key === 'Escape') close();
+    };
+    const close = () => {
+        document.removeEventListener('keydown', onKey);
+        wrap.remove();
+    };
+    document.addEventListener('keydown', onKey);
+
+    wrap.addEventListener('click', (ev) => {
+        if (ev.target === wrap || ev.target.closest('#updateClose')) {
+            close();
+            return;
+        }
+        // 点胶囊时窗口已经交给 Gitee，弹窗顺手收掉
+        if (ev.target.closest('#updateDownload')) close();
+    });
+
+    wrap.querySelector('.updatesheet')?.focus();
 }
 
 /**
@@ -83,7 +160,10 @@ export function maybeShowReleaseNotes() {
  * - × / 点背景：先关掉，下次打开还会出现
  * - 「不再提示这个版本」：记住当前版本，下一版再弹
  */
-export function openReleaseNotes({ seen = seenVersion() } = {}) {
+export function openReleaseNotes({
+    seen = seenVersion(),
+    chainDownload = false,
+} = {}) {
     const host = $('overlay');
     if (!host) return;
 
@@ -165,9 +245,14 @@ export function openReleaseNotes({ seen = seenVersion() } = {}) {
     const onKey = (ev) => {
         if (ev.key === 'Escape') close();
     };
+    let nextUpdate = chainDownload;
     const close = () => {
         document.removeEventListener('keydown', onKey);
         wrap.remove();
+        if (nextUpdate) {
+            nextUpdate = false;
+            openUpdateDownload(latest, lang);
+        }
     };
     document.addEventListener('keydown', onKey);
 

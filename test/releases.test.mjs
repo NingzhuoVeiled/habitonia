@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 
 import {
     CURRENT_VERSION,
+    GITEE_RELEASES_URL,
     RELEASES,
+    releaseDownloadUrl,
     releaseText,
     releasesSince,
 } from '../web/core/releases.mjs';
@@ -49,4 +51,14 @@ test('releaseText：每条更新都有中英文，按语言取文案', () => {
             assert.equal(releaseText(item, 'zh'), item.zh);
         }
     }
+});
+
+test('releaseDownloadUrl：默认去 Gitee 发行版页，单条可覆盖', () => {
+    assert.equal(releaseDownloadUrl(RELEASES[0]), GITEE_RELEASES_URL);
+    assert.match(GITEE_RELEASES_URL, /^https:\/\/gitee\.com\/.+\/releases$/);
+    assert.equal(
+        releaseDownloadUrl({ download: 'https://example.com/v1' }),
+        'https://example.com/v1',
+    );
+    assert.equal(releaseDownloadUrl(null), GITEE_RELEASES_URL);
 });

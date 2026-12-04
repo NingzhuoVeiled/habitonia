@@ -2198,6 +2198,129 @@ table.history td:last-child {
     outline: none;
 }
 
+/* 公告之后的下载提示：版本变化 + Gitee 胶囊 */
+.updatecover {
+    align-items: center;
+    padding: 18px;
+}
+
+.updatecover .sheet {
+    max-width: 420px;
+    padding: 22px 20px 20px;
+    border-radius: 22px;
+}
+
+.updatesheet:focus,
+.updatesheet:focus-visible {
+    outline: none;
+}
+
+.updatehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.updateversions {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.updateold {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.updatearrow {
+    font-size: 17px;
+    color: var(--faint);
+}
+
+.updatenew {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--accent);
+}
+
+.updatedate {
+    margin-top: 5px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.updatepill {
+    margin-top: 22px;
+    min-height: 78px;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent) 72%, #fff) 0%,
+        var(--accent) 55%,
+        color-mix(in srgb, var(--accent) 78%, #000) 100%
+    );
+    color: #fff;
+    text-decoration: none;
+}
+
+.updatepill:active {
+    transform: scale(0.985);
+}
+
+.updateicon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.updateicon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.updatepillmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.updatepillmain b {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.updatepillmain i {
+    font-style: normal;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.updatepillver {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.9);
+}
+
 .releasehead {
     display: flex;
     align-items: flex-start;

@@ -18,6 +18,8 @@ async function openApp(page) {
     const dismiss = page.locator('#releaseDismiss');
     await dismiss.waitFor({ state: 'visible', timeout: 8000 });
     await dismiss.click();
+    // 公告关掉后是去 Gitee 下载新版的窗口
+    await page.locator('#updateClose').click();
     await expect(
         page.getByRole('button', { name: /get up before 7:30/ }),
     ).toBeVisible();
@@ -37,6 +39,7 @@ async function swipeClockLeft(page, key) {
 test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹', async ({ page }) => {
     await page.goto('/web/');
     const sheet = page.locator('.releasesheet');
+    const update = page.locator('.updatesheet');
     await expect(sheet).toBeVisible();
     await expect(sheet).toContainText('v1.0.0');
 
@@ -51,17 +54,33 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     await expect(page.locator('.releasekicker')).toHaveText("What's new");
     await expect(page.locator('#releaseLang')).toContainText('中文');
 
-    // ×：这次关掉，下次打开还会出现
+    // ×：这次关掉，下次打开还会出现；随后是去 Gitee 下载新版的窗口
     await page.locator('#releaseClose').click();
     await expect(sheet).toHaveCount(0);
+    await expect(update).toBeVisible();
+    await expect(update).toContainText('v0.9.0');
+    await expect(update).toContainText('v1.0.0');
+    await expect(update).toContainText('Update version');
+    await expect(page.locator('#updateDownload')).toHaveAttribute(
+        'href',
+        'https://gitee.com/ningzhuo/habitonia/releases',
+    );
+    await page.locator('#updateClose').click();
+    await expect(update).toHaveCount(0);
+
     await page.reload();
     await expect(sheet).toBeVisible();
 
-    // 不再提示这个版本：记住当前版本
+    // 不再提示这个版本：记住当前版本；下载窗口照常跟在公告之后
     await page.locator('#releaseDismiss').click();
     await expect(sheet).toHaveCount(0);
+    await expect(update).toBeVisible();
+    await page.locator('#updateClose').click();
+    await expect(update).toHaveCount(0);
+
     await page.reload();
     await expect(sheet).toHaveCount(0);
+    await expect(update).toHaveCount(0);
     await expect(
         page.getByRole('button', { name: /get up before 7:30/ }),
     ).toBeVisible();
@@ -85,6 +104,13 @@ test('更新弹窗默认跟随 App 语言设置', async ({ page }) => {
     await expect(page.locator('#releaseLang')).toContainText('English');
     await page.locator('#releaseDismiss').click();
     await expect(sheet).toHaveCount(0);
+
+    // 下载窗口跟随当前语言，不需要再切一次
+    const update = page.locator('.updatesheet');
+    await expect(update).toBeVisible();
+    await expect(update.locator('#updateKicker')).toHaveText('发现新版本');
+    await expect(update).toContainText('更新版本');
+    await expect(update).toContainText('从 Gitee 下载');
 });
 
 test('五个 Tab 都能打开，笔记从习惯页顶栏进入', async ({ page }) => {

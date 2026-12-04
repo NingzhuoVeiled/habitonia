@@ -37,6 +37,7 @@
 - 发新版：在数组最前面加一条 `{ version, date, items: [{ en, zh }] }`。版本号变了，用户下次打开 App 会看到大悬浮更新窗口；窗口里会显示 `旧版本 → 新版本`。
 - 弹窗默认跟随 App 当前语言；日期下面有「中文 / English」切换按钮，可以在中英文更新内容之间来回切，只影响这个弹窗，不改 App 的语言设置。
 - 只有点「不再提示这个版本」才会把当前版本记到本机 `lift:releaseSeen`；点 × 或背景只是本次关闭，下次打开还会弹。下一版版本号不同，会重新走一遍。
+- 公告关掉后会接着弹第二张「下载新版」卡片：上方是 `上一条 release → 当前版本`，下方的大胶囊按钮显示「更新版本」，点击跳到 `GITEE_RELEASES_URL`（`https://gitee.com/ningzhuo/habitonia/releases`）。单条 release 可以用 `download` 字段覆盖这个地址。
 - 设置 → About → What's new 可以随时回看全部版本记录。
 
 ## 数据格式

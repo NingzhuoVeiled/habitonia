@@ -24,6 +24,10 @@ export const RELEASES = [
                 zh: '设置里的连接改为「同步与备份」：托管商用 GitHub / Gitee 两个按钮切换，页尾内置两家各自的完整连接教程。',
             },
             {
+                en: 'After the release notes, a download card shows the version change and links straight to the Gitee release page.',
+                zh: '公告关掉之后会再弹一张下载卡：显示版本号变化，点胶囊按钮直达 Gitee 发行版页面下载。',
+            },
+            {
                 en: 'A state (mood) trend chart on each habit’s monthly page, following the month above it.',
                 zh: '每个习惯的月度页新增状态（心情）折线图，月份跟着上方热力图走。',
             },
@@ -66,6 +70,13 @@ export const RELEASES = [
 ];
 
 export const CURRENT_VERSION = RELEASES[0].version;
+
+/** 下载入口：国内走 Gitee 的发行版页面；单条 release 可以覆盖 */
+export const GITEE_RELEASES_URL = 'https://gitee.com/ningzhuo/habitonia/releases';
+
+export function releaseDownloadUrl(release) {
+    return release?.download || GITEE_RELEASES_URL;
+}
 
 /** 按当前语言取一条更新说明 */
 export function releaseText(item, lang) {
