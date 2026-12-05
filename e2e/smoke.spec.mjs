@@ -461,6 +461,49 @@ test('修炼页显示起床 / 睡觉月度图，节点带睡眠时长', async ({
     expect(gap).toBe('22px');
 });
 
+test('修炼页平均起床：中午以后起床不会被当成半夜', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-05T12:11:00') });
+    await openApp(page);
+
+    // 今天 12:11 起床
+    await page.locator('#clockBtn').click();
+    await page.locator('[data-clock="wake"]').click();
+    await page.locator('#clockClose').click();
+
+    // 补最近两夜：12-03 熬夜 01:00、12-04 23:30 睡 09:30 起
+    await page.locator('#clockBtn').click();
+    await page.locator('#clockBackfill').click();
+    await page.locator('[data-back-sleep="2026-12-03"]').fill('01:00');
+    await page.locator('[data-back-late="2026-12-03"]').check();
+    await page.locator('[data-back-wake="2026-12-04"]').fill('09:30');
+    await page.locator('[data-back-sleep="2026-12-04"]').fill('23:30');
+    await page.locator('#clockBackSave').click();
+    await expect(page.locator('.clockmsg')).toContainText('Backfill saved');
+    await page.locator('#clockClose').click();
+
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Practice', exact: true })
+        .click();
+
+    // 平均起床 = (09:30 + 12:11) / 2 = 10:51，不是被绕到半夜的 22:51
+    const stats = page.locator('.clockstats');
+    await expect(stats.locator('.clockstat').first()).toContainText('10:51');
+
+    // 纵轴上端画到 23:00；睡觉点始终在起床点上方（cy 更小），两条线不交叉
+    const chart = page.locator('svg.wchart').first();
+    await expect(chart.locator('.ytick').first()).toHaveText('23:00');
+    const bedCy = await chart
+        .locator('.wdot.bed')
+        .evaluateAll((nodes) => nodes.map((n) => +n.getAttribute('cy')));
+    const wakeCy = await chart
+        .locator('.wdot.wake')
+        .evaluateAll((nodes) => nodes.map((n) => +n.getAttribute('cy')));
+    expect(bedCy.length).toBe(2);
+    expect(wakeCy.length).toBe(2);
+    expect(Math.min(...wakeCy)).toBeGreaterThan(Math.max(...bedCy));
+});
+
 test('起床打卡记录时间，并自动勾选绑定的早起习惯', async ({ page }) => {
     await openApp(page);
 

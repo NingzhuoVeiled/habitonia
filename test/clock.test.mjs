@@ -13,6 +13,7 @@ import {
     normalizeClock,
     nowClock,
     sleepDuration,
+    wakeNightValue,
 } from '../web/core/clock.mjs';
 
 test('normalizeClock：补零、去掉空格，非法值返回空串', () => {
@@ -123,6 +124,15 @@ test('nightValue / nightText：晚上的时间在凌晨上面，能还原成时�
     assert.equal(nightText(750), '00:30');
     assert.equal(nightText(1152), '07:12');
     assert.equal(nightText(Number.NaN), '');
+});
+
+test('wakeNightValue：中午前和夜轴一致，过了中午继续往下排', () => {
+    assert.equal(wakeNightValue('07:12'), nightValue('07:12'));
+    assert.equal(wakeNightValue('11:59'), nightValue('11:59'));
+    // 12:11 不能绕回 00:11，否则平均值会被拉去半夜
+    assert.equal(wakeNightValue('12:11'), 1451);
+    assert.equal(nightText(wakeNightValue('12:11')), '12:11');
+    assert.equal(wakeNightValue(''), null);
 });
 
 test('sleepDuration：晚上 / 凌晨入睡都算得对，异常返回 null', () => {

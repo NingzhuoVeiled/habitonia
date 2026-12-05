@@ -67,7 +67,18 @@ export function nightValue(time) {
     return m >= NOON ? m - NOON : m + NOON;
 }
 
-/** nightValue 的逆运算：折线纵轴值 → "HH:MM" */
+/**
+ * 起床时间的纵轴值：和 nightValue 同一根轴，但起床只可能从午夜往中午走。
+ * 过了中午也继续往下排（12:11 → 1451），不能像 nightValue 那样绕回 0，
+ * 否则 12:11 会被画到 00:11 附近，平均值也会被拉去半夜。
+ */
+export function wakeNightValue(time) {
+    const m = clockMinutes(time);
+    if (m == null) return null;
+    return m + NOON;
+}
+
+/** nightValue / wakeNightValue 的逆运算：折线纵轴值 → "HH:MM" */
 export function nightText(value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return '';

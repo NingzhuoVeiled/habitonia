@@ -9,6 +9,7 @@ import {
     nightText,
     nightValue,
     sleepDuration,
+    wakeNightValue,
 } from '../core/clock.mjs';
 import { focusMinutes, focusMonthMinutes } from '../core/focus-log.mjs';
 import {
@@ -75,7 +76,7 @@ function nightsOfMonth() {
             bed,
             wake: times.wake,
             bedValue: bed ? nightValue(bed) : null,
-            wakeValue: times.wake ? nightValue(times.wake) : null,
+            wakeValue: times.wake ? wakeNightValue(times.wake) : null,
             span: bed && times.wake ? sleepDuration(times.wake, bed) : null,
         });
     }
@@ -123,16 +124,23 @@ function sleepChart({ nights, endDay }) {
         if (n.bedValue != null) values.push(n.bedValue);
         if (n.wakeValue != null) values.push(n.wakeValue);
     }
+    const bedNights = nights.filter((n) => n.bedValue != null);
+    const wakeNights = nights.filter((n) => n.wakeValue != null);
+
     const min = Math.min(...values);
     const max = Math.max(...values);
     const pad = 20;
+    // 纵轴上端至少画到 23:00：睡觉时间再晚也压在 0:00 上方，不会和起床线交叉；
+    // 有更早的入睡（比如 22:00）时上端跟着继续往上。
+    const NIGHT_TOP = 11 * 60; // 23:00 在夜轴上的值
+    // 纵轴值以中午为 0 点；起床过了中午会排在 1440 之后，上限跟着放宽
+    const AXIS_MAX = 1440 + 12 * 60;
     let lo = Math.max(0, Math.floor((min - pad) / 30) * 30);
-    let hi = Math.min(1440, Math.ceil((max + pad) / 30) * 30);
-    if (hi - lo < 120) hi = Math.min(1440, lo + 120);
+    if (bedNights.length) lo = Math.min(lo, NIGHT_TOP);
+    let hi = Math.min(AXIS_MAX, Math.ceil((max + pad) / 30) * 30);
+    if (hi - lo < 120) hi = Math.min(AXIS_MAX, lo + 120);
     const y = (v) => TOP + ((v - lo) / (hi - lo)) * (BOTTOM - TOP);
 
-    const bedNights = nights.filter((n) => n.bedValue != null);
-    const wakeNights = nights.filter((n) => n.wakeValue != null);
     const pathOf = (list, key) =>
         list
             .map(
