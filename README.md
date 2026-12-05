@@ -32,7 +32,7 @@
 
 ## 版本更新 / What's new
 
-- 当前版本 **v1.1.0**（`package.json`、`android/app/build.gradle` 和 `web/core/releases.mjs` 保持一致）。
+- 当前版本 **v1.1.1**（`package.json`、`android/app/build.gradle` 和 `web/core/releases.mjs` 保持一致）。
 - 版本号与更新记录在 `web/core/releases.mjs`：`RELEASES` 第一条就是当前版本（`CURRENT_VERSION`）。
 - 发新版：在数组最前面加一条 `{ version, date, items: [{ en, zh }] }`。版本号变了，用户下次打开 App 会看到大悬浮更新窗口；窗口里会显示 `旧版本 → 新版本`。
 - 弹窗默认跟随 App 当前语言；日期下面有「中文 / English」切换按钮，可以在中英文更新内容之间来回切，只影响这个弹窗，不改 App 的语言设置。

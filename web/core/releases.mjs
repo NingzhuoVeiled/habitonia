@@ -8,6 +8,16 @@
 
 export const RELEASES = [
     {
+        version: '1.1.1',
+        date: '2026-12-05',
+        items: [
+            {
+                en: 'The sleep chart no longer plots a wake-up after noon near midnight: the average wake-up time is correct and the sleep line stays above the wake-up line. The axis now starts at 23:00.',
+                zh: '睡眠图不再把中午以后的起床画到午夜附近：平均起床时间正确，睡觉线始终在起床线上方；纵轴从 23:00 开始。',
+            },
+        ],
+    },
+    {
         version: '1.1.0',
         date: '2026-12-04',
         items: [
