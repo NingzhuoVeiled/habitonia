@@ -8,6 +8,20 @@
 
 export const RELEASES = [
     {
+        version: '1.3.0',
+        date: '2026-12-06',
+        items: [
+            {
+                en: 'Repeat launches are much faster: the app shell now loads from the on-device cache instead of waiting for the network for every asset.',
+                zh: '启动更快：再次打开时外壳直接读本机缓存，不再每个资源都等网络，几乎秒开。',
+            },
+            {
+                en: 'Dida tag mapping now offers a dropdown of tags that already exist in your Dida account, so you no longer need to type tag names.',
+                zh: '滴答标签映射支持直接下拉选择账号里已有的标签，不用再手动输入标签名。',
+            },
+        ],
+    },
+    {
         version: '1.2.0',
         date: '2026-12-06',
         items: [
