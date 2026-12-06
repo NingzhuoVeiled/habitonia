@@ -1,0 +1,600 @@
+/* ───────────── 专注统计页 ───────────── */
+
+:root {
+    --fs-c0: #0a84ff;
+    --fs-c1: #ff9f0a;
+    --fs-c2: #30b0c7;
+    --fs-c3: #af52de;
+    --fs-c4: #ffcc00;
+    --fs-c5: #8e8e93;
+}
+
+/* 顶部四张卡 */
+
+.fstgrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.fstcard {
+    min-width: 0;
+    padding: 11px 13px 12px;
+    border-radius: var(--radius);
+    background: var(--card);
+}
+
+.fstlabel {
+    display: block;
+    min-height: 31px;
+    font-size: 12.5px;
+    line-height: 1.25;
+    color: var(--muted);
+}
+
+.fstvalue {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    margin-top: 5px;
+    font-size: clamp(22px, 6.4vw, 28px);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+
+.fstvalue i {
+    flex: 0 0 auto;
+    font-style: normal;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--muted);
+}
+
+.fstsub {
+    display: block;
+    margin-top: 3px;
+    font-size: 10.5px;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Details 卡 */
+
+.fsdetails {
+    padding: 14px;
+}
+
+.fsdetailhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.fsdetailtitle {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.fstnav {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.fstnav span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fstnav button,
+.fsyearnav button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 50%;
+    font: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.fstnav button:disabled,
+.fsyearnav button:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.fstperiods {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin: 11px 0 12px;
+    padding: 3px;
+    border-radius: 11px;
+    background: color-mix(in srgb, var(--sep) 45%, transparent);
+}
+
+.fstperiod {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 7px 3px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.fstperiod.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 700;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.fstcustom {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.fstcustom input {
+    min-width: 0;
+    width: 100%;
+    max-width: 122px;
+    padding: 6px 7px;
+    border: 1px solid var(--sep);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 11.5px;
+}
+
+/* 环形图 */
+
+.fsdonutwrap {
+    margin: 2px 0 0;
+}
+
+.fsdonut {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.fsseg {
+    fill: none;
+    stroke-linecap: butt;
+}
+
+.fsleader {
+    fill: none;
+    stroke-width: 1.1;
+    opacity: 0.85;
+}
+
+.fsdonutval {
+    fill: var(--text);
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.fsdonutval.small {
+    font-size: 20px;
+}
+
+.fsdonutsub {
+    fill: var(--muted);
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.fsdonutlabel {
+    fill: var(--text);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.fsdlval {
+    font-weight: 700;
+}
+
+.fsdlname {
+    fill: var(--muted);
+    font-size: 9.5px;
+    font-weight: 500;
+}
+
+.fsnodonut {
+    padding: 32px 0;
+    text-align: center;
+}
+
+/* 排行 */
+
+.fsrankheadline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 4px;
+    padding-top: 10px;
+    border-top: 1px solid var(--sep);
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.fsdimselect {
+    max-width: 110px;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: right;
+    cursor: pointer;
+}
+
+.fsranking {
+    margin-top: 2px;
+}
+
+.fsrankrow {
+    margin-top: 10px;
+}
+
+.fsrankhead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+}
+
+.fsrankname {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fsrankmeta {
+    flex: 0 0 auto;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.fsrankbar {
+    height: 6px;
+    margin-top: 5px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--sep) 58%, transparent);
+}
+
+.fsrankbar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--fs-c5);
+}
+
+.fsttaghint {
+    margin: 9px 1px 0;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+/* 年度热力图 */
+
+.fsheatcard {
+    padding: 14px;
+}
+
+.fsheathead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.fsheattitle {
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.fsyearnav {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.fsyearnav span {
+    min-width: 40px;
+    text-align: center;
+}
+
+.fsheatfilter {
+    margin-top: 9px;
+}
+
+.fsheatfilter select {
+    width: 100%;
+    min-width: 0;
+    padding: 8px 10px;
+    border: 1px solid var(--sep);
+    border-radius: 9px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 12.5px;
+}
+
+.fsheatsum {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.fsheat {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 5px;
+    touch-action: pan-y;
+}
+
+.fsheatmonth,
+.fsheatday {
+    fill: var(--muted);
+    font-weight: 600;
+}
+
+.fsheatmonth {
+    font-size: 6.5px;
+}
+
+.fsheatday {
+    font-size: 6px;
+}
+
+.fsheatcell {
+    cursor: pointer;
+    transition: opacity 0.12s ease;
+}
+
+.fsheatcell.l0 {
+    fill: var(--sep);
+}
+
+.fsheatcell.l1 {
+    fill: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.fsheatcell.l2 {
+    fill: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.fsheatcell.l3 {
+    fill: color-mix(in srgb, var(--accent) 54%, transparent);
+}
+
+.fsheatcell.l4 {
+    fill: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+
+.fsheatcell.l5 {
+    fill: var(--accent);
+}
+
+.fsheatcell.future {
+    opacity: 0.28;
+}
+
+.fsheatcaption {
+    margin-top: 6px;
+    min-height: 16px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.fsheatlegend {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 7px;
+    font-size: 10px;
+    color: var(--muted);
+}
+
+.fsheatlegend span:first-child {
+    margin-right: 2px;
+}
+
+.fsheatlegend span:last-child {
+    margin-left: 2px;
+}
+
+.fsheatsw {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: var(--sep);
+}
+
+.fsheatsw.l1 {
+    background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.fsheatsw.l2 {
+    background: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+.fsheatsw.l3 {
+    background: color-mix(in srgb, var(--accent) 54%, transparent);
+}
+
+.fsheatsw.l4 {
+    background: color-mix(in srgb, var(--accent) 72%, transparent);
+}
+
+.fsheatsw.l5 {
+    background: var(--accent);
+}
+
+.fsheatempty {
+    padding: 8px 0 0;
+    font-size: 12px;
+    text-align: center;
+}
+
+/* 分类色：环形、排行、引线共用 */
+
+.fs-c0 {
+    color: var(--fs-c0);
+}
+
+.fs-c1 {
+    color: var(--fs-c1);
+}
+
+.fs-c2 {
+    color: var(--fs-c2);
+}
+
+.fs-c3 {
+    color: var(--fs-c3);
+}
+
+.fs-c4 {
+    color: var(--fs-c4);
+}
+
+.fs-c5,
+.fs-cmuted {
+    color: var(--fs-c5);
+}
+
+.fsseg.fs-c0,
+.fsleader.fs-c0 {
+    stroke: var(--fs-c0);
+}
+
+.fsseg.fs-c1,
+.fsleader.fs-c1 {
+    stroke: var(--fs-c1);
+}
+
+.fsseg.fs-c2,
+.fsleader.fs-c2 {
+    stroke: var(--fs-c2);
+}
+
+.fsseg.fs-c3,
+.fsleader.fs-c3 {
+    stroke: var(--fs-c3);
+}
+
+.fsseg.fs-c4,
+.fsleader.fs-c4 {
+    stroke: var(--fs-c4);
+}
+
+.fsseg.fs-c5,
+.fsseg.fs-cmuted,
+.fsleader.fs-c5,
+.fsleader.fs-cmuted {
+    stroke: var(--fs-c5);
+}
+
+.fsrankbar i.fs-c0 {
+    background: var(--fs-c0);
+}
+
+.fsrankbar i.fs-c1 {
+    background: var(--fs-c1);
+}
+
+.fsrankbar i.fs-c2 {
+    background: var(--fs-c2);
+}
+
+.fsrankbar i.fs-c3 {
+    background: var(--fs-c3);
+}
+
+.fsrankbar i.fs-c4 {
+    background: var(--fs-c4);
+}
+
+.fsrankbar i.fs-c5,
+.fsrankbar i.fs-cmuted {
+    background: var(--fs-c5);
+}
+
+@media (prefers-color-scheme: dark) {
+    .fstperiod.on {
+        background: #3a3a3c;
+    }
+
+    .fstcustom input,
+    .fsheatfilter select {
+        color-scheme: dark;
+    }
+
+    .fstvalue i,
+    .fstsub {
+        color: var(--muted);
+    }
+}
+
+@media (max-width: 360px) {
+    .fstcard {
+        padding: 10px 11px;
+    }
+
+    .fstlabel {
+        font-size: 11.5px;
+    }
+
+    .fstcustom input {
+        max-width: 100px;
+        font-size: 10.5px;
+    }
+}

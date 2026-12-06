@@ -230,6 +230,51 @@ test('五个 Tab 都能打开，笔记从习惯页顶栏进入', async ({ page }
     await expect(page.locator('#tabbar')).toBeVisible();
 });
 
+test('专注统计页：Practice 顶栏进入，四卡 / 环形 / 热力图 / 返回', async ({
+    page,
+}) => {
+    await page.clock.install({ time: new Date('2026-12-06T12:00:00') });
+    await openApp(page);
+
+    await expect(page.locator('#focusStatsBtn')).toBeHidden();
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Practice', exact: true })
+        .click();
+    await dismissPopups(page);
+    await expect(page.locator('#focusStatsBtn')).toBeVisible();
+
+    await page.locator('#focusStatsBtn').click();
+    await expect(page.locator('.pushhead .pushtitle')).toHaveText(
+        'Focus Statistics',
+    );
+    await expect(page.locator('#topbar')).toBeHidden();
+    await expect(page.locator('#tabbar')).toBeHidden();
+    await expect(page.locator('.fstcard')).toHaveCount(4);
+    await expect(page.locator('.fsdonut')).toBeVisible();
+    await expect(page.locator('.fsrankrow').first()).toBeVisible();
+    await expect(page.locator('.fsheat')).toBeVisible();
+    await expect(
+        page.locator('.fsheatcell[data-date="2026-12-06"]'),
+    ).toBeVisible();
+
+    // 排行维度可切到 Tag
+    await page.locator('#fstatsDim').selectOption('tag');
+    await expect(page.locator('.fsrankrow').first()).toBeVisible();
+
+    // 年度热力图可按具体清单筛选
+    await page.locator('#fstatsHeat').selectOption({ label: 'List: 阅读' });
+    await expect(page.locator('.fsheat')).toBeVisible();
+
+    // 点格子显示日期 / 时长 / 次数
+    await page.locator('.fsheatcell[data-date="2026-12-06"]').click();
+    await expect(page.locator('#fsHeatCaption')).toContainText('Dec 6');
+
+    await page.locator('#backFocusStats').click();
+    await expect(page.locator('#pageTitle')).toHaveText('Practice');
+    await expect(page.locator('#tabbar')).toBeVisible();
+});
+
 test('Profile 四维 / 境界默认折叠，选一个展开，离开再回来重新折叠', async ({
     page,
 }) => {

@@ -50,9 +50,11 @@ import {
 } from './core/dida-log.mjs';
 import {
     focusKey,
+    focusLists,
     focusWhen,
     indexFocus,
     lineFromFocus,
+    patchFocusLists,
     removeFocusByKey,
     replaceFocusByKey,
 } from './core/focus-log.mjs';
@@ -102,6 +104,8 @@ export const DIDA_KEY = 'lift:dida';
 export const DIDA_LAST_KEY = 'lift:dida:last';
 export const DIDA_FOCUS_LAST_KEY = 'lift:dida:focus:last';
 export const DIDA_FOCUS_SINCE_KEY = 'lift:dida:focus:since';
+export const DIDA_FOCUS_LISTS_KEY = 'lift:dida:focus:lists';
+const FOCUS_LISTS_VERSION = '1';
 export const DIDA_THROTTLE = 10 * 60 * 1000;
 export const DIDA_FOCUS_THROTTLE = 10 * 60 * 1000;
 // 标签列表只在打开设置时拉：一分钟内反复进出不重复请求
@@ -180,6 +184,7 @@ export function readHash() {
     if (h === '#workout') return { page: 'workout', name: '' };
     if (h === '#note') return { page: 'note', name: '' };
     if (h === '#practice') return { page: 'practice', name: '' };
+    if (h === '#focus') return { page: 'focus-stat', name: '' };
     if (h === '#level') return { page: 'level', name: '' };
     if (h === '#friends') return { page: 'friends', name: '' };
     if (h === '#addfriend') return { page: 'addfriend', name: '' };
@@ -260,6 +265,14 @@ export const state = {
     wstatWeight: false,
     weightEditing: false,
     weightPick: null,
+    fstatsPeriod: 'day', // day | week | month | custom
+    fstatsAnchor: todayISO(),
+    fstatsCustomStart: shiftDate(todayISO(), -6),
+    fstatsCustomEnd: todayISO(),
+    fstatsDim: 'task', // task | list | tag
+    fstatsYear: Number(todayISO().slice(0, 4)),
+    fstatsHeatDim: 'all', // all | task | list | tag
+    fstatsHeatValue: '',
     noteEditing: false,
     connectOpen: false,
     settingsView: '', // '' = 设置导航页；其余是子页 key
@@ -448,6 +461,13 @@ export function saveDidaToken(token) {
         state.didaTags = [];
         state.didaTagsAt = 0;
         state.didaTagsError = '';
+        state.didaProjects = [];
+        didaProjectsInflight = null;
+        try {
+            localStorage.removeItem(DIDA_FOCUS_LISTS_KEY);
+        } catch {
+            /* ignore */
+        }
     }
 }
 
@@ -457,12 +477,15 @@ export function clearDidaToken() {
         localStorage.removeItem(DIDA_LAST_KEY);
         localStorage.removeItem(DIDA_FOCUS_LAST_KEY);
         localStorage.removeItem(DIDA_FOCUS_SINCE_KEY);
+        localStorage.removeItem(DIDA_FOCUS_LISTS_KEY);
     } catch {
         /* ignore */
     }
     state.didaTags = [];
     state.didaTagsAt = 0;
     state.didaTagsError = '';
+    state.didaProjects = [];
+    didaProjectsInflight = null;
 }
 
 let didaTagsInflight = null; // { token, promise }
@@ -509,6 +532,32 @@ export async function loadDidaTags({ force = false } = {}) {
     }
 }
 
+let didaProjectsInflight = null;
+
+/** 清单名只影响日志可读性；拿不到也照常记任务 */
+async function loadDidaProjects(client) {
+    if (state.didaProjects.length > 0) return state.didaProjects;
+    if (didaProjectsInflight) return didaProjectsInflight;
+
+    const token = loadDidaToken();
+    const promise = (async () => {
+        try {
+            const list = await client.listProjects();
+            if (loadDidaToken() !== token) return [];
+            state.didaProjects = Array.isArray(list) ? list : [];
+        } catch {
+            if (loadDidaToken() === token) state.didaProjects = [];
+        }
+        return state.didaProjects;
+    })();
+    didaProjectsInflight = promise;
+    try {
+        return await promise;
+    } finally {
+        if (didaProjectsInflight === promise) didaProjectsInflight = null;
+    }
+}
+
 /* ───────────── 滴答专注的同步游标 ───────────── */
 
 export function focusSince() {
@@ -546,6 +595,25 @@ export function focusSyncFrom(since, last) {
     const lastISO = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
     const from = shiftDate(lastISO, -1);
     return from > since ? from : since;
+}
+
+/** 一次性的清单补全：只给已存在的 focus 行补 [list::]，不新增/删除会话 */
+function focusListsBackfillNeeded() {
+    try {
+        return (
+            localStorage.getItem(DIDA_FOCUS_LISTS_KEY) !== FOCUS_LISTS_VERSION
+        );
+    } catch {
+        return false;
+    }
+}
+
+function markFocusListsBackfilled() {
+    try {
+        localStorage.setItem(DIDA_FOCUS_LISTS_KEY, FOCUS_LISTS_VERSION);
+    } catch {
+        /* ignore */
+    }
 }
 
 /** habits.json 里的 dida 段；第一次用时补默认值 */
@@ -716,7 +784,9 @@ export async function loadDidaLogs() {
                 refreshDerived();
                 if (
                     !state.connectOpen &&
-                    (state.page === 'practice' || state.page === 'level')
+                    (state.page === 'practice' ||
+                        state.page === 'level' ||
+                        state.page === 'focus-stat')
                 ) {
                     renderKeepScroll();
                 }
@@ -785,7 +855,11 @@ export async function loadFocusLogs() {
             }
             if (changed) {
                 refreshDerived();
-                if (!state.connectOpen && state.page === 'practice') {
+                if (
+                    !state.connectOpen &&
+                    (state.page === 'practice' ||
+                        state.page === 'focus-stat')
+                ) {
                     renderKeepScroll();
                 }
             }
@@ -897,15 +971,9 @@ export async function syncDida({ force = false } = {}) {
             const client = createDidaClient({ token });
 
             // 清单名只影响日志可读性；拿不到也照常记任务
-            if (state.didaProjects.length === 0) {
-                try {
-                    state.didaProjects = await client.listProjects();
-                } catch {
-                    state.didaProjects = [];
-                }
-            }
+            const projects = await loadDidaProjects(client);
             const nameById = new Map(
-                state.didaProjects.map((p) => [p.id, p.name]),
+                projects.map((p) => [p.id, p.name]),
             );
 
             const from = syncFromDate(since, last);
@@ -990,7 +1058,9 @@ export async function syncDida({ force = false } = {}) {
                 // 设置页正在输入时不要整页重画，只更新状态文字
                 if (
                     !state.connectOpen &&
-                    (state.page === 'practice' || state.page === 'level')
+                    (state.page === 'practice' ||
+                        state.page === 'level' ||
+                        state.page === 'focus-stat')
                 ) {
                     renderKeepScroll();
                 }
@@ -1031,7 +1101,8 @@ export async function syncDidaFocus({ force = false } = {}) {
     }
 
     const last = lastFocusSync();
-    if (!force && Date.now() - last < DIDA_FOCUS_THROTTLE) return;
+    const backfill = focusListsBackfillNeeded();
+    if (!force && !backfill && Date.now() - last < DIDA_FOCUS_THROTTLE) return;
 
     focusInflight = (async () => {
         state.focusBusy = true;
@@ -1041,8 +1112,19 @@ export async function syncDidaFocus({ force = false } = {}) {
         try {
             // 先确保镜像里的专注日志已经就位，再按 type:id 去重追加
             await loadFocusLogs();
+            // 清单兜底要用同日已完成任务；任务日志也先就位
+            await loadDidaLogs();
             const client = createDidaClient({ token });
-            const from = focusSyncFrom(since, last);
+            const projects = await loadDidaProjects(client);
+            const nameById = new Map(
+                projects.map((p) => [p.id, p.name]),
+            );
+            const projectByTaskId = new Map();
+            for (const [id, entry] of state.didaById ?? []) {
+                if (entry?.project) projectByTaskId.set(id, entry.project);
+            }
+            const recentFrom = focusSyncFrom(since, last);
+            const from = backfill ? since : recentFrom;
             const { records, unsupportedTypes } =
                 from <= state.today
                     ? await fetchFocusAll(client, {
@@ -1053,6 +1135,7 @@ export async function syncDidaFocus({ force = false } = {}) {
 
             // 两种类型都 404：账号 / 接口不支持专注；不影响任务同步
             if (unsupportedTypes.length === 2) {
+                if (backfill) markFocusListsBackfilled();
                 localStorage.setItem(
                     DIDA_FOCUS_LAST_KEY,
                     String(Date.now()),
@@ -1097,17 +1180,37 @@ export async function syncDidaFocus({ force = false } = {}) {
 
                 const when = focusWhen(record);
                 if (!when) continue;
-                const line = lineFromFocus(record, { type: kind });
-                if (!line) continue;
 
                 const month = when.date.slice(0, 7);
                 const existing = state.focusByKey.get(key);
+                // 历史补全只更新旧行；最近同步窗口里新出现的记录仍然照常追加入账
+                if (backfill && !existing && when.date < recentFrom) continue;
+
+                const oldBackfill =
+                    backfill && existing && when.date < recentFrom;
+                const oldMonth = existing?.date?.slice(0, 7) || '';
+                const line = oldBackfill
+                    ? // 旧行只补清单，任务 / 时间 / 备注 / 标签都不动
+                      patchFocusLists(
+                          existing.raw,
+                          focusLists(record, {
+                              projectNameById: nameById,
+                              projectByTaskId,
+                          }),
+                      )
+                    : lineFromFocus(record, {
+                          type: kind,
+                          projectNameById: nameById,
+                          projectByTaskId,
+                      });
+                if (!line) continue;
+
                 if (existing) {
                     if (existing.raw === line) continue;
 
-                    // 老数据 / 滴答里改过：同一 type:id 替换成最新的一行
-                    const oldMonth = existing.date?.slice(0, 7);
-                    if (oldMonth && oldMonth !== month) {
+                    // 老数据 / 滴答里改过：同一 type:id 替换成最新的一行。
+                    // 历史补全只改清单，日期不会跟着 API 移动。
+                    if (!oldBackfill && oldMonth && oldMonth !== month) {
                         const oldText = state.focus[oldMonth];
                         if (oldText) {
                             const next = removeFocusByKey(oldText, key);
@@ -1119,13 +1222,14 @@ export async function syncDidaFocus({ force = false } = {}) {
                         }
                     }
 
-                    const text = state.focus[month] ?? '';
+                    const targetMonth = oldBackfill ? oldMonth || month : month;
+                    const text = state.focus[targetMonth] ?? '';
                     const next = replaceFocusByKey(text, key, line);
                     if (next !== text) {
-                        state.focus[month] = next;
-                        state.repo.set(`focus/${month}.md`, next);
+                        state.focus[targetMonth] = next;
+                        state.repo.set(`focus/${targetMonth}.md`, next);
                         changed = true;
-                    } else if (oldMonth !== month) {
+                    } else if (!oldBackfill && oldMonth !== month) {
                         // 日期变了：旧月份已删，新月份还没这行 → 追加
                         state.focus[month] = appendLine(text, line);
                         state.repo.set(`focus/${month}.md`, state.focus[month]);
@@ -1144,7 +1248,8 @@ export async function syncDidaFocus({ force = false } = {}) {
 
             // 最近两天删记录：API 不再返回已同步的 key → 删行。
             // 一种类型查询失败或窗口里一条都没返回时不回滚。
-            if (records.length > 0 && unsupportedTypes.length === 0) {
+            // 历史补全不跑这段：只补清单，不改变已有会话。
+            if (!backfill && records.length > 0 && unsupportedTypes.length === 0) {
                 for (const date of [state.today, shiftDate(state.today, -1)]) {
                     if (date < from) continue;
                     for (const entry of state.focusByDate.get(date) ?? []) {
@@ -1164,6 +1269,7 @@ export async function syncDidaFocus({ force = false } = {}) {
                 }
             }
 
+            if (backfill) markFocusListsBackfilled();
             localStorage.setItem(DIDA_FOCUS_LAST_KEY, String(Date.now()));
             state.focusStatus = {
                 state: 'synced',
@@ -1174,7 +1280,11 @@ export async function syncDidaFocus({ force = false } = {}) {
 
             if (changed) {
                 refreshDerived();
-                if (!state.connectOpen && state.page === 'practice') {
+                if (
+                    !state.connectOpen &&
+                    (state.page === 'practice' ||
+                        state.page === 'focus-stat')
+                ) {
                     renderKeepScroll();
                 }
             }
@@ -1575,6 +1685,13 @@ export function renderHeader() {
         achBtn.dataset.badge = state.achievementBadge ? '1' : '0';
     }
 
+    // 专注统计入口只在 Practice 页，放在洞府按钮左边
+    const focusBtn = $('focusStatsBtn');
+    if (focusBtn) {
+        focusBtn.hidden = state.page !== 'practice' || state.connectOpen;
+        focusBtn.setAttribute('aria-label', tr('Focus Statistics'));
+    }
+
     // 洞府入口只在 Practice 页，放在同步状态点左边
     const caveBtn = $('caveBtn');
     if (caveBtn) {
@@ -1588,6 +1705,7 @@ export function renderHeader() {
         state.connectOpen ||
         state.page === 'stats' ||
         state.page === 'habit-stat' ||
+        state.page === 'focus-stat' ||
         state.page === 'addfriend'
             ? null
             : state.page;
@@ -1624,9 +1742,11 @@ export function renderHeader() {
                 ? tr('Workout')
                 : state.page === 'practice'
                   ? tr('Practice')
-                  : state.page === 'level'
-                    ? tr('Profile')
-                    : state.page === 'friends'
+                  : state.page === 'focus-stat'
+                    ? tr('Focus Statistics')
+                    : state.page === 'level'
+                      ? tr('Profile')
+                      : state.page === 'friends'
                       ? tr('Friends')
                       : state.page === 'addfriend'
                         ? tr('Add friend')
@@ -1691,6 +1811,7 @@ export function applyShell() {
     const pushed =
         (state.page === 'habit-stat' ||
             state.page === 'workout-stat' ||
+            state.page === 'focus-stat' ||
             state.page === 'note' ||
             state.page === 'addfriend') &&
         !state.connectOpen;
@@ -1746,9 +1867,11 @@ export function setPage(page) {
                       ? '#addfriend'
                       : page === 'stats'
                         ? '#stats'
-                        : '';
+                        : page === 'focus-stat'
+                          ? '#focus'
+                          : '';
     render();
-    if (page === 'practice') syncDidaAll();
+    if (page === 'practice' || page === 'focus-stat') syncDidaAll();
 }
 
 export function openConnect() {

@@ -74,8 +74,72 @@ export function focusKey(record, fallbackType = '') {
     return id && type ? `${type}:${id}` : '';
 }
 
+/** task 对象上的清单名：显式名称 > projectId 映射 > 完成任务 id 映射 */
+function listNameOf(task, record, projectNameById, projectByTaskId) {
+    if (!task || typeof task !== 'object') return '';
+
+    const explicit =
+        task.projectName ??
+        task.listName ??
+        task.project?.name ??
+        task.list?.name ??
+        record?.projectName ??
+        record?.listName ??
+        '';
+    if (explicit) return cleanText(explicit);
+
+    const projectId =
+        task.projectId ??
+        task.listId ??
+        task.project?.id ??
+        task.list?.id ??
+        record?.projectId ??
+        record?.listId;
+    if (projectId != null) {
+        const mapped =
+            projectNameById?.get?.(projectId) ??
+            projectNameById?.get?.(String(projectId));
+        if (mapped) return cleanText(mapped);
+    }
+
+    const taskId = task.id ?? task.taskId;
+    if (taskId != null) {
+        const mapped =
+            projectByTaskId?.get?.(taskId) ??
+            projectByTaskId?.get?.(String(taskId));
+        if (mapped) return cleanText(mapped);
+    }
+
+    return '';
+}
+
+/** 接口记录 → 去重后的清单名；行生成和历史补全共用 */
+export function focusLists(
+    record,
+    { projectNameById = null, projectByTaskId = null } = {},
+) {
+    const taskObjects = Array.isArray(record?.tasks) ? record.tasks : [];
+    return [
+        ...new Set(
+            taskObjects
+                .map((t) =>
+                    listNameOf(t, record, projectNameById, projectByTaskId),
+                )
+                .filter(Boolean),
+        ),
+    ];
+}
+
 /** 接口记录 → 一行 markdown；缺 id / 类型 / 时间返回 null */
-export function lineFromFocus(record, { now = Date.now(), type = '' } = {}) {
+export function lineFromFocus(
+    record,
+    {
+        now = Date.now(),
+        type = '',
+        projectNameById = null,
+        projectByTaskId = null,
+    } = {},
+) {
     if (!record || record.id === undefined || record.id === null) return null;
     const id = cleanText(record.id);
     const kind = focusType(record, type);
@@ -84,15 +148,21 @@ export function lineFromFocus(record, { now = Date.now(), type = '' } = {}) {
     const when = focusWhen(record, { now });
     if (!when) return null;
 
-    const tasks = (Array.isArray(record.tasks) ? record.tasks : [])
+    const taskObjects = Array.isArray(record.tasks) ? record.tasks : [];
+    const tasks = taskObjects
         .map((t) =>
             cleanText(
                 typeof t === 'string' ? t : t?.title || t?.timerName || '',
             ),
         )
         .filter(Boolean);
+    const cleanLists = focusLists(record, {
+        projectNameById,
+        projectByTaskId,
+    });
+
     const tags = [];
-    for (const t of Array.isArray(record.tasks) ? record.tasks : []) {
+    for (const t of taskObjects) {
         if (Array.isArray(t?.tags)) tags.push(...t.tags);
         else if (t?.tag) tags.push(t.tag);
     }
@@ -111,10 +181,44 @@ export function lineFromFocus(record, { now = Date.now(), type = '' } = {}) {
         `[min:: ${when.min}]`,
     ];
     for (const task of tasks) parts.push(`[task:: ${task}]`);
+    for (const list of cleanLists) parts.push(`[list:: ${list}]`);
     for (const tag of cleanTags) parts.push(`[tag:: ${tag}]`);
     if (note) parts.push(`[note:: ${note}]`);
     parts.push(`[date:: ${when.date}]`);
     return parts.join(' ');
+}
+
+/**
+ * 历史补全专用：只替换/插入 [list::]，其他 token、任务、时间、备注原样保留。
+ * 拿不到清单时返回原文，避免把旧行改坏。
+ */
+export function patchFocusLists(raw, lists = []) {
+    const src = String(raw ?? '');
+    const clean = [
+        ...new Set(
+            (Array.isArray(lists) ? lists : [])
+                .map((l) => cleanText(l))
+                .filter(Boolean),
+        ),
+    ];
+    if (!src || clean.length === 0) return src;
+
+    const without = src.replace(/\s*\[list::\s*[^\]]*\]/g, '');
+    const tokens = clean.map((list) => `[list:: ${list}]`).join(' ');
+
+    let index = -1;
+    const taskRe = /\[task::\s*[^\]]*\]/g;
+    for (const match of without.matchAll(taskRe)) {
+        index = match.index + match[0].length;
+    }
+    if (index < 0) {
+        const before = without.search(/\[(?:tag|note|date)::/);
+        index = before >= 0 ? before : without.length;
+    }
+
+    const left = without.slice(0, index).replace(/\s+$/, '');
+    const right = without.slice(index).replace(/^\s+/, '');
+    return `${left} ${tokens}${right ? ` ${right}` : ''}`;
 }
 
 /** 解析一整月的专注日志；只收带 id / type / min 的机器行 */
@@ -146,6 +250,11 @@ export function parseFocus(text) {
                 .filter((t) => t.key === 'task')
                 .map((t) => t.value)
                 .filter(Boolean),
+            lists: e.tokens
+                .filter((t) => t.key === 'list')
+                .map((t) => t.value)
+                .filter(Boolean),
+            list: tokenValue(e, 'list'),
             tags: e.tokens
                 .filter((t) => t.key === 'tag')
                 .map((t) => t.value)

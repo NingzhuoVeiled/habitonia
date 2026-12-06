@@ -19,6 +19,7 @@ const SHELL = [
     './charts.css',
     './controls.css',
     './cultivation.css',
+    './focusstats.css',
     './friends.css',
     './achievements.css',
     './app.mjs',

@@ -50,6 +50,11 @@ import {
     saveMode,
 } from './local.mjs';
 import { backupFileName, buildBackup, parseBackup } from './core/backup.mjs';
+import {
+    focusYears,
+    rangeFor,
+    shiftAnchor,
+} from './core/focus-stats.mjs';
 import { normalizeFriendCode } from './core/friend-identity.mjs';
 import { ME_KEY } from './friends-api.mjs';
 import {
@@ -115,6 +120,7 @@ import {
     toggleTabPref,
 } from './pages/settings.mjs';
 import { renderPractice } from './pages/practice.mjs';
+import { renderFocusStat } from './pages/focus-stat.mjs';
 import { renderLevel } from './pages/level.mjs';
 import { renderAddFriend, renderFriends } from './pages/friends.mjs';
 import { checkApkUpdate, maybeShowReleaseNotes } from './pages/releases.mjs';
@@ -691,6 +697,10 @@ function bind() {
             openAchievementsSheet();
             return;
         }
+        if (ev.target.closest('#focusStatsBtn')) {
+            setPage('focus-stat');
+            return;
+        }
         if (ev.target.closest('#caveBtn')) {
             openCaveSheet();
             return;
@@ -1191,6 +1201,63 @@ function bind() {
             return;
         }
 
+        if (state.page === 'focus-stat') {
+            if (ev.target.closest('#backFocusStats')) {
+                setPage('practice');
+                return;
+            }
+            const period = ev.target.closest('[data-fstats-period]');
+            if (period) {
+                state.fstatsPeriod =
+                    period.dataset.fstatsPeriod || 'day';
+                if (state.fstatsPeriod !== 'custom') {
+                    state.fstatsAnchor = state.today;
+                }
+                renderKeepScroll();
+                return;
+            }
+            const nav = ev.target.closest('[data-fstats-nav]');
+            if (nav) {
+                const delta = Number(nav.dataset.fstatsNav) || 0;
+                const anchor =
+                    state.fstatsAnchor <= state.today
+                        ? state.fstatsAnchor
+                        : state.today;
+                const next = shiftAnchor(
+                    state.fstatsPeriod,
+                    anchor,
+                    delta,
+                );
+                const range = rangeFor(state.fstatsPeriod, next, {
+                    start: state.fstatsCustomStart,
+                    end: state.fstatsCustomEnd,
+                });
+                if (delta > 0 && range.start > state.today) return;
+                state.fstatsAnchor = next;
+                renderKeepScroll();
+                return;
+            }
+            const yearBtn = ev.target.closest('[data-fstats-year]');
+            if (yearBtn) {
+                const years = focusYears(state.focusByDate, state.today);
+                const minYear = years[0] ?? Number(state.today.slice(0, 4));
+                const maxYear =
+                    years.at(-1) ?? Number(state.today.slice(0, 4));
+                const next = Math.max(
+                    minYear,
+                    Math.min(
+                        maxYear,
+                        Number(state.fstatsYear) +
+                            Number(yearBtn.dataset.fstatsYear),
+                    ),
+                );
+                state.fstatsYear = next;
+                renderKeepScroll();
+                return;
+            }
+            return;
+        }
+
         if (state.page === 'note') {
             if (ev.target.closest('#backNote')) {
                 // 编辑中直接返回也要落盘，别把刚敲的字丢了
@@ -1376,6 +1443,15 @@ function bind() {
 
     // 图表：手指滑动 / 鼠标悬停看当天的数值
     $('view').addEventListener('pointerdown', (ev) => {
+        const heatCell = ev.target.closest?.('.fsheatcell');
+        if (heatCell && state.page === 'focus-stat') {
+            hideChartTip();
+            const caption = $('fsHeatCaption');
+            if (caption) {
+                caption.textContent = heatCell.dataset.caption || '';
+            }
+            return;
+        }
         const svg = ev.target.closest?.('svg.wchart');
         if (svg) {
             showChartTip(svg, ev);
@@ -1415,6 +1491,45 @@ function bind() {
     );
 
     $('view').addEventListener('change', async (ev) => {
+        if (state.page === 'focus-stat') {
+            if (ev.target.id === 'fstatsDim') {
+                state.fstatsDim = ev.target.value || 'task';
+                renderKeepScroll();
+                return;
+            }
+            if (ev.target.id === 'fstatsHeat') {
+                try {
+                    const [dim, value] = JSON.parse(ev.target.value);
+                    state.fstatsHeatDim = dim;
+                    state.fstatsHeatValue = value ?? '';
+                } catch {
+                    state.fstatsHeatDim = 'all';
+                    state.fstatsHeatValue = '';
+                }
+                renderKeepScroll();
+                return;
+            }
+            if (
+                ev.target.id === 'fstatsStart' ||
+                ev.target.id === 'fstatsEnd'
+            ) {
+                let start =
+                    ev.target.id === 'fstatsStart'
+                        ? ev.target.value
+                        : state.fstatsCustomStart;
+                let end =
+                    ev.target.id === 'fstatsEnd'
+                        ? ev.target.value
+                        : state.fstatsCustomEnd;
+                if (!start || !end) return;
+                if (start > end) [start, end] = [end, start];
+                state.fstatsCustomStart = start > state.today ? state.today : start;
+                state.fstatsCustomEnd = end > state.today ? state.today : end;
+                state.fstatsPeriod = 'custom';
+                renderKeepScroll();
+                return;
+            }
+        }
         if (ev.target.id === 'restoreFile') {
             await importBackupFile(ev.target.files?.[0]);
             ev.target.value = '';
@@ -1517,6 +1632,10 @@ function bind() {
                 backToWorkout();
                 return;
             }
+            if (state.page === 'focus-stat') {
+                setPage('practice');
+                return;
+            }
             if (state.page === 'stats') {
                 backToHabits();
                 return;
@@ -1567,7 +1686,7 @@ function bind() {
         if (leavingNote) saveNoteText();
         state.noteEditing = false;
         render();
-        if (state.page === 'practice') {
+        if (state.page === 'practice' || state.page === 'focus-stat') {
             Promise.resolve(syncDidaAll()).then(() => schedulePublish(1500));
         }
         if (state.page === 'friends') {
@@ -1619,6 +1738,7 @@ registerPage('workout', renderWorkout);
 registerPage('workout-stat', renderWorkoutStat);
 registerPage('stats', renderStats);
 registerPage('practice', renderPractice);
+registerPage('focus-stat', renderFocusStat);
 registerPage('level', renderLevel);
 registerPage('friends', renderFriends);
 registerPage('addfriend', renderAddFriend);

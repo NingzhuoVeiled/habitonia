@@ -10,6 +10,7 @@ import {
     indexFocus,
     lineFromFocus,
     parseFocus,
+    patchFocusLists,
     removeFocusByKey,
     replaceFocusByKey,
 } from '../web/core/focus-log.mjs';
@@ -78,6 +79,54 @@ test('lineFromFocus / parseFocus：任务标签写进 [tag::]', () => {
     assert.match(line, /\[task:: 写完周报\] \[tag:: 工作\] \[tag:: 学习\]/);
     const entry = parseFocus(`${line}\n`).entries[0];
     assert.deepEqual(entry.tags, ['工作', '学习']);
+});
+
+test('lineFromFocus / parseFocus：清单名写进 [list::] 并去重', () => {
+    const line = lineFromFocus(
+        record({
+            tasks: [
+                { title: '写完周报', projectId: 'p1', tags: ['工作'] },
+                { title: '看论文', projectName: '学习' },
+                { title: '写完周报', projectId: 'p1' },
+            ],
+        }),
+        { projectNameById: new Map([['p1', '工作']]) },
+    );
+    assert.match(line, /\[task:: 写完周报\] \[task:: 看论文\]/);
+    assert.match(line, /\[list:: 工作\] \[list:: 学习\]/);
+    const entry = parseFocus(`${line}\n`).entries[0];
+    assert.deepEqual(entry.lists, ['工作', '学习']);
+    assert.equal(entry.list, '工作');
+});
+
+test('lineFromFocus：没有 projectId 时用已完成任务的 project 兜底', () => {
+    const line = lineFromFocus(
+        record({ tasks: [{ id: 't1', title: '写完周报' }] }),
+        { projectByTaskId: new Map([['t1', '工作']]) },
+    );
+    assert.match(line, /\[list:: 工作\]/);
+});
+
+test('lineFromFocus：拿不到清单时不写 [list::]', () => {
+    const line = lineFromFocus(record());
+    assert.doesNotMatch(line, /\[list::/);
+});
+
+test('patchFocusLists：只替换清单 token，其他字段原样保留', () => {
+    const raw =
+        '- [x] Focus 25m [id:: f1] [type:: pomodoro] [start:: 09:00] [end:: 09:25] [min:: 25] [task:: 写完周报] [tag:: 工作] [note:: Deep work] [date:: 2026-11-30]';
+    const withList = patchFocusLists(raw, ['工作']);
+    assert.match(
+        withList,
+        /\[task:: 写完周报\] \[list:: 工作\] \[tag:: 工作\]/,
+    );
+    assert.match(withList, /\[note:: Deep work\]/);
+    assert.equal(patchFocusLists(withList, ['学习']), withList.replace('[list:: 工作]', '[list:: 学习]'));
+    assert.equal(
+        patchFocusLists(patchFocusLists(withList, ['学习']), ['学习']),
+        patchFocusLists(withList, ['学习']),
+    );
+    assert.equal(patchFocusLists(raw, []), raw);
 });
 
 test('lineFromFocus：没有 endTime 时用 duration 补；缺 id / 时长返回 null', () => {
