@@ -8,6 +8,52 @@
 
 export const RELEASES = [
     {
+        version: '1.2.0',
+        date: '2026-12-06',
+        items: [
+            {
+                en: 'New achievements: 39 fixed badges plus tag-mastery ladders across eight families. Unlock cards pop for seven days, and the trophy in Profile opens the gallery; badges never grant XP.',
+                zh: '新增成就系统：8 个家族、39 个固定徽章，外加按标签累计的专精阶梯。新解锁的卡在 7 天内连弹，个人页奖杯打开展示柜；成就只给徽章，不加 XP。',
+            },
+            {
+                en: 'New weekly caves on Practice: pick Shallow, Mid or Deep to see the price, pay Spirit stones and reveal the challenge. Success pays cave XP; failure only loses the entry fee. One cave per week, refreshed on Monday.',
+                zh: '修炼页新增每周洞府：选浅层 / 中层 / 深层，付费后揭晓挑战。成功按洞府等级、深度和消耗发 XP，失败只损失入场灵石。每周一座，周一刷新。',
+            },
+            {
+                en: 'Each pomodoro of at least 25 minutes earns one Spirit stone. Refining is gone; stones are now spent on caves, while legacy refine records still count for XP.',
+                zh: '每个 ≥25 分钟的番茄钟得 1 灵石。炼化入口已移除，灵石改为洞府入场消耗；历史炼化记录和 XP 仍然保留。',
+            },
+            {
+                en: 'The realm curve is about 50% longer (cap 71,175 XP) and Tribulation is split into early, mid, late and consummation. Cave XP counts toward total cultivation only.',
+                zh: '境界曲线整体拉长约 50%（上限 71,175 XP），渡劫拆成初期 / 中期 / 后期 / 大圆满。洞府 XP 只加总修为，不进四维。',
+            },
+            {
+                en: 'The Level tab is now Profile. Dimensions, Realms and the XP log share one fold-out arrow; dimension rows show today’s gain, and the today line adds today’s Spirit stones.',
+                zh: '等级 Tab 改名为「个人 / Profile」。四维、境界、XP 收支统一从右下箭头展开；四维每行显示今日新增，今日 XP 旁显示今日获得的灵石。',
+            },
+            {
+                en: 'The XP log is now an inline section with Today / Last 7 days / All time, listing habits, perfect days, tasks, streaks, caves and legacy refine XP.',
+                zh: 'XP 收支改为页内分区，可切换今天 / 最近 7 天 / 全部时间，按天列出习惯、全勤、任务、连击、洞府和历史炼化。',
+            },
+            {
+                en: 'Practice drops the task-XP hero and the separate 7-day task-XP chart. The focus chart now adds a mapped-task line, and its tooltip lists that day’s tasks as counted or not counted.',
+                zh: '修炼页移除今日任务 XP 大卡和单独的任务 XP 柱状图。专注 7 天图新增有映射任务量折线，提示里列出当天任务并标出是否计入。',
+            },
+            {
+                en: 'Settings → Guides now splits the core loop into seven topics and adds a separate Level & XP guide.',
+                zh: '设置 → 攻略新增七个方向的核心玩法攻略，以及独立的等级与 XP 攻略。',
+            },
+            {
+                en: 'Friend details now show last-7-day XP on the realm card, with the four-dimensions button inside the card and today’s gain in the popup.',
+                zh: '好友详情在段位卡显示最近 7 天 XP，四维按钮移进卡内，弹窗里显示对方最近一天各维新增。',
+            },
+            {
+                en: 'Focus records now keep Dida tags, so tag-mastery achievements and the focus chart tooltip work from historical sessions. Local backups now include cave records.',
+                zh: '专注记录现在保留滴答标签，标签专精成就和专注图的任务提示都能从历史记录里算出来；本机备份现在包含洞府记录。',
+            },
+        ],
+    },
+    {
         version: '1.1.1',
         date: '2026-12-05',
         items: [

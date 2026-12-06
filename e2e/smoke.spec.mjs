@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { CURRENT_VERSION, RELEASES } from '../web/core/releases.mjs';
+
+const LATEST_NOTES = RELEASES[0].items[0].zh;
 
 /** 和 App 一样用本地日期，避免跨时区对不上 */
 function dayISO(delta = 0) {
@@ -56,7 +59,7 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     const sheet = page.locator('.releasesheet');
     const update = page.locator('.updatesheet');
     await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText('v1.1.1');
+    await expect(sheet).toContainText(`v${CURRENT_VERSION}`);
 
     // 默认跟随 App 语言（英文）；日期下方按钮切中文，再切回英文
     await expect(page.locator('.releasekicker')).toHaveText("What's new");
@@ -64,7 +67,7 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     await page.locator('#releaseLang').click();
     await expect(page.locator('.releasekicker')).toHaveText('更新内容');
     await expect(page.locator('#releaseLang')).toContainText('English');
-    await expect(sheet).toContainText('睡眠图不再把中午以后');
+    await expect(sheet).toContainText(LATEST_NOTES);
     await page.locator('#releaseLang').click();
     await expect(page.locator('.releasekicker')).toHaveText("What's new");
     await expect(page.locator('#releaseLang')).toContainText('中文');
@@ -92,7 +95,7 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('button', { name: /What's new/ }).click();
     const entry = page.locator('.releaseentry').first();
-    await expect(entry).toContainText('v1.1.1');
+    await expect(entry).toContainText(`v${CURRENT_VERSION}`);
     await expect(entry).toContainText('Current');
 
     // 页面最上方是去 Gitee 装最新版的按钮，下面是更新历史
@@ -139,7 +142,7 @@ async function openAsApk(page, versionInfo) {
 
 test('APK 版本落后：公告关掉后弹 Gitee 下载窗', async ({ page }) => {
     await openAsApk(page, {
-        version: '1.1.2',
+        version: '9.9.9',
         date: '2026-12-10',
         download: 'https://gitee.com/ningzhuo/habitonia/releases',
     });
@@ -153,8 +156,8 @@ test('APK 版本落后：公告关掉后弹 Gitee 下载窗', async ({ page }) =
     await page.locator('#releaseDismiss').click();
     await expect(sheet).toHaveCount(0);
     await expect(update).toBeVisible();
-    await expect(update).toContainText('v1.1.1');
-    await expect(update).toContainText('v1.1.2');
+    await expect(update).toContainText(`v${CURRENT_VERSION}`);
+    await expect(update).toContainText('v9.9.9');
     await expect(update).toContainText('2026-12-10');
     await expect(page.locator('#updateDownload')).toHaveAttribute(
         'href',
