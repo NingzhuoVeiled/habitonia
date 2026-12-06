@@ -381,7 +381,7 @@ function didaSection() {
       <p class="hint didastatus" id="dida-status">${esc(didaStatusText())}</p>
       <p class="hint didastatus" id="focus-status">${esc(focusStatusText())}</p>
       <p class="hint" style="padding:8px 4px 0">
-        ${esc(tr('Focus time is read-only and stored in focus/YYYY-MM.md. 25-min pomodoros earn Spirit stones, which can be refined into XP.'))}${
+        ${esc(tr('Focus time is read-only and stored in focus/YYYY-MM.md. 25-min pomodoros earn Spirit stones, which are spent opening caves.'))}${
             focusSince()
                 ? ` ${esc(tr('Focus sync starts {date}.', { date: focusSince() }))}`
                 : ''

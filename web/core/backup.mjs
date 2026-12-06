@@ -13,7 +13,7 @@ export const BACKUP_VERSION = 1;
 export const MAX_BACKUP_FILES = 2000;
 export const MAX_BACKUP_BYTES = 8 * 1024 * 1024;
 
-const MONTH_FILE = /^(habit|workout|dida|focus|refine)\/\d{4}-(0[1-9]|1[0-2])\.md$/;
+const MONTH_FILE = /^(habit|workout|dida|focus|refine|cave)\/\d{4}-(0[1-9]|1[0-2])\.md$/;
 const FRIEND_CODE = /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{10}$/;
 const ACCENT = /^#[0-9a-f]{6}$/i;
 

@@ -372,8 +372,8 @@ export const ZH = {
     'Undo': '撤销',
     'Last 7 days +{n} XP': '最近 7 天 +{n} XP',
     '{left} to go': '还差 {left}',
-    'Focus time is read-only and stored in focus/YYYY-MM.md. 25-min pomodoros earn Spirit stones, which can be refined into XP.':
-        '专注时间只读同步，保存在 focus/YYYY-MM.md；25 分钟番茄钟可以获得灵石，炼化后变成修为。',
+    'Focus time is read-only and stored in focus/YYYY-MM.md. 25-min pomodoros earn Spirit stones, which are spent opening caves.':
+        '专注时间只读同步，保存在 focus/YYYY-MM.md；25 分钟番茄钟可以获得灵石，灵石用来开启洞府。',
     'Focus sync starts {date}.': '专注从 {date} 开始同步。',
     '{h}h {m}m': '{h}小时{m}分',
     '{h}h': '{h}小时',
