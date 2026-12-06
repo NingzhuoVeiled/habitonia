@@ -88,6 +88,7 @@ test('loadLocal：没有 habits.json 时种一份，有数据时原样读回', a
         'workout/2026-12.md': '- [x] Squat [reps:: 5x5] [date:: 2026-12-01]',
         'dida/2026-12.md': '- [x] task [date:: 2026-12-01]',
         'focus/2026-12.md': '- [x] Focus 25m [id:: f1] [type:: pomodoro] [min:: 25] [date:: 2026-12-01]',
+        'refine/2026-12.md': '- [x] Refine [id:: r1] [amount:: 1] [xp:: 5] [date:: 2026-12-01]',
         'notes.md': '# hi',
     });
     const data = await loadLocal(repo, '2026-12-01');
@@ -96,6 +97,7 @@ test('loadLocal：没有 habits.json 时种一份，有数据时原样读回', a
     assert.ok(data.workouts['2026-12']);
     assert.ok(data.dida['2026-12']);
     assert.match(data.focus['2026-12'], /\[id:: f1\]/);
+    assert.match(data.refine['2026-12'], /\[id:: r1\]/);
     assert.equal(data.note, '# hi');
 });
 

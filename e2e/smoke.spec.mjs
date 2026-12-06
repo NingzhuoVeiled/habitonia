@@ -34,12 +34,29 @@ async function swipeClockLeft(page, key) {
     await page.mouse.up();
 }
 
+/** 关掉可能挡住操作的境界 / 成就弹窗 */
+async function dismissPopups(page) {
+    for (let i = 0; i < 10; i += 1) {
+        const realm = page.locator('.realmcover #realmAccept');
+        if (await realm.count()) {
+            await realm.click();
+            continue;
+        }
+        const later = page.locator('.achcover #achLater');
+        if (await later.count()) {
+            await later.click();
+            continue;
+        }
+        break;
+    }
+}
+
 test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹', async ({ page }) => {
     await page.goto('/web/');
     const sheet = page.locator('.releasesheet');
     const update = page.locator('.updatesheet');
     await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText('v1.0.0');
+    await expect(sheet).toContainText('v1.1.1');
 
     // 默认跟随 App 语言（英文）；日期下方按钮切中文，再切回英文
     await expect(page.locator('.releasekicker')).toHaveText("What's new");
@@ -47,7 +64,7 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     await page.locator('#releaseLang').click();
     await expect(page.locator('.releasekicker')).toHaveText('更新内容');
     await expect(page.locator('#releaseLang')).toContainText('English');
-    await expect(sheet).toContainText('习惯页新增起床 / 睡觉打卡');
+    await expect(sheet).toContainText('睡眠图不再把中午以后');
     await page.locator('#releaseLang').click();
     await expect(page.locator('.releasekicker')).toHaveText("What's new");
     await expect(page.locator('#releaseLang')).toContainText('中文');
@@ -75,7 +92,7 @@ test('更新弹窗：× 只是关掉，选择不再提示后本版本不再弹',
     await page.getByRole('button', { name: 'Settings' }).click();
     await page.getByRole('button', { name: /What's new/ }).click();
     const entry = page.locator('.releaseentry').first();
-    await expect(entry).toContainText('v1.0.0');
+    await expect(entry).toContainText('v1.1.1');
     await expect(entry).toContainText('Current');
 
     // 页面最上方是去 Gitee 装最新版的按钮，下面是更新历史
@@ -122,7 +139,7 @@ async function openAsApk(page, versionInfo) {
 
 test('APK 版本落后：公告关掉后弹 Gitee 下载窗', async ({ page }) => {
     await openAsApk(page, {
-        version: '1.0.1',
+        version: '1.1.2',
         date: '2026-12-10',
         download: 'https://gitee.com/ningzhuo/habitonia/releases',
     });
@@ -136,8 +153,8 @@ test('APK 版本落后：公告关掉后弹 Gitee 下载窗', async ({ page }) =
     await page.locator('#releaseDismiss').click();
     await expect(sheet).toHaveCount(0);
     await expect(update).toBeVisible();
-    await expect(update).toContainText('v1.0.0');
-    await expect(update).toContainText('v1.0.1');
+    await expect(update).toContainText('v1.1.1');
+    await expect(update).toContainText('v1.1.2');
     await expect(update).toContainText('2026-12-10');
     await expect(page.locator('#updateDownload')).toHaveAttribute(
         'href',
@@ -191,7 +208,7 @@ test('五个 Tab 都能打开，笔记从习惯页顶栏进入', async ({ page }
     for (const [label, title] of [
         ['Workout', 'Workout'],
         ['Practice', 'Practice'],
-        ['Level', 'Level'],
+        ['Profile', 'Profile'],
         ['Friends', 'Friends'],
         ['Habits', 'Habits'],
     ]) {
@@ -208,6 +225,199 @@ test('五个 Tab 都能打开，笔记从习惯页顶栏进入', async ({ page }
     await page.locator('#backNote').click();
     await expect(page.locator('#pageTitle')).toHaveText('Habits');
     await expect(page.locator('#tabbar')).toBeVisible();
+});
+
+test('Profile 四维 / 境界默认折叠，选一个展开，离开再回来重新折叠', async ({
+    page,
+}) => {
+    await openApp(page);
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    const toggle = page.locator('#toggleLevelSection');
+
+    await nav.getByRole('button', { name: 'Profile', exact: true }).click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('.dims')).toHaveCount(0);
+    await expect(page.locator('#levelRealms')).toHaveCount(0);
+    // 灵石和炼化只在 Practice 页
+    await expect(page.locator('.stonecard')).toHaveCount(0);
+    // 总修为卡显示今日 XP 增量和今日灵石，不再显示 0/5 或全勤进度
+    const meta = page.locator('.lvlhero .lvlmeta');
+    await expect(meta).toHaveText(/Today \+0\s*Stones \+\d+/);
+    await expect(page.locator('.lvlstone')).toBeVisible();
+    await expect(meta).not.toContainText('Today 0/');
+    await expect(meta).not.toContainText('perfect day double');
+    // 底部四维今日增量行已移除，折叠按钮在卡片右下角
+    await expect(page.locator('.lvltoday')).toHaveCount(0);
+    await expect(meta.locator('#toggleLevelSection')).toBeVisible();
+
+    // 点箭头出现两个选项；选四维
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#levelSectionPick')).toBeVisible();
+    await page.locator('[data-level-section="dims"]').click();
+    await expect(page.locator('.dims')).toBeVisible();
+    await expect(page.locator('.dims')).toContainText('Tier 4');
+    await expect(page.locator('.dimrow .dimtoday')).toHaveCount(4);
+    await expect(page.locator('.dimrow .dimtoday').first()).toHaveText('+0');
+    await expect(page.locator('#levelRealms')).toHaveCount(0);
+    // 总修为和具体数据之间不再有「四维」标题
+    await expect(page.locator('#view .section')).toHaveCount(0);
+    const dimsTop = await page
+        .locator('#levelDims')
+        .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+
+    // 选境界：四维收起，境界展开；只能有一个展开
+    await page.locator('[data-level-section="realms"]').click();
+    await expect(page.locator('#levelRealms')).toBeVisible();
+    await expect(page.locator('#levelRealms .ladderrow')).toHaveCount(9);
+    await expect(page.locator('.dims')).toHaveCount(0);
+    // 也没有「境界」标题，卡片和四维在同一位置
+    await expect(page.locator('#view .section')).toHaveCount(0);
+    const realmsTop = await page
+        .locator('#levelRealms')
+        .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    expect(realmsTop).toBe(dimsTop);
+
+    // 再点当前项：内容收起，选项还在
+    await page.locator('[data-level-section="realms"]').click();
+    await expect(page.locator('#levelRealms')).toHaveCount(0);
+    await expect(page.locator('#levelSectionPick')).toBeVisible();
+
+    // 点箭头：选项和内容一起收起
+    await toggle.click();
+    await expect(page.locator('#levelSectionPick')).toHaveCount(0);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    // 展开四维后离开 Profile，再回来两个都收起
+    await toggle.click();
+    await page.locator('[data-level-section="dims"]').click();
+    await expect(page.locator('.dims')).toBeVisible();
+    await nav.getByRole('button', { name: 'Practice', exact: true }).click();
+    await nav.getByRole('button', { name: 'Profile', exact: true }).click();
+    await expect(page.locator('#toggleLevelSection')).toHaveAttribute(
+        'aria-expanded',
+        'false',
+    );
+    await expect(page.locator('.dims')).toHaveCount(0);
+    await expect(page.locator('#levelRealms')).toHaveCount(0);
+});
+
+test('成就页：只展示已完成卡、家族顺序固定、连弹窗口', async ({ page }) => {
+    await openApp(page);
+    const nav = page.getByRole('navigation', { name: 'Primary' });
+    const achBtn = page.locator('#achievementsBtn');
+
+    // 入口只在 Profile
+    await expect(achBtn).toBeHidden();
+    await nav.getByRole('button', { name: 'Profile', exact: true }).click();
+    await expect(achBtn).toBeVisible();
+
+    await achBtn.click();
+    const sheet = page.locator('.achsheet');
+    await expect(sheet).toBeVisible();
+    await expect(sheet).toContainText('Achievements');
+
+    // 家族顺序固定：连续在前，元在最后；没有已完成卡牌的家族显示 ???
+    const fams = sheet.locator('.achfamname');
+    await expect(fams.first()).toHaveText('Streak');
+    await expect(fams.last()).toHaveText('???');
+
+    // 只显示已完成的卡：连续家族只有启程，锁定的岁寒不出现
+    const streakShelf = sheet
+        .locator('.achfamily')
+        .first()
+        .locator('.achshelf');
+    await expect(streakShelf.locator('.achcard')).toHaveCount(1);
+    const firstCard = streakShelf.locator('.achcard').first();
+    await expect(firstCard).toContainText('启程');
+    await expect(firstCard).toContainText(
+        '连续 7 天，每天至少完成一个习惯。',
+    );
+    await expect(firstCard.locator('.achcardrar')).toHaveText('Common');
+    await expect(sheet).not.toContainText('岁寒');
+
+    // 标签专精还没有已完成的卡：家族名 ???，不显示写作 / 阅读
+    await expect(sheet).not.toContainText('写作');
+    await expect(sheet).not.toContainText('阅读');
+
+    await page.locator('#achClose').click();
+    await expect(sheet).toHaveCount(0);
+
+    // 连弹窗口：两张，左下稍后看，右下下一张 / 完成
+    await page.evaluate(async () => {
+        const m = await import('./pages/achievements.mjs');
+        m.showAchievementQueue(
+            [
+                {
+                    id: 'test-a',
+                    family: 'streak',
+                    kind: 'streak',
+                    name: '测试成就',
+                    desc: '这是第一张的介绍。',
+                    rarity: 'rare',
+                    seal: '测',
+                    date: '2026-12-06',
+                    target: 7,
+                    unit: 'day',
+                    unlocked: true,
+                },
+                {
+                    id: 'test-b',
+                    family: 'focus',
+                    kind: 'focus',
+                    name: '第二张',
+                    desc: '这是第二张的介绍。',
+                    rarity: 'legendary',
+                    seal: '二',
+                    date: '2026-12-06',
+                    target: 100,
+                    unit: 'min',
+                    unlocked: true,
+                },
+            ],
+            { persist: false },
+        );
+    });
+
+    const big = page.locator('.achcardbig');
+    await expect(big).toBeVisible();
+    await expect(big).toContainText('测试成就');
+    await expect(big).toContainText('这是第一张的介绍。');
+    await expect(big).toContainText('1 / 2');
+    await expect(page.locator('#achLater')).toHaveText('Later');
+    await expect(page.locator('#achNext')).toHaveText('Next');
+
+    await page.locator('#achNext').click();
+    await expect(big).toContainText('第二张');
+    await expect(big).toContainText('这是第二张的介绍。');
+    await expect(big).toContainText('2 / 2');
+    await expect(page.locator('#achNext')).toHaveText('Done');
+
+    await page.locator('#achNext').click();
+    await expect(big).toHaveCount(0);
+});
+
+test('境界突破：跨越一层弹悬浮窗，收下后记住', async ({ page }) => {
+    // 让上次看到的境界停在练气三层；示例数据总修为 720 = 练气四层
+    await page.addInitScript(() => {
+        localStorage.setItem('lift:realm:seen', '2');
+    });
+    await openApp(page);
+
+    const card = page.locator('.realmcard');
+    await expect(card).toBeVisible();
+    await expect(card).toContainText('Realm breakthrough');
+    await expect(card).toContainText('练气三层');
+    await expect(card).toContainText('练气四层');
+    await expect(card).toContainText('Cultivation 720');
+
+    await page.locator('#realmAccept').click();
+    await expect(card).toHaveCount(0);
+    await expect
+        .poll(() =>
+            page.evaluate(() => localStorage.getItem('lift:realm:seen')),
+        )
+        .toBe('3');
 });
 
 test('录两组不同重量：历史格换行，顺序保持', async ({ page }) => {
@@ -282,6 +492,35 @@ test('图表悬停显示日期和数据', async ({ page }) => {
     await page.mouse.move(box2.x + box2.width * 0.6, box2.y + box2.height * 0.5);
     await expect(tip).toBeVisible();
     await expect(tip).toContainText('kg');
+});
+
+test('设置攻略：核心玩法分方向，升级攻略独立成页', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Settings' }).click();
+
+    await expect(page.getByText('Guides', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /Core gameplay/ }).click();
+    await expect(page.locator('.sethead h1')).toHaveText('Core gameplay');
+    const topics = page.locator('[data-settings^="guide-core-"]');
+    await expect(topics).toHaveCount(7);
+
+    // 方向页：步骤和注意事项都在，返回回到核心玩法列表
+    await page.getByRole('button', { name: /Focus & stones/ }).click();
+    await expect(page.locator('.sethead h1')).toHaveText('Focus & stones');
+    await expect(page.locator('.guidesteps li')).toHaveCount(4);
+    await expect(page.locator('.guidenotes')).toContainText(
+        'at least 25 minutes',
+    );
+    await page.locator('#settingsBack').click();
+    await expect(page.locator('.sethead h1')).toHaveText('Core gameplay');
+
+    // 返回设置，再进升级攻略
+    await page.locator('#settingsBack').click();
+    await expect(page.locator('.settitle')).toHaveText('Settings');
+    await page.getByRole('button', { name: /Level & XP/ }).click();
+    await expect(page.locator('.sethead h1')).toHaveText('Level & XP');
+    await expect(page.locator('.guidesteps li')).toHaveCount(5);
+    await expect(page.locator('.guidenotes')).toContainText('71,175');
 });
 
 test('设置里调历史列顺序，表头跟着变', async ({ page }) => {
@@ -434,7 +673,7 @@ test('修炼页显示起床 / 睡觉月度图，节点带睡眠时长', async ({
         .getByRole('button', { name: 'Practice', exact: true })
         .click();
 
-    const charts = page.locator('svg.wchart');
+    const charts = page.locator('.clockchartcard svg.wchart');
     await expect(charts).toHaveCount(1);
     await expect(charts.first()).toBeVisible();
 
@@ -454,11 +693,95 @@ test('修炼页显示起床 / 睡觉月度图，节点带睡眠时长', async ({
     await expect(tip).toContainText('23:40 → 07:12');
     await expect(tip).toContainText('Slept 7h 32m');
 
-    // 睡眠图和「今日获得 XP」两张卡片之间要有分区级间距
+    // 今日任务 XP 大数字已移除，同步按钮仍在状态行里
+    await expect(page.locator('.prhero')).toHaveCount(0);
+    await expect(page.locator('.prstatusrow #didaSync')).toBeVisible();
+
+    // 睡眠图和同步状态行之间要有分区级间距
     const gap = await page
-        .locator('.clockchartcard + .prhero')
+        .locator('.clockchartcard + .prstatusrow')
         .evaluate((el) => getComputedStyle(el).marginTop);
     expect(gap).toBe('22px');
+});
+
+test('修炼页专注 7 日图：任务折线，悬停区分映射与未映射', async ({ page }) => {
+    await page.clock.install({ time: new Date('2026-12-06T12:00:00') });
+    await openApp(page);
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Practice', exact: true })
+        .click();
+    await dismissPopups(page);
+
+    // 原来单独的任务 XP 周图已移除
+    await expect(page.locator('.prweek')).toHaveCount(0);
+
+    const chart = page.locator('.focuschart');
+    await expect(chart).toBeVisible();
+    await expect(chart.locator('.fbar')).toHaveCount(5);
+    await expect(chart.locator('.ftaskdot')).toHaveCount(7);
+
+    // Nov 30：3 个任务，2 个有映射、1 个未映射
+    await chart.scrollIntoViewIfNeeded();
+    const box = await chart.boundingBox();
+    await page.mouse.move(
+        box.x + box.width * (10 / 340),
+        box.y + box.height * 0.4,
+    );
+    const tip = page.locator('#charttip');
+    await expect(tip).toBeVisible();
+    await expect(tip).toContainText('Nov 30');
+    await expect(tip).toContainText('Focus 30m · Tasks 2/3');
+    await expect(tip.locator('.charttiprow.on')).toHaveCount(2);
+    await expect(tip.locator('.charttiprow.off')).toHaveCount(1);
+    await expect(tip).toContainText('整理本周笔记');
+    await expect(tip).toContainText('采购日用品');
+});
+
+test('修炼页灵石：≥25 分钟番茄钟计数，练气也能进金丹洞府', async ({ page }) => {
+    await openApp(page);
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Practice', exact: true })
+        .click();
+
+    const card = page.locator('.stonecard');
+    await expect(card).toBeVisible();
+    // 夹具里 5 个 ≥25 分钟的番茄钟，历史上炼化过 1 个
+    await expect(card.locator('.stonebal b')).toHaveText('4');
+    await expect(card).toContainText('Deep focus 5');
+    await expect(card).toContainText('Cave spent 0');
+    // 炼化按钮已移除
+    await expect(page.locator('#openRefine')).toHaveCount(0);
+
+    // 洞府入口在顶栏；练气/筑基也进最低的金丹洞府
+    await page.locator('#caveBtn').click();
+    const cave = page.locator('.cavesheet');
+    await expect(cave).toBeVisible();
+    await expect(cave).toContainText('Golden Core Cave');
+    await expect(cave.locator('.cavepick')).toHaveCount(3);
+    await expect(cave).toContainText('Blind box');
+    await page.locator('#caveClose').click();
+    await expect(cave).toHaveCount(0);
+
+    // 历史炼化仍然计入总修为，只是不再新增
+    await page
+        .getByRole('navigation', { name: 'Primary' })
+        .getByRole('button', { name: 'Profile', exact: true })
+        .click();
+    await expect(page.locator('.lvlxpline b')).toHaveText('720');
+    // XP 收支也是折叠分区之一，和四维 / 境界并列
+    await page.locator('#toggleLevelSection').click();
+    await page.locator('[data-level-section="ledger"]').click();
+    const xpLog = page.locator('.xplogcard');
+    await expect(xpLog).toBeVisible();
+    await expect(xpLog).toContainText('Refine');
+    await expect(page.locator('#openXpLog')).toHaveCount(0);
+    await expect(page.locator('[data-level-section="ledger"]')).toContainText('XP log');
+    await page.locator('[data-level-section="dims"]').click();
+    await expect(page.locator('#levelDims')).toBeVisible();
+    await page.locator('[data-level-section="ledger"]').click();
+    await expect(page.locator('.xplogcard')).toBeVisible();
 });
 
 test('修炼页平均起床：中午以后起床不会被当成半夜', async ({ page }) => {
@@ -480,6 +803,7 @@ test('修炼页平均起床：中午以后起床不会被当成半夜', async ({
     await page.locator('#clockBackSave').click();
     await expect(page.locator('.clockmsg')).toContainText('Backfill saved');
     await page.locator('#clockClose').click();
+    await dismissPopups(page);
 
     await page
         .getByRole('navigation', { name: 'Primary' })

@@ -10,6 +10,8 @@
 import { parse } from './habit-log.mjs';
 import { parseDida } from './dida-log.mjs';
 import { parseFocus } from './focus-log.mjs';
+import { parseCave } from './cave.mjs';
+import { parseRefine } from './stone.mjs';
 
 const K = (date, name) => `${date}\u0000${name}`;
 const DK = (e) => (e.id ? `id\u0000${e.id}` : K(e.date, e.name));
@@ -17,6 +19,8 @@ const FK = (e) =>
     e.id && e.type
         ? `focus\u0000${e.type}\u0000${e.id}`
         : K(e.date, e.name);
+const RK = (e) => (e.id ? `refine\u0000${e.id}` : K(e.date, e.name));
+const CK = (e) => (e.id ? `cave\u0000${e.id}` : K(e.date, e.name));
 
 function index(text) {
     const parsed = parse(text);
@@ -130,4 +134,12 @@ export function mergeDida(base, remote, local) {
 
 export function mergeFocus(base, remote, local) {
     return mergeKeyed(base, remote, local, parseFocus, FK);
+}
+
+export function mergeRefine(base, remote, local) {
+    return mergeKeyed(base, remote, local, parseRefine, RK);
+}
+
+export function mergeCave(base, remote, local) {
+    return mergeKeyed(base, remote, local, parseCave, CK);
 }

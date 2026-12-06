@@ -58,5 +58,17 @@ export async function loadDev() {
         if (text) focus[m] = text;
     }
 
-    return { habits, months, workouts, note, dida, focus };
+    const refine = {};
+    for (const m of [...MONTHS, '2026-12']) {
+        const text = await grabOptional(`refine/${m}.md`);
+        if (text) refine[m] = text;
+    }
+
+    const cave = {};
+    for (const m of [...MONTHS, '2026-12']) {
+        const text = await grabOptional(`cave/${m}.md`);
+        if (text) cave[m] = text;
+    }
+
+    return { habits, months, workouts, note, dida, focus, refine, cave };
 }

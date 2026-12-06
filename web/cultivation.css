@@ -1,0 +1,1086 @@
+/* ── 等级页 ── */
+
+.lvlhero {
+    padding: 18px 16px 14px;
+    background:
+        radial-gradient(
+            130% 120% at 100% 0%,
+            color-mix(in srgb, var(--accent) 11%, transparent),
+            transparent 62%
+        ),
+        var(--card);
+}
+
+/* 四维 / 境界卡片都直接跟在总修为卡后面，位置一致 */
+.lvlhero + .card {
+    margin-top: 22px;
+}
+
+.lvlhead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.lvlrealm {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+}
+
+.lvlxpline {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    margin-top: 3px;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.lvlxpline b {
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.lvlbar {
+    height: 8px;
+    border-radius: 4px;
+    margin-top: 12px;
+}
+
+.lvlbar i {
+    animation: lvlfill 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes lvlfill {
+    from {
+        width: 0;
+    }
+    to {
+        width: var(--w);
+    }
+}
+
+.lvlnext {
+    margin-top: 8px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lvlmeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.lvltodayline {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+}
+
+.lvlstone {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.lvlstone.on {
+    color: var(--accent);
+}
+
+.lvlsecbtn {
+    flex: 0 0 auto;
+    margin-left: auto;
+    align-self: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    display: inline-grid;
+    place-items: center;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.lvlsecbtn svg {
+    width: 14px;
+    height: 14px;
+    transition: transform 0.18s ease;
+}
+
+.lvlsecbtn.open svg {
+    transform: rotate(180deg);
+}
+
+.lvlsecbtn:active {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.lvlsecpick {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    animation: fadein 0.16s ease;
+}
+
+.lvlsecopt {
+    appearance: none;
+    flex: 1 1 0;
+    border: 1px solid var(--sep);
+    border-radius: 11px;
+    padding: 8px 10px;
+    background: var(--bg);
+    color: var(--muted);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.lvlsecopt.on {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lvlsecbtn svg {
+        transition: none;
+    }
+}
+
+/* ── XP 收支面板 ── */
+
+.xplogcard {
+    padding: 12px 14px 14px;
+}
+
+.xplogcard .xprange {
+    margin: 0 0 12px;
+}
+
+.xplogscroll {
+    max-height: 62vh;
+    max-height: 62dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+}
+
+.xprange {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 12px 14px 0;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.xprange button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 8px 4px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.xprange button.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.xpsum {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    margin-bottom: 14px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+.xpsum b {
+    margin-left: 3px;
+    color: var(--text);
+    font-size: 14px;
+}
+
+.xpsum span:last-child b {
+    color: var(--accent);
+}
+
+.xpday {
+    margin-bottom: 14px;
+}
+
+.xpdayhead {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 4px 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.xpdayhead b {
+    color: var(--accent);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.xpentries {
+    border-radius: 12px;
+    background: var(--bg);
+    overflow: hidden;
+}
+
+.xpentry {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    font-size: 13.5px;
+}
+
+.xpentry + .xpentry {
+    border-top: 1px solid var(--sep);
+}
+
+.xpkind {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--sep);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.xpentry.bonus .xpkind {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+
+.xpname {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.xpsoul {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.xpentry b {
+    flex: 0 0 auto;
+    margin-left: auto;
+    color: var(--accent);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.xpnote {
+    margin: 8px 4px 0;
+    color: var(--faint);
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+
+.dimrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+}
+
+.dimrow + .dimrow {
+    border-top: 1px solid var(--sep);
+}
+
+.dimmain {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.dimname {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.dimname i {
+    font-style: normal;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dimname .dimtoday {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.dimname .dimtoday.on {
+    color: var(--accent);
+}
+
+.dimpips {
+    display: flex;
+    gap: 3px;
+    margin-top: 6px;
+}
+
+.dimpips i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--sep);
+}
+
+.dimpips i.on {
+    background: var(--accent);
+}
+
+.dimright {
+    flex: 0 0 auto;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.dimright b {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.dimright i {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.ladder {
+    padding: 4px 0;
+}
+
+.ladderrow {
+    display: grid;
+    grid-template-columns: 54px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 14px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.ladderrow + .ladderrow {
+    border-top: 1px solid var(--sep);
+}
+
+.ladderrow.now {
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    box-shadow: inset 3px 0 0 var(--accent);
+    color: var(--text);
+}
+
+.laddername {
+    font-weight: 600;
+    color: var(--text);
+}
+
+.ladderrow.now .laddername {
+    color: var(--accent);
+}
+
+.ladderstages {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.ladderxp {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+.ladderrow.now .ladderxp {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lvlbar i {
+        animation: none;
+    }
+}
+
+/* ── 修炼页（滴答已完成任务） ── */
+
+/* 睡眠图卡片没有分区标题，和下面的同步状态行拉开与其他分区一致的距离 */
+.clockchartcard + .prstatusrow {
+    margin-top: 22px;
+}
+
+.prstatusrow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 12px 0;
+    padding: 0 4px;
+}
+
+.prrefresh {
+    appearance: none;
+    border: 0;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    cursor: pointer;
+}
+
+.prrefresh svg {
+    width: 19px;
+    height: 19px;
+}
+
+.prrefresh:disabled {
+    opacity: 0.5;
+}
+
+.prrefresh:disabled svg {
+    animation: prspin 0.9s linear infinite;
+}
+
+@keyframes prspin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.prstatus {
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.prlist {
+    padding: 2px 0;
+}
+
+.prrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 14px;
+}
+
+.prrow + .prrow {
+    border-top: 1px solid var(--sep);
+}
+
+.prrow.muted {
+    opacity: 0.55;
+}
+
+.prdot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: var(--faint);
+}
+
+.prdot.on {
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.prmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.prtitle {
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.prmeta {
+    font-size: 11.5px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.prgain {
+    flex: 0 0 auto;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.prrow.muted .prgain {
+    color: var(--muted);
+}
+
+.prempry .savebar {
+    padding-top: 0;
+}
+
+/* 专注 7 日图：分钟柱在上方留白之下，任务折线单独占一条带子 */
+.focuschart {
+    margin-top: 4px;
+}
+
+.focuschart .fbase {
+    stroke: var(--sep);
+    stroke-width: 1;
+}
+
+.focuschart .fbar {
+    fill: color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+.focuschart .fbar.today {
+    fill: var(--accent);
+}
+
+.focuschart .fval {
+    font-size: 10px;
+    font-weight: 600;
+    fill: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.focuschart .ftaskline {
+    fill: none;
+    stroke: #34c759;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.focuschart .ftaskdot {
+    fill: #34c759;
+}
+
+.focuslegend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.focuslegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.focuslegend .lgbar {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+.focuslegend .lgline {
+    width: 12px;
+    height: 2px;
+    border-radius: 1px;
+    background: #34c759;
+}
+
+/* ───────────── 专注卡片 ───────────── */
+
+.focuscard {
+    padding: 14px;
+}
+
+.focushead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.focustotal {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.focustotal i {
+    margin-left: 6px;
+    font-style: normal;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.focuscount {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.focussplit {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.focusrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid var(--sep);
+}
+
+.focusrow + .focusrow {
+    margin-top: 0;
+}
+
+.focustime {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.focusmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.focustitle {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.focusmetaline {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.focusmin {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.focusempty {
+    padding-top: 12px;
+}
+
+.focusweek {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--sep);
+}
+
+.focusweekhead {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 7px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.focusweekhead i {
+    font-style: normal;
+}
+
+.focusfoot {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.focusfoot span:last-child {
+    text-align: right;
+}
+
+.prmap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+}
+
+.prchip {
+    appearance: none;
+    border: 0;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+/* ── 设置里的滴答标签映射 ── */
+
+.didastatus {
+    padding: 4px 4px 0;
+}
+
+.didaname {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+}
+
+.didaarrow {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.didasoul {
+    margin-left: auto;
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 9px;
+    border-radius: 8px;
+    outline: none;
+}
+
+.didaadd select {
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 9px 8px;
+    border-radius: 8px;
+    outline: none;
+}
+
+.didaempty {
+    padding: 14px;
+    font-size: 13px;
+}
+
+.didaseen {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+}
+
+.didaseen .prmap {
+    padding: 0;
+}
+
+.didaseenlabel {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .prrefresh:disabled svg {
+        animation: none;
+    }
+}
+
+/* ───────────── 灵石 / 炼化 ───────────── */
+
+.stonecard {
+    margin-top: 12px;
+    padding: 13px 14px 11px;
+}
+
+.stonehead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.stonetitle {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.stonehint {
+    max-width: 58%;
+    text-align: right;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--faint);
+}
+
+.stonerow {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 5px;
+}
+
+.stonebal {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    min-width: 0;
+}
+
+.stonebal b {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.stonebal i {
+    font-style: normal;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.stonetoday {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+.stonebtn {
+    flex: 0 0 auto;
+    margin-left: auto;
+    border: 0;
+    border-radius: 999px;
+    padding: 7px 11px;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.stonemeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 12px;
+    margin-top: 5px;
+    font-size: 10.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.stonecard.debt .stonebal b,
+.stonecard.debt .stonemeta {
+    color: #ff5a5f;
+}
+
+.refinesheet {
+    max-height: 84vh;
+    max-height: 84dvh;
+    overflow-y: auto;
+}
+
+.refinebal {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 14px 0 12px;
+}
+
+.refinebal > span {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+}
+
+.refinebal b {
+    font-size: 20px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.refinebal i {
+    font-style: normal;
+    font-size: 10.5px;
+    color: var(--muted);
+}
+
+.refineopts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.refineopt {
+    flex: 1 1 30%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 8px;
+    border: 0;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.refineopt b {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.refineopt span {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.refinestate {
+    margin: 10px 0 0;
+}
+
+.refinesheet .section {
+    margin: 14px 0 7px;
+}
+
+.refinehist {
+    border: 1px solid var(--sep);
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.refinerow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    font-size: 12px;
+}
+
+.refinerow + .refinerow {
+    border-top: 1px solid var(--sep);
+}
+
+.refinedate {
+    flex: 0 0 auto;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.refinemain {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.refinedel {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 18px;
+    line-height: 1;
+    padding: 2px 6px;
+    cursor: pointer;
+}
+
+.refineempty {
+    padding: 12px;
+}
+

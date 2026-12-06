@@ -1,0 +1,467 @@
+/* ── 训练页 ── */
+
+.workout-row .name {
+    flex: 1 1 auto;
+}
+
+.workout-row .kg {
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    font-size: 16px;
+    min-width: 66px;
+    text-align: right;
+}
+
+.workout-row .reps {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    font-size: 15px;
+    min-width: 60px;
+    text-align: right;
+}
+
+.scroller {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 0 -4px;
+}
+
+table.history {
+    border-collapse: separate;
+    border-spacing: 0;
+    width: max-content;
+    min-width: 100%;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+table.history th,
+table.history td {
+    padding: 9px 10px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+table.history th:first-child,
+table.history td:first-child {
+    text-align: left;
+    position: sticky;
+    left: 0;
+    background: var(--card);
+}
+
+table.history thead th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 12px;
+    border-bottom: 1px solid var(--sep);
+}
+
+table.history tbody tr + tr td {
+    border-top: 1px solid var(--sep);
+}
+
+table.history td.miss {
+    color: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+
+table.history tbody tr.yearrow td {
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    border-top: 1px solid var(--sep);
+}
+
+table.history tbody tr.yearrow td:first-child {
+    background: var(--bg);
+}
+
+.wpickdot {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+table.history th:last-child,
+table.history td:last-child {
+    padding-right: 16px;
+}
+
+/* ── 训练：今天的表单 ── */
+
+.wrow {
+    position: relative;
+    overflow: hidden;
+    touch-action: pan-y;
+}
+
+.wrow + .wrow {
+    border-top: 1px solid var(--sep);
+}
+
+.wrow-slide {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 54px;
+    padding: 4px 6px 4px 14px;
+    background: var(--card);
+    transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wname {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+}
+
+/* 动作名现在可点：按下进这个动作的统计页 */
+.namebtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-family: inherit;
+    text-align: left;
+    padding: 0;
+    cursor: pointer;
+}
+
+.win {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    padding: 8px 6px;
+    border-radius: 7px;
+}
+
+.win:focus {
+    outline: none;
+    background: color-mix(in srgb, var(--sep) 62%, transparent);
+}
+
+.win.w {
+    width: 74px;
+    font-size: 17px;
+    font-weight: 600;
+}
+
+.win.r {
+    width: 64px;
+    font-size: 16px;
+    color: var(--muted);
+}
+
+/* 单字段动作（跑步 / 自重）：一个输入 + 自己设的单位 */
+.win.s {
+    width: 104px;
+    font-size: 16px;
+}
+
+.unit {
+    font-size: 12px;
+    color: var(--muted);
+    margin-right: 2px;
+}
+
+/* 抗阻动作的第二组起：左边留一个组号，输入框和第一组对齐 */
+.wsetno {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--faint);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 每一组右侧的复制 / 新增空组 */
+.wact {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    width: 28px;
+    height: 30px;
+    padding: 0;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.wact svg {
+    width: 16px;
+    height: 16px;
+}
+
+.wact:disabled {
+    color: var(--faint);
+    opacity: 0.35;
+    cursor: default;
+}
+
+.wact:active:not(:disabled) {
+    background: color-mix(in srgb, var(--sep) 62%, transparent);
+}
+
+.addrow {
+    border-top: 1px solid var(--sep);
+}
+
+.addbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 15px;
+    width: 100%;
+    min-height: 46px;
+    text-align: left;
+    padding: 0 14px;
+    cursor: pointer;
+}
+
+.picker {
+    border-top: 1px solid var(--sep);
+    padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.picker .pick {
+    appearance: none;
+    border: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.newname {
+    flex: 1 1 100%;
+    border: 1px dashed var(--faint);
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 8px 10px;
+    border-radius: 8px;
+}
+
+.savebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 0 2px;
+}
+
+.savebar.tight {
+    margin-top: 10px;
+}
+
+.savebtn {
+    appearance: none;
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.hint {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.statusline {
+    margin: 0;
+    padding: 0 4px 10px;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── 空态 ── */
+
+.empty {
+    padding: 22px 16px;
+    color: var(--muted);
+    font-size: 15px;
+    text-align: center;
+}
+
+/* ── 笔记页 ── */
+
+.editbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 14px;
+    padding: 4px 2px;
+    cursor: pointer;
+}
+
+.prose {
+    padding: 16px 18px 20px;
+    font-size: 15.5px;
+    line-height: 1.6;
+}
+
+.prose > :first-child {
+    margin-top: 0;
+}
+
+.prose > :last-child {
+    margin-bottom: 0;
+}
+
+/* 标题按字号分级，都能明显大于正文（正文 = 1em）；h3 以前比正文还小 */
+.prose h1 {
+    font-size: 1.5em;
+    line-height: 1.3;
+    margin: 0 0 10px;
+}
+
+.prose h2 {
+    font-size: 1.25em;
+    line-height: 1.35;
+    margin: 20px 0 6px;
+}
+
+.prose h3 {
+    font-size: 1.12em;
+    line-height: 1.4;
+    margin: 16px 0 4px;
+}
+
+.prose h4 {
+    font-size: 1.02em;
+    margin: 14px 0 4px;
+}
+
+.prose h5,
+.prose h6 {
+    font-size: 1em;
+    margin: 12px 0 4px;
+    color: var(--muted);
+}
+
+.prose p {
+    margin: 0 0 10px;
+}
+
+.prose ul,
+.prose ol {
+    margin: 0 0 10px;
+    padding-left: 22px;
+}
+
+.prose li {
+    margin: 3px 0;
+}
+
+.prose li.task {
+    list-style: none;
+    margin-left: -20px;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+}
+
+.prose li.task .box {
+    color: var(--accent);
+    font-size: 13px;
+    flex: 0 0 auto;
+}
+
+.prose mark {
+    background: color-mix(in srgb, #ffd60a 42%, transparent);
+    color: inherit;
+    padding: 0 2px;
+    border-radius: 4px;
+}
+
+.prose code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84em;
+    background: var(--bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+.prose pre {
+    background: var(--bg);
+    padding: 12px;
+    border-radius: 10px;
+    overflow-x: auto;
+    margin: 0 0 10px;
+}
+
+.prose pre code {
+    background: none;
+    padding: 0;
+    font-size: 0.81em;
+    line-height: 1.6;
+}
+
+.prose blockquote {
+    margin: 0 0 10px;
+    padding-left: 12px;
+    border-left: 3px solid var(--sep);
+    color: var(--muted);
+}
+
+.prose hr {
+    border: 0;
+    border-top: 1px solid var(--sep);
+    margin: 16px 0;
+}
+
+.prose a {
+    color: var(--accent);
+}
+
+.noteedit {
+    display: block;
+    width: 100%;
+    min-height: 58vh;
+    border: 0;
+    resize: none;
+    background: var(--card);
+    color: var(--text);
+    font: 14px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 16px 18px;
+    border-radius: var(--radius);
+    outline: none;
+}
+
+.noteedit::placeholder {
+    color: var(--faint);
+}
+

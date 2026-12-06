@@ -248,9 +248,36 @@ export function showChartTip(svg, ev) {
     const detail = data.detail?.[point.d];
     const second = data.second?.find((p) => p.d === point.d);
     const title = data.title?.[point.d] ?? shortDate(point.d);
+    const rows = data.rows?.[point.d] ?? [];
+    const shownRows = rows.slice(0, 8);
+    const extra = rows.length - shownRows.length;
+    const hasOn = rows.some((r) => r.on);
+    const hasOff = rows.some((r) => !r.on);
+    const rowsHtml = rows.length
+        ? `<span class="charttiprows">${shownRows
+              .map(
+                  (r) =>
+                      `<span class="charttiprow${r.on ? ' on' : ' off'}"><i></i><span class="charttiprowname">${esc(
+                          r.text,
+                      )}</span></span>`,
+              )
+              .join('')}${
+              extra > 0
+                  ? `<span class="charttiprow off"><i></i><span class="charttiprowname">${esc(
+                        tr('+{n} more', { n: extra }),
+                    )}</span></span>`
+                  : ''
+          }</span>`
+        : '';
+    const legendHtml =
+        hasOn && hasOff
+            ? `<span class="charttiplegend"><span><i class="on"></i>${esc(
+                  tr('counted'),
+              )}</span><span><i></i>${esc(tr('not counted'))}</span></span>`
+            : '';
     tip.innerHTML = `<b>${esc(title)}</b><span>${esc(
         detail || `${fmtNum(point.v)}${data.unit ?? ''}`,
-    )}</span>${
+    )}</span>${rowsHtml}${legendHtml}${
         second ? `<i>${esc(tr('Weight'))} ${esc(fmtNum(second.v))}kg</i>` : ''
     }`;
     tip.hidden = false;

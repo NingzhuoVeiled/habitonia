@@ -68,6 +68,18 @@ test('lineFromFocus：任务 / 备注里的方括号换成全角', () => {
     assert.equal(parseFocus(`${line}\n`).entries.length, 1);
 });
 
+test('lineFromFocus / parseFocus：任务标签写进 [tag::]', () => {
+    const line = lineFromFocus(
+        record({
+            tasks: [{ title: '写完周报', tags: ['工作', '学习'] }],
+            tags: ['工作'],
+        }),
+    );
+    assert.match(line, /\[task:: 写完周报\] \[tag:: 工作\] \[tag:: 学习\]/);
+    const entry = parseFocus(`${line}\n`).entries[0];
+    assert.deepEqual(entry.tags, ['工作', '学习']);
+});
+
 test('lineFromFocus：没有 endTime 时用 duration 补；缺 id / 时长返回 null', () => {
     const line = lineFromFocus(record({ endTime: '' }));
     assert.match(line, /\[end:: 09:25\]/);

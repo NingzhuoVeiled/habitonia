@@ -19,6 +19,7 @@ const FILES = {
     'workout/2026-12.md': '- [x] Squat [reps:: 5x5] [date:: 2026-12-01]',
     'dida/2026-12.md': '- [x] task [id:: 1] [date:: 2026-12-01]',
     'focus/2026-12.md': '- [x] Focus 25m [id:: f1] [type:: pomodoro] [min:: 25] [date:: 2026-12-01]',
+    'refine/2026-12.md': '- [x] Refine [id:: r1] [amount:: 1] [xp:: 5] [date:: 2026-12-01]',
 };
 
 test('allowedBackupPath：只认数据文件，token / 配置 / 路径穿越都不行', () => {
@@ -36,6 +37,8 @@ test('allowedBackupPath：只认数据文件，token / 配置 / 路径穿越都�
         'workout/2026-12.md.bak',
         'focus/2026-13.md',
         'focus/2026-12.md.bak',
+        'refine/2026-13.md',
+        'refine/2026-12.md.bak',
     ]) {
         assert.equal(allowedBackupPath(p), false, p);
     }

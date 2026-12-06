@@ -1,0 +1,571 @@
+/* 极简打卡 —— 一屏、两个页面、没有导航栏 */
+
+:root {
+    --bg: #f2f2f7;
+    --card: #ffffff;
+    --text: #000000;
+    --muted: #8e8e93;
+    --faint: #c7c7cc;
+    --sep: #e5e5ea;
+    /* 强调色由设置里的 Colour 覆盖 */
+    --accent: #af52de;
+    --defer: #f06292;
+    --radius: 14px;
+    --tap: 52px;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #000000;
+        --card: #1c1c1e;
+        --text: #ffffff;
+        --muted: #8e8e93;
+        --faint: #3a3a3c;
+        --sep: #2c2c2e;
+        --accent: #bf5af2;
+    }
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    /* 别让 iOS Safari 按容器宽度自己放大字号，那会把固定排版挤爆 */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text",
+        "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.app {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    padding: calc(env(safe-area-inset-top) + 10px) 16px
+        calc(env(safe-area-inset-bottom) + 76px);
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── 顶栏 ── */
+
+.topbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 2px 0 16px;
+}
+
+/* localStorage 配额满：改动没能存到这台设备 */
+.storagewarn {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: color-mix(in srgb, #ff3b30 12%, var(--card));
+    border: 1px solid color-mix(in srgb, #ff3b30 35%, transparent);
+    color: #c1121f;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+@media (prefers-color-scheme: dark) {
+    .storagewarn {
+        color: #ff8a80;
+    }
+}
+
+.headline {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.pagetitle {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.datebtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    padding: 4px 0 2px;
+    margin-top: 1px;
+    min-width: 0;
+    max-width: 100%;
+    display: inline-flex;
+    align-items: center;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+/* 日期后面一个小箭头，提示点开是 Stats；Stats 页用 ‹ 返回，不再画箭头 */
+.datebtn::after {
+    content: '';
+    flex: 0 0 auto;
+    width: 5px;
+    height: 5px;
+    margin-left: 6px;
+    border-right: 1.6px solid var(--faint);
+    border-bottom: 1.6px solid var(--faint);
+    transform: translateY(-1px) rotate(45deg);
+}
+
+.datebtn[data-stats="true"]::after {
+    display: none;
+}
+
+.topactions {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding-top: 2px;
+}
+
+.iconbtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.iconbtn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.iconbtn[aria-pressed="true"] {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+
+/* 同步状态：一个小圆点，点开进设置看完整文字 */
+.syncdot {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+
+.syncdot::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: background 0.15s ease;
+}
+
+.syncdot[data-tone="ok"]::before {
+    background: #34c759;
+}
+
+.syncdot[data-tone="idle"]::before {
+    background: var(--faint);
+}
+
+.syncdot[data-tone="warn"]::before {
+    background: #ff9f0a;
+}
+
+.syncdot[data-tone="error"]::before {
+    background: #ff3b30;
+}
+
+/* ── 底部 Tab ── */
+
+.tabbar {
+    position: fixed;
+    left: 50%;
+    bottom: 0;
+    transform: translateX(-50%);
+    z-index: 40;
+    width: 100%;
+    max-width: 480px;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--card);
+    border-top: 1px solid var(--sep);
+}
+
+/* iOS 风味：内容从底部栏后面滑过时轻微透出并模糊 */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .tabbar {
+        background: color-mix(in srgb, var(--card) 78%, transparent);
+        -webkit-backdrop-filter: saturate(180%) blur(20px);
+        backdrop-filter: saturate(180%) blur(20px);
+        border-top-color: color-mix(in srgb, var(--sep) 60%, transparent);
+    }
+}
+
+.tab {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    height: 54px;
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+    transition: color 0.15s ease;
+}
+
+.tab[data-badge]:not([data-badge="0"])::after {
+    content: attr(data-badge);
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 6px);
+    min-width: 15px;
+    height: 15px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+    box-sizing: border-box;
+}
+
+.tab svg {
+    width: 22px;
+    height: 22px;
+}
+
+.tab span {
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+    letter-spacing: 0.01em;
+}
+
+.tab[aria-current="page"] {
+    color: var(--accent);
+}
+
+.tab[hidden] {
+    display: none;
+}
+
+/* ── 进度条 ── */
+
+.progress {
+    display: flex;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--sep);
+    overflow: hidden;
+}
+
+.progress i {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width 0.28s cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+/* 明确标了"未完成"的习惯：也算处理过，但用中性灰，不跟完成混在一起 */
+.progress i.p-missed {
+    background: var(--muted);
+}
+
+/* Habits 页顶部的 0/4 + 进度条 */
+.habitbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 2px 16px;
+}
+
+.habitbar .progress {
+    flex: 1 1 auto;
+}
+
+.habitcount {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.habitcount.done {
+    color: var(--accent);
+}
+
+/* ── 列表卡片 ── */
+
+.card {
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+    /* 极轻的一圈描边：纯色卡片在纯黑/纯白底上更有边界感 */
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: var(--tap);
+    padding: 8px 14px;
+    border: 0;
+    width: 100%;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.row + .row {
+    border-top: 1px solid var(--sep);
+}
+
+.row:active {
+    background: color-mix(in srgb, var(--sep) 55%, transparent);
+}
+
+/* 有批注的长行：圆点和累计天数贴着名字顶部，不再跟着整块垂直居中 */
+.row.with-meta {
+    align-items: flex-start;
+}
+
+.row .names {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.row .name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transition: opacity 0.15s ease;
+}
+
+/* 习惯定义：最小要求、启动步骤、批注，按 - 列表逐行显示 */
+.row .habitmeta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.row .metaline {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* 右侧的坚持天数：完成了就能点开心情/心得，没完成只是个数字 */
+/* 右侧：大号的累计天数 + 下面一行小字标签 */
+.total {
+    flex: 0 0 auto;
+    min-width: 54px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+}
+
+.total b {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.total i {
+    font-style: normal;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    margin-top: 1px;
+}
+
+.row.on .name {
+    opacity: 0.55;
+}
+
+.row .val {
+    flex: 0 0 auto;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 16px;
+}
+
+/* 今天被标成「未完成」：灰边圆点 + 灰叉 */
+.row .tick.x {
+    border-color: var(--muted);
+}
+
+.row .tick.x > svg {
+    opacity: 0;
+}
+
+.xmark {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+}
+
+/* 要比 .tick svg 更具体，否则会继承它的 opacity: 0 和 scale(0.6)，叉又小又看不见 */
+.row .tick .xmark svg {
+    width: 12px;
+    height: 12px;
+    opacity: 1;
+    transform: none;
+}
+
+/* 圆圈 */
+
+.tick {
+    position: relative;
+    flex: 0 0 auto;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 1.5px solid var(--faint);
+    display: grid;
+    place-items: center;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+/* 圆点本身只有 24px，把触摸区撑到 32×40，但横向不侵入名字那一栏 */
+.tick::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+    border-radius: 999px;
+}
+
+.tick svg {
+    width: 13px;
+    height: 13px;
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity 0.15s ease, transform 0.2s cubic-bezier(0.34, 1.36, 0.64, 1);
+}
+
+.row.on .tick {
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.row.on .tick svg {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* 今天不需要打卡（周末休息）：虚线圆点 + 名字淡一点，点了仍然可以记一笔 */
+.row.rest .tick {
+    border-style: dashed;
+    border-color: var(--sep);
+}
+
+.row.rest .name {
+    color: var(--muted);
+}
+
+/* ── 分区标题 ── */
+
+.section {
+    margin: 22px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    padding-left: 4px;
+}
+
+/* ── 近 7 天 ── */
+
+.days {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+}
+
+.days .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--sep);
+}
+
+.days .dot.partial {
+    background: color-mix(in srgb, var(--accent) 45%, var(--sep));
+}
+
+.days .dot.full {
+    background: var(--accent);
+}
+
+.days .dot.today {
+    outline: 2px solid color-mix(in srgb, var(--text) 22%, transparent);
+    outline-offset: 3px;
+}
+
+.days .label {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--muted);
+}
+

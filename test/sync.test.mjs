@@ -118,6 +118,35 @@ test('focus 文件：提交信息走 focus: 日期', async () => {
     assert.match(t.store.get(path).text, /\[id:: f2\]/);
 });
 
+test('refine 文件：提交信息走 refine: 日期', async () => {
+    const path = 'refine/2026-12.md';
+    const line =
+        '- [x] Refine [id:: r1] [amount:: 1] [xp:: 5] [date:: 2026-12-01]\n';
+    const t = fakeTransport({ [path]: line });
+    const commits = [];
+    const write = t.write.bind(t);
+    t.write = async (p, text, sha, commit) => {
+        commits.push(commit);
+        return write(p, text, sha);
+    };
+
+    const repo = createRepo({
+        transport: t,
+        storage: memStore(),
+        now: () => '2026-12-02',
+    });
+    await repo.load([path]);
+    repo.set(
+        path,
+        line +
+            '- [x] Refine [id:: r2] [amount:: 2] [xp:: 10] [date:: 2026-12-02]\n',
+    );
+    await repo.flushNow();
+
+    assert.equal(commits.at(-1), 'refine: 2026-12-02');
+    assert.match(t.store.get(path).text, /\[id:: r2\]/);
+});
+
 /* ───────────── 同步 ───────────── */
 
 test('首次拉取：采纳远端内容并记下基线', async () => {

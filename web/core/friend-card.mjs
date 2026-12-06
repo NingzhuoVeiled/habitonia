@@ -65,6 +65,7 @@ export function buildFriendCard({
     name,
     today,
     xp,
+    week = null,
     dims = [],
     habits = [],
     stateFor = () => CARD_STATE.UNKNOWN,
@@ -79,6 +80,11 @@ export function buildFriendCard({
 
     const days = [];
     for (let i = CARD_DAYS - 1; i >= 0; i--) days.push(shiftIso(today, -i));
+
+    const safeWeek =
+        week && Number.isFinite(Number(week.xp))
+            ? { xp: normalizeXp(week.xp) }
+            : null;
 
     const safeDims = (Array.isArray(dims) ? dims : [])
         .map((dim) => ({
@@ -111,6 +117,7 @@ export function buildFriendCard({
         name: normalizeName(name).slice(0, MAX_NAME),
         updated: String(updated),
         xp: normalizeXp(xp),
+        ...(safeWeek ? { week: safeWeek } : {}),
         dims: safeDims,
         days,
         habits: safeHabits,
@@ -233,6 +240,18 @@ export function parseFriendCard(input) {
         throw new Error('friend card: invalid xp');
     }
 
+    let week = null;
+    if (raw.week !== undefined && raw.week !== null) {
+        if (typeof raw.week !== 'object' || Array.isArray(raw.week)) {
+            throw new Error('friend card: week must be an object');
+        }
+        const weekXp = Number(raw.week.xp);
+        if (!Number.isFinite(weekXp) || weekXp < 0) {
+            throw new Error('friend card: invalid week xp');
+        }
+        week = { xp: Math.round(weekXp) };
+    }
+
     const card = {
         v: CARD_VERSION,
         name,
@@ -242,6 +261,7 @@ export function parseFriendCard(input) {
         days,
         habits: safeHabits,
     };
+    if (week) card.week = week;
     if (today) card.today = today;
 
     if (JSON.stringify(card).length > MAX_CARD_BYTES) {
@@ -271,6 +291,7 @@ export function cardFingerprint(input) {
         card.v,
         card.name,
         card.xp,
+        card.week,
         card.dims,
         card.days,
         card.habits,

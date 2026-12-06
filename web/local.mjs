@@ -67,6 +67,8 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
         ...repo.mirrorPaths('workout'),
         ...repo.mirrorPaths('dida'),
         ...repo.mirrorPaths('focus'),
+        ...repo.mirrorPaths('refine'),
+        ...repo.mirrorPaths('cave'),
     ];
     const { texts } = await repo.load(paths);
 
@@ -74,6 +76,8 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
     const workouts = {};
     const dida = {};
     const focus = {};
+    const refine = {};
+    const cave = {};
     for (const [path, value] of Object.entries(texts)) {
         if (path.startsWith('habit/')) {
             months[path.slice('habit/'.length, -3)] = value;
@@ -83,6 +87,10 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
             dida[path.slice('dida/'.length, -3)] = value;
         } else if (path.startsWith('focus/')) {
             focus[path.slice('focus/'.length, -3)] = value;
+        } else if (path.startsWith('refine/')) {
+            refine[path.slice('refine/'.length, -3)] = value;
+        } else if (path.startsWith('cave/')) {
+            cave[path.slice('cave/'.length, -3)] = value;
         }
     }
 
@@ -92,6 +100,8 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
         workouts,
         dida,
         focus,
+        refine,
+        cave,
         note: texts['notes.md'] ?? '',
     };
 }

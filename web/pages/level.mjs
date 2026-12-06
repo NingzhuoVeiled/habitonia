@@ -4,6 +4,7 @@
 
 import { esc } from '../core/markdown.mjs';
 import { REALM_STEPS, XP_PER_HABIT, realmOf } from '../core/cultivation.mjs';
+import { dayStones } from '../core/stone.mjs';
 import {
     state,
     $,
@@ -63,11 +64,27 @@ function xpEntryRow(entry) {
             ? tr('Habit')
             : entry.kind === 'task'
               ? tr('Task')
-              : tr('Bonus');
+              : entry.kind === 'streak'
+                ? tr('Streak')
+                : entry.kind === 'refine'
+                  ? tr('Refine')
+                  : entry.kind === 'cave'
+                    ? tr('Cave')
+                    : tr('Bonus');
+    const depthName =
+        entry.depth === 'shallow'
+            ? tr('Shallow')
+            : entry.depth === 'mid'
+              ? tr('Mid')
+              : tr('Deep');
     const name =
         entry.kind === 'bonus'
             ? tr('Perfect day double')
-            : entry.name || tr('Task');
+            : entry.kind === 'refine'
+              ? tr('{n} Spirit stones', { n: entry.amount ?? 0 })
+              : entry.kind === 'cave'
+                ? `${groupLabel(entry.level ?? '')} · ${depthName}`
+                : entry.name || tr('Task');
     const soul = entry.soul ? dimLabel(entry.soul) : '';
     return `<div class="xpentry ${entry.kind}">
       <span class="xpkind">${esc(kind)}</span>
@@ -119,73 +136,24 @@ function xpLogBody(ledger, range) {
       )}</p>`;
 }
 
-/** 境界卡右上角入口：底部弹出 XP 收支明细 */
-export function openXpLog() {
-    const host = $('overlay');
-    if (!host) return;
+function xpRangeHtml(range) {
+    return `<div class="xprange" id="xpRange" role="tablist" aria-label="${esc(
+        tr('Range'),
+    )}">
+      ${XP_RANGES.map(
+          ({ key, label }) => `
+        <button type="button" data-xp-range="${key}" role="tab"
+                aria-selected="${key === range}"
+                class="${key === range ? 'on' : ''}">${esc(tr(label))}</button>`,
+      ).join('')}
+    </div>`;
+}
 
-    const ledger = cultivationLedger();
-    let range = XP_RANGE_DEFAULT;
-    host.replaceChildren();
-
-    const wrap = document.createElement('div');
-    wrap.className = 'overlay';
-    wrap.innerHTML = `
-      <div class="sheet frsheet xpsheet" role="dialog" aria-modal="true"
-           aria-label="${esc(tr('XP log'))}">
-        <div class="frsheethead">
-          <b>${esc(tr('XP log'))}</b>
-          <button class="frclose" id="xpLogClose" type="button" aria-label="${esc(
-              tr('Close'),
-          )}">×</button>
-        </div>
-        <div class="xprange" id="xpRange" role="tablist" aria-label="${esc(tr('Range'))}">
-          ${XP_RANGES.map(
-              ({ key, label }) => `
-            <button type="button" data-range="${key}" role="tab"
-                    aria-selected="${key === range}"
-                    class="${key === range ? 'on' : ''}">${esc(tr(label))}</button>`,
-          ).join('')}
-        </div>
-        <div class="frsheetbody" id="xpLogBody"></div>
-      </div>`;
-
-    const body = wrap.querySelector('#xpLogBody');
-    const renderBody = (reset = false) => {
-        const scroll = body.scrollTop;
-        body.innerHTML = xpLogBody(ledger, range);
-        body.scrollTop = reset ? 0 : scroll;
-    };
-    renderBody();
-
-    const close = () => {
-        document.removeEventListener('keydown', onKey);
-        wrap.remove();
-    };
-    const onKey = (ev) => {
-        if (ev.key === 'Escape') close();
-    };
-
-    wrap.addEventListener('click', (ev) => {
-        if (ev.target === wrap || ev.target.closest('#xpLogClose')) {
-            close();
-            return;
-        }
-        const rangeBtn = ev.target.closest('[data-range]');
-        if (rangeBtn) {
-            const next = rangeBtn.dataset.range;
-            if (next === range) return;
-            range = next;
-            for (const btn of wrap.querySelectorAll('[data-range]')) {
-                const on = btn.dataset.range === range;
-                btn.classList.toggle('on', on);
-                btn.setAttribute('aria-selected', String(on));
-            }
-            renderBody(true);
-        }
-    });
-    document.addEventListener('keydown', onKey);
-    host.append(wrap);
+function xpLogCard(range) {
+    return `<div class="card xplogcard" id="levelXpLog">
+      ${xpRangeHtml(range)}
+      <div class="xplogscroll">${xpLogBody(cultivationLedger(), range)}</div>
+    </div>`;
 }
 
 export function renderLevel() {
@@ -211,12 +179,16 @@ export function renderLevel() {
         ? esc(tr('{left} to go → {next}', { left: xpFmt(realm.left), next: realmLabel(realm.next) }))
         : esc(tr('Highest realm reached'));
     const todayBits = [];
-    if (c.todayHabitXp > 0) todayBits.push(tr('Habits +{n}', { n: xpFmt(c.todayHabitXp) }));
+    const habitBits = c.todayHabitXp - c.todayStreakXp;
+    if (habitBits > 0) todayBits.push(tr('Habits +{n}', { n: xpFmt(habitBits) }));
+    if (c.todayStreakXp > 0) todayBits.push(tr('Streak +{n}', { n: xpFmt(c.todayStreakXp) }));
     if (c.todayTaskXp > 0) todayBits.push(tr('Tasks +{n}', { n: xpFmt(c.todayTaskXp) }));
+    if (c.todayCaveXp > 0) todayBits.push(tr('Cave +{n}', { n: xpFmt(c.todayCaveXp) }));
+    if (c.todayRefineXp > 0) todayBits.push(tr('Refined +{n}', { n: xpFmt(c.todayRefineXp) }));
     const todayLine = future
         ? tr('Cultivation starts {date}', { date: sinceLabel })
         : c.todayXp > 0
-          ? c.todayTaskXp > 0
+          ? todayBits.length > 0
               ? tr('Today +{n} ({bits})', {
                     n: xpFmt(c.todayXp),
                     bits: todayBits.join(' · '),
@@ -225,41 +197,61 @@ export function renderLevel() {
           : habitFuture
             ? tr('Cultivation starts {date}', { date: sinceLabel })
             : c.todayActive > 0
-              ? tr('Today 0/{n}', { n: c.todayActive })
+              ? tr('Today +{n}', { n: xpFmt(0) })
               : tr('Rest day');
-    const bonusLine =
-        habitFuture || c.todayActive === 0
-            ? ''
-            : c.todayPerfect
-              ? tr('Perfect day double +{n} earned', {
-                    n: xpFmt(c.todayDoneCount * XP_PER_HABIT),
-                })
-              : tr('{n} more → perfect day double', {
-                    n: Math.max(0, c.todayActive - c.todayDoneCount),
-                });
 
-    const chips = dims
-        .map((d) => {
-            const done = d.habits.filter((h) => c.todayDone.has(h.name)).length;
-            const gained =
-                done * XP_PER_HABIT + (c.todayTaskBySoul.get(d.name) ?? 0);
-            return `<span class="${gained > 0 ? 'on' : ''}">${esc(dimLabel(d.name))} ${
-                gained > 0 ? `+${gained}` : '0'
-            }</span>`;
-        })
-        .join('');
+    const todayGain = new Map(
+        dims.map((d) => {
+            const done = d.habits.filter((h) => c.todayDone.has(h.name))
+                .length;
+            return [
+                d.name,
+                done * XP_PER_HABIT + (c.todayTaskBySoul.get(d.name) ?? 0),
+            ];
+        }),
+    );
+    const todayStone = dayStones(state.stones, state.today).stone;
+    const xpRange = XP_RANGES.some((item) => item.key === state.levelXpRange)
+        ? state.levelXpRange
+        : XP_RANGE_DEFAULT;
+
+    const section = state.levelSection;
+    const pickerOpen = !!state.levelPickerOpen;
+    const sectionToggle = `
+      <button class="lvlsecbtn${pickerOpen ? ' open' : ''}" id="toggleLevelSection"
+              type="button" aria-expanded="${pickerOpen}" aria-controls="levelSectionPick"
+              aria-label="${esc(
+                  tr(pickerOpen ? 'Close section picker' : 'Choose a section'),
+              )}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9l6 6 6-6"/>
+        </svg>
+      </button>`;
+    const picker = pickerOpen
+        ? `<div class="lvlsecpick" id="levelSectionPick">
+             <button class="lvlsecopt${section === 'dims' ? ' on' : ''}"
+                     data-level-section="dims" type="button"
+                     aria-pressed="${section === 'dims'}">${esc(
+                         tr('Dimensions'),
+                     )}</button>
+             <button class="lvlsecopt${section === 'realms' ? ' on' : ''}"
+                     data-level-section="realms" type="button"
+                     aria-pressed="${section === 'realms'}">${esc(
+                         tr('Realms'),
+                     )}</button>
+             <button class="lvlsecopt${section === 'ledger' ? ' on' : ''}"
+                     data-level-section="ledger" type="button"
+                     aria-pressed="${section === 'ledger'}">${esc(
+                         tr('XP log'),
+                     )}</button>
+           </div>`
+        : '';
 
     const hero = `
       <div class="card lvlhero">
         <div class="lvlhead">
           <div class="lvlrealm">${esc(realmLabel(realm.step))}</div>
-          <button class="lvlxplog" id="openXpLog" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M5 6h14M5 12h14M5 18h9"/>
-            </svg>
-            <span>${esc(tr('XP log'))}</span>
-          </button>
         </div>
         <div class="lvlxpline"><b>${xpFmt(c.totalXp)}</b><span>/ ${
             realm.next ? xpFmt(realm.next.at) : 'MAX'
@@ -269,10 +261,10 @@ export function renderLevel() {
           <i style="--w:${pct}%;width:${pct}%"></i>
         </div>
         <div class="lvlnext">${gap}</div>
-        <div class="lvlmeta"><span>${todayLine}</span>${
-            bonusLine ? `<span>${bonusLine}</span>` : ''
-        }</div>
-        <div class="lvltoday">${chips}</div>
+        <div class="lvlmeta"><span class="lvltodayline">${todayLine}<b class="lvlstone${
+            todayStone > 0 ? ' on' : ''
+        }">${esc(tr('Stones +{n}', { n: todayStone }))}</b></span>${sectionToggle}</div>
+        ${picker}
       </div>`;
 
     const dimCards = dims
@@ -280,13 +272,14 @@ export function renderLevel() {
             const pips = Array.from({ length: 9 }, (_, i) => i)
                 .map((i) => `<i class="${i <= d.tier.index ? 'on' : ''}"></i>`)
                 .join('');
-            const badge = [...dimLabel(d.name)][0] ?? '·';
             const names = d.habits.map((h) => h.name).join(' · ') || '—';
+            const gained = todayGain.get(d.name) ?? 0;
             return `
         <div class="dimrow">
-          <span class="dimbadge">${esc(badge)}</span>
           <span class="dimmain">
-            <span class="dimname">${esc(dimLabel(d.name))}<i>${esc(names)}</i></span>
+            <span class="dimname">${esc(dimLabel(d.name))}<b class="dimtoday${
+                gained > 0 ? ' on' : ''
+            }">+${gained}</b><i>${esc(names)}</i></span>
             <span class="dimpips" aria-hidden="true">${pips}</span>
           </span>
           <span class="dimright">
@@ -323,10 +316,17 @@ export function renderLevel() {
 
     $('view').innerHTML = `
       ${hero}
-      <div class="section">${esc(tr('Four dimensions'))}</div>
-      <div class="card dims">${dimCards}</div>
-      <div class="section">${esc(tr('Realms'))}</div>
-      <div class="card ladder">${ladder}</div>
+      ${
+          section === 'dims'
+              ? `<div class="card dims" id="levelDims">${dimCards}</div>`
+              : ''
+      }
+      ${
+          section === 'realms'
+              ? `<div class="card ladder" id="levelRealms">${ladder}</div>`
+              : ''
+      }
+      ${section === 'ledger' ? xpLogCard(xpRange) : ''}
     `;
 }
 

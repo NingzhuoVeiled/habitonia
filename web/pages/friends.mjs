@@ -255,19 +255,44 @@ export function renderAddFriend() {
 
 /* ───────────── 好友详情 sheet ───────────── */
 
+/** 好友卡最后一天各维新增：完成的习惯 ×10 + 当天映射任务 XP */
+function dimGains(card) {
+    if (!card.today) return new Map();
+    const index = card.days.length - 1;
+    const taskXp = new Map(
+        (card.today.tasks ?? []).map((task) => [task.name, task.xp]),
+    );
+    return new Map(
+        card.dims.map((dim) => {
+            const done = card.habits.filter(
+                (habit) =>
+                    habit.soul === dim.name &&
+                    habit.states[index] === CARD_STATE.DONE,
+            ).length;
+            return [
+                dim.name,
+                done * XP_PER_HABIT + (taskXp.get(dim.name) ?? 0),
+            ];
+        }),
+    );
+}
+
 /** 四维行；好友详情默认收进悬浮窗里 */
 function dimRows(card) {
+    const gains = dimGains(card);
     return card.dims
         .map((dim) => {
             const tier = soulOf(dim.xp);
+            const gained = gains.get(dim.name) ?? 0;
             const pips = Array.from({ length: 9 }, (_, i) => i)
                 .map((i) => `<i class="${i <= tier.index ? 'on' : ''}"></i>`)
                 .join('');
             return `
               <div class="dimrow">
-                <span class="dimbadge">${esc([...dim.name][0] ?? '·')}</span>
                 <span class="dimmain">
-                  <span class="dimname">${esc(dimLabel(dim.name))}</span>
+                  <span class="dimname">${esc(dimLabel(dim.name))}<b class="dimtoday${
+                      gained > 0 ? ' on' : ''
+                  }">+${gained}</b></span>
                   <span class="dimpips" aria-hidden="true">${pips}</span>
                 </span>
                 <span class="dimright">
@@ -279,26 +304,6 @@ function dimRows(card) {
         .join('');
 }
 
-/** 好友总修为卡底部：四维今天各加了多少 XP（好友卡最后一天） */
-function todayChips(card) {
-    if (!card.today) return '';
-    const index = card.days.length - 1;
-    const taskXp = new Map((card.today.tasks ?? []).map((task) => [task.name, task.xp]));
-    return card.dims
-        .map((dim) => {
-            const done = card.habits.filter(
-                (habit) =>
-                    habit.soul === dim.name &&
-                    habit.states[index] === CARD_STATE.DONE,
-            ).length;
-            const gained = done * XP_PER_HABIT + (taskXp.get(dim.name) ?? 0);
-            return `<span class="${gained > 0 ? 'on' : ''}">${esc(dimLabel(dim.name))} ${
-                gained > 0 ? `+${gained}` : '0'
-            }</span>`;
-        })
-        .join('');
-}
-
 function levelBody(friend) {
     const week = friendWeek(friend);
     if (!week) {
@@ -306,22 +311,25 @@ function levelBody(friend) {
     }
 
     const card = week.card;
-    const name = friend.name || card.name;
     const realm = realmOf(card.xp);
     const pct = Math.round(realm.progress * 1000) / 10;
     const gap = realm.next
-        ? esc(tr('{left} to go → {next}', { left: xpFmt(realm.left), next: realmLabel(realm.next) }))
-        : esc(tr('Highest realm reached'));
-    const chips = todayChips(card);
+        ? `<span class="frgap">· ${esc(tr('{left} to go', { left: xpFmt(realm.left) }))}</span>`
+        : '';
+    const weekLine =
+        card.week && Number.isFinite(Number(card.week.xp))
+            ? `<span class="frweekxp">${esc(
+                  tr('Last 7 days +{n} XP', { n: xpFmt(card.week.xp) }),
+              )}</span>`
+            : '';
 
     const dimsBtn = card.dims.length
-        ? `<button class="lvlxplog" id="friendDims" type="button"
+        ? `<button class="lvlsecbtn frdimsbtn" id="friendDims" type="button"
                    aria-label="${esc(tr('Four dimensions'))}">
              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                <circle cx="6" cy="6" r="2"/><circle cx="18" cy="6" r="2"/>
                <circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>
              </svg>
-             <span>${esc(tr('Dimensions'))}</span>
            </button>`
         : '';
 
@@ -358,22 +366,19 @@ function levelBody(friend) {
       <div class="card lvlhero frherocard">
         <div class="lvlhead">
           <div class="lvlrealm">${esc(realmLabel(realm.step))}</div>
-          ${dimsBtn}
         </div>
         <div class="lvlxpline"><b>${xpFmt(card.xp)}</b><span>/ ${
             realm.next ? xpFmt(realm.next.at) : 'MAX'
-        }</span></div>
+        }</span>${gap}</div>
         <div class="progress lvlbar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
              aria-valuenow="${pct}" aria-label="${esc(tr('Cultivation progress'))}">
           <i style="--w:${pct}%;width:${pct}%"></i>
         </div>
-        <div class="lvlnext">${gap}</div>
-        <div class="lvlmeta">${staleNote}</div>
-        ${chips ? `<div class="lvltoday">${chips}</div>` : ''}
+        <div class="lvlmeta frweekmeta">
+          <span class="frweekmeta-main">${weekLine}${staleNote}</span>${dimsBtn}
+        </div>
       </div>
-      <div class="section">${esc(tr('Last 7 days'))}</div>
-      <div class="card">${head}${rows}</div>
-      <p class="hint">${esc(name)} · ${esc(tr('code {code}', { code: formatCode(friend.code) }))}</p>`;
+      <div class="card frhabits">${head}${rows}</div>`;
 }
 
 function sheetBody(code) {

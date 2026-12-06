@@ -12,7 +12,7 @@ export const TAB_LABELS = {
     habit: 'Habits',
     workout: 'Workout',
     practice: 'Practice',
-    level: 'Level',
+    level: 'Profile',
     friends: 'Friends',
 };
 

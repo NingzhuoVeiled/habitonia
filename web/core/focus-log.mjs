@@ -3,7 +3,7 @@
  *
  * 一行一次已结束的专注：
  *   - [x] Focus 25m [id:: f1] [type:: pomodoro] [start:: 09:00] [end:: 09:25]
- *     [min:: 25] [task:: 写完周报] [note:: Deep work] [date:: 2026-12-02]
+ *     [min:: 25] [task:: 写完周报] [tag:: 工作] [note:: Deep work] [date:: 2026-12-02]
  *
  * 设计约束：
  *  1. `type:id` 是去重和冲突合并的键；番茄钟和正计时可能有同 id。
@@ -91,6 +91,15 @@ export function lineFromFocus(record, { now = Date.now(), type = '' } = {}) {
             ),
         )
         .filter(Boolean);
+    const tags = [];
+    for (const t of Array.isArray(record.tasks) ? record.tasks : []) {
+        if (Array.isArray(t?.tags)) tags.push(...t.tags);
+        else if (t?.tag) tags.push(t.tag);
+    }
+    if (Array.isArray(record.tags)) tags.push(...record.tags);
+    const cleanTags = [
+        ...new Set(tags.map((t) => cleanText(t)).filter(Boolean)),
+    ];
     const note = cleanText(record.note).slice(0, 500);
 
     const parts = [
@@ -102,6 +111,7 @@ export function lineFromFocus(record, { now = Date.now(), type = '' } = {}) {
         `[min:: ${when.min}]`,
     ];
     for (const task of tasks) parts.push(`[task:: ${task}]`);
+    for (const tag of cleanTags) parts.push(`[tag:: ${tag}]`);
     if (note) parts.push(`[note:: ${note}]`);
     parts.push(`[date:: ${when.date}]`);
     return parts.join(' ');
@@ -134,6 +144,10 @@ export function parseFocus(text) {
             min,
             tasks: e.tokens
                 .filter((t) => t.key === 'task')
+                .map((t) => t.value)
+                .filter(Boolean),
+            tags: e.tokens
+                .filter((t) => t.key === 'tag')
                 .map((t) => t.value)
                 .filter(Boolean),
             note: tokenValue(e, 'note'),

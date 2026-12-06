@@ -1,0 +1,482 @@
+/* ── 删除后的撤销条 ── */
+
+.undotoast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 84px);
+    transform: translateX(-50%);
+    z-index: 70;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(440px, calc(100vw - 32px));
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--sep);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+    font-size: 14px;
+}
+
+.undotoast[hidden] {
+    display: none;
+}
+
+.undotoast span {
+    flex: 1 1 auto;
+}
+
+.undotoast button {
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 700;
+    padding: 4px 6px;
+    cursor: pointer;
+}
+
+/* ── 每日状态弹层 ── */
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    background: rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    animation: fadein 0.18s ease;
+}
+
+@keyframes fadein {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.sheet {
+    width: 100%;
+    max-width: 480px;
+    background: var(--card);
+    border-radius: 20px 20px 0 0;
+    padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+    animation: slideup 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes slideup {
+    from {
+        transform: translateY(24px);
+    }
+    to {
+        transform: none;
+    }
+}
+
+/* 今日打卡：居中的起床 / 睡觉两个大按钮 */
+.clockcover {
+    align-items: center;
+    padding: 16px;
+}
+
+.clockcover .sheet {
+    max-width: 420px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    border-radius: 20px;
+    padding-bottom: 18px;
+}
+
+.clockrow {
+    margin-top: 14px;
+}
+
+/* 左滑胶囊：下面藏「修改时间 / 删除」两个动作 */
+.clockswipe {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    touch-action: pan-y;
+}
+
+.clockactions {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 2;
+    width: clamp(144px, 42%, 168px);
+    display: flex;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+    will-change: transform;
+    box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18);
+}
+
+.clockswipe.dragging .clockactions {
+    transition: none;
+}
+
+.clockswipe.open .clockactions {
+    transform: translateX(0);
+}
+
+.clockact {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    color: #fff;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    cursor: pointer;
+}
+
+.clockact.undo {
+    background: #8e8e93;
+}
+
+.clockact.edit {
+    background: #5b7cfa;
+}
+
+.clockact.del {
+    background: #ff453a;
+}
+
+.clockact + .clockact {
+    border-left: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.clockact svg {
+    width: 18px;
+    height: 18px;
+}
+
+.clockact:active {
+    filter: brightness(0.92);
+}
+
+/* 时间胶囊：起床是太阳（暖色），睡觉是月亮（深蓝） */
+.clockbig {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: stretch;
+    min-height: 104px;
+    overflow: hidden;
+    border-radius: 18px;
+    color: #4a2c00;
+    touch-action: pan-y;
+    user-select: none;
+}
+
+.clockbig.sun {
+    background: linear-gradient(135deg, #fff5d3 0%, #ffdc85 48%, #ffb74d 100%);
+}
+
+.clockbig.moon {
+    background: linear-gradient(145deg, #36406e 0%, #232c51 55%, #151b36 100%);
+    color: #eef2ff;
+}
+
+.clocksky {
+    position: absolute;
+    top: -32px;
+    right: -22px;
+    width: 158px;
+    height: 158px;
+    pointer-events: none;
+}
+
+.sunsky circle {
+    fill: #fffbe8;
+}
+
+.sunsky g {
+    stroke: #fffbe8;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+
+.moonsky circle {
+    fill: #f4f7ff;
+}
+
+.moonsky .stars circle {
+    opacity: 0.75;
+}
+
+.clockmain {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+    padding: 18px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+    font: inherit;
+}
+
+/* 左滑「修改时间」展开的小编辑行 */
+.clockedit {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: var(--bg);
+}
+
+.clockedit-label {
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.clockedit input[type='time'] {
+    flex: 1 1 110px;
+    min-width: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    padding: 6px 8px;
+}
+
+.clockedit-err {
+    flex: 1 0 100%;
+    font-size: 12px;
+    color: #ff9f0a;
+}
+
+.clockedit-err[hidden] {
+    display: none;
+}
+
+/* 左上角补记入口 + 最近 7 天编辑 */
+.clocktopline {
+    display: flex;
+    margin-bottom: 2px;
+}
+
+.clockbackfill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--sep);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.clockbackfill svg {
+    width: 14px;
+    height: 14px;
+}
+
+.clockbackfill:active {
+    background: var(--sep);
+}
+
+.clockbfheadbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2px;
+}
+
+.clockbfheadbar .backbtn {
+    width: 32px;
+    height: 32px;
+    margin-left: -6px;
+}
+
+/* 补记视图：头和保存按钮固定，中间 7 天列表单独滚动 */
+.clocksheet.backfilling {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.clocksheet.backfilling .clockbflist {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.clocksheet.backfilling .sheet-actions {
+    flex: 0 0 auto;
+    margin-top: 10px;
+}
+
+.clockbflist {
+    margin-top: 10px;
+}
+
+.clockbfrow {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--sep);
+}
+
+.clockbfrow:last-child {
+    border-bottom: 0;
+}
+
+.clockbfrowhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.clockbfdate {
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.clockbfdel {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+}
+
+.clockbfdel svg {
+    width: 17px;
+    height: 17px;
+}
+
+.clockbfdel:active {
+    background: var(--sep);
+}
+
+.clockbffields {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.clockbffield {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.clockbffield input {
+    width: 100%;
+    min-width: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    padding: 6px 8px;
+}
+
+/* 睡觉时间左边的「熬夜」：时间仍算这一天，只是发生在次日凌晨 */
+.clockbfsleep {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.clockbfsleep input[type='time'] {
+    flex: 1 1 auto;
+}
+
+.clockbflate {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.clockbflate input {
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    margin: 0;
+    padding: 0;
+    accent-color: var(--accent);
+    background: transparent;
+}
+
+.clockbflate:has(input:checked) {
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.clocklabel {
+    font-size: 13px;
+    font-weight: 600;
+    color: rgba(74, 44, 0, 0.62);
+}
+
+.clockbig.moon .clocklabel {
+    color: rgba(238, 242, 255, 0.62);
+}
+
+.clockbig b {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+.clockmsg {
+    margin: 14px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.4;
+}
+
+.clockmsg.warn {
+    color: #ff9f0a;
+}
+
+.val.late {
+    color: #ff9f0a;
+}
+

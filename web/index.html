@@ -11,7 +11,17 @@
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Habitonia">
-<link rel="stylesheet" href="./style.css">
+<!-- 样式按功能拆分；顺序固定，后面的文件可以覆盖前面的 -->
+<link rel="stylesheet" href="./base.css">
+<link rel="stylesheet" href="./workout.css">
+<link rel="stylesheet" href="./stats.css">
+<link rel="stylesheet" href="./clock.css">
+<link rel="stylesheet" href="./settings.css">
+<link rel="stylesheet" href="./charts.css">
+<link rel="stylesheet" href="./controls.css">
+<link rel="stylesheet" href="./cultivation.css">
+<link rel="stylesheet" href="./friends.css">
+<link rel="stylesheet" href="./achievements.css">
 </head>
 <body>
 <div class="app">
@@ -40,6 +50,22 @@
              stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="8.5"/>
           <path d="M12 7v5l3.2 2"/>
+        </svg>
+      </button>
+      <button class="iconbtn achbtn" id="achievementsBtn" type="button" aria-label="Achievements" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 4h8v4.2a4 4 0 0 1-8 0V4z"/>
+          <path d="M8 6H4.8a3.2 3.2 0 0 0 3.4 3.4M16 6h3.2a3.2 3.2 0 0 1-3.4 3.4"/>
+          <path d="M12 12.2V16M8.8 20h6.4M10 16h4"/>
+        </svg>
+      </button>
+      <button class="iconbtn cavebtn" id="caveBtn" type="button" aria-label="Cave" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 20h18"/>
+          <path d="M5 20V10l7-6 7 6v10"/>
+          <path d="M10 20v-5a2 2 0 0 1 4 0v5"/>
         </svg>
       </button>
       <button class="syncdot" id="syncdot" type="button" aria-label="Sync status"></button>
@@ -85,7 +111,7 @@
            stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>
       </svg>
-      <span>Level</span>
+      <span>Profile</span>
     </button>
     <button class="tab" data-page="friends" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"

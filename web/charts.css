@@ -1,0 +1,524 @@
+/* ── 体重 ── */
+
+.weightcard {
+    margin-bottom: 4px;
+}
+
+.weighthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px 0;
+}
+
+.wlabel {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.wdate {
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.weightbody {
+    padding: 4px 14px 12px;
+}
+
+.wvalue {
+    font-size: 27px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+.wunit {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 3px;
+}
+
+.wdelta {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-left: 8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.wchart {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 6px;
+    /* 横向拖动留给数值提示，纵向仍然可以滚动页面 */
+    touch-action: pan-y;
+}
+
+/* 手指滑动 / 鼠标悬停时跟着数据点走的提示 */
+.charttip {
+    position: fixed;
+    z-index: 80;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 156px;
+    max-width: 260px;
+    padding: 9px 13px;
+    border-radius: 12px;
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--sep);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: center;
+    pointer-events: none;
+}
+
+.charttip[hidden] {
+    display: none;
+}
+
+.charttip b {
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.charttip span {
+    white-space: pre-line;
+}
+
+.charttip i {
+    font-style: normal;
+    color: var(--muted);
+}
+
+.charttiprows {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: 2px;
+    text-align: left;
+}
+
+.charttiprow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--text);
+}
+
+.charttiprow i,
+.charttiplegend i {
+    width: 6px;
+    height: 6px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: #34c759;
+}
+
+.charttiprow.off {
+    color: var(--muted);
+}
+
+.charttiprow.off i {
+    background: var(--faint);
+}
+
+.charttiprowname {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.charttiplegend {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: normal;
+}
+
+.charttiplegend > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.charttiplegend i {
+    background: var(--faint);
+}
+
+.charttiplegend i.on {
+    background: #34c759;
+}
+
+.chartcursor line {
+    stroke: var(--muted);
+    stroke-width: 1;
+    stroke-dasharray: 3 3;
+}
+
+.chartcursor circle {
+    fill: var(--accent);
+}
+
+.chartcursor circle.c2 {
+    fill: var(--muted);
+}
+
+.wchart .warea {
+    fill: color-mix(in srgb, var(--accent) 14%, transparent);
+    stroke: none;
+}
+
+.wchart .wline {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+}
+
+.wchart .wdot {
+    fill: var(--accent);
+}
+
+/* 叠加的体重线：虚线 + 自己独立的纵轴刻度，颜色和主数据分开 */
+.wchart .wline2 {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.4;
+    stroke-dasharray: 4 3;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    opacity: 0.9;
+}
+
+.wchart .wdot2 {
+    fill: var(--muted);
+}
+
+.wchart .ctick {
+    font-size: 10px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* 修炼页：起床 / 睡觉合并图 */
+.clockchartcard {
+    padding: 12px 14px;
+}
+
+.clockcharthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.clockstats {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.clockstat {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.clockstat i {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+}
+
+.clockstat b {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.clocklegend {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.clocklegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.clocklegend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.clocklegend i.sleep {
+    background: #6f7cff;
+}
+
+.clocklegend i.wake {
+    background: #ff9f0a;
+}
+
+.clockchartcard .wchart {
+    margin-top: 10px;
+}
+
+.wchart .sleepband {
+    fill: rgba(111, 124, 255, 0.16);
+    stroke: none;
+}
+
+.wchart .wline.bed {
+    stroke: #6f7cff;
+}
+
+.wchart .wline.wake {
+    stroke: #ff9f0a;
+}
+
+.wchart .wdot.bed {
+    fill: #6f7cff;
+}
+
+.wchart .wdot.wake {
+    fill: #ff9f0a;
+}
+
+.wchart .ygrid {
+    stroke: var(--sep);
+    stroke-width: 1;
+    opacity: 0.7;
+}
+
+.wchart .ytick {
+    font-size: 10px;
+    fill: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.elegend {
+    display: flex;
+    gap: 14px;
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.elegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.elegend .sw {
+    width: 10px;
+    height: 3px;
+    border-radius: 2px;
+}
+
+.elegend .sw1 {
+    background: var(--accent);
+}
+
+.elegend .sw2 {
+    background: var(--muted);
+}
+
+.wcaption {
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+/* ── 训练月度热力图 ── */
+
+.wocard {
+    margin-top: 10px;
+}
+
+.womonth {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.wobtn {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-size: 19px;
+    line-height: 1;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    cursor: pointer;
+    padding: 0;
+}
+
+.wobtn:disabled {
+    color: var(--faint);
+    cursor: default;
+}
+
+.wolabel {
+    min-width: 74px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.wobody {
+    padding: 2px 14px 12px;
+}
+
+.woweek {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+    padding-bottom: 5px;
+}
+
+.woweek span {
+    text-align: center;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+}
+
+.wogrid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 5px;
+}
+
+.wocell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    min-height: 46px;
+    border-radius: 9px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--faint);
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+}
+
+/* 日期下面的体重：比日期大一号；没体重的日子也占住这一行，日期才对得齐 */
+.woweight {
+    min-height: 15px;
+    font-size: clamp(12px, 3.6vw, 14.5px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--muted);
+}
+
+.wocell.l1 .woweight,
+.wocell.l2 .woweight,
+.wocell.l3 .woweight,
+.wocell.l4 .woweight {
+    color: var(--text);
+}
+
+.wocell.l5 .woweight {
+    color: #fff;
+}
+
+.wocell.l1 {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: var(--text);
+}
+
+.wocell.l2 {
+    background: color-mix(in srgb, var(--accent) 36%, transparent);
+    color: var(--text);
+}
+
+.wocell.l3 {
+    background: color-mix(in srgb, var(--accent) 52%, transparent);
+    color: var(--text);
+}
+
+.wocell.l4 {
+    background: color-mix(in srgb, var(--accent) 70%, transparent);
+    color: var(--text);
+}
+
+.wocell.l5 {
+    background: var(--accent);
+    color: #fff;
+}
+
+.wocell.future {
+    opacity: 0.35;
+}
+
+.wocell.today {
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.wocap {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.weightentry {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 14px;
+}
+
+.weightentry input {
+    flex: 1 1 auto;
+    min-width: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 8px 10px;
+    outline: none;
+    text-align: right;
+}
+
+.savebtn.small {
+    padding: 8px 14px;
+    font-size: 14px;
+}
+

@@ -38,6 +38,7 @@ import {
     ensureVisibleTabPage,
     firstVisibleTab,
     registerPage,
+    setAfterRender,
 } from './runtime.mjs';
 import {
     MODE_GIT,
@@ -114,9 +115,26 @@ import {
     toggleTabPref,
 } from './pages/settings.mjs';
 import { renderPractice } from './pages/practice.mjs';
-import { renderLevel, openXpLog } from './pages/level.mjs';
+import { renderLevel } from './pages/level.mjs';
 import { renderAddFriend, renderFriends } from './pages/friends.mjs';
 import { checkApkUpdate, maybeShowReleaseNotes } from './pages/releases.mjs';
+import {
+    maybeShowAchievementQueue,
+    openAchievementsSheet,
+} from './pages/achievements.mjs';
+import { maybeShowRealmPopup } from './pages/realm-popup.mjs';
+import { maybeShowCavePopup } from './pages/cave-popup.mjs';
+import { openCaveSheet } from './pages/cave.mjs';
+
+let popupsArmed = false;
+
+function checkPopups() {
+    if (!popupsArmed) return;
+    // 突破优先；收下后由 popup-closed 事件接着看洞府 / 成就
+    if (maybeShowRealmPopup()) return;
+    if (maybeShowCavePopup()) return;
+    maybeShowAchievementQueue();
+}
 
 async function loadPreview() {
     const dev = await loadDev();
@@ -128,6 +146,8 @@ async function loadPreview() {
     state.workouts = dev.workouts;
     state.dida = dev.dida ?? {};
     state.focus = dev.focus ?? {};
+    state.refine = dev.refine ?? {};
+    state.cave = dev.cave ?? {};
     state.note = dev.note;
     refreshDerived();
 }
@@ -146,6 +166,8 @@ async function loadLocalMode() {
     state.workouts = data.workouts;
     state.dida = data.dida;
     state.focus = data.focus;
+    state.refine = data.refine ?? {};
+    state.cave = data.cave ?? {};
     if (!state.noteEditing) state.note = data.note;
     refreshDerived();
     state.rows = seedRows();
@@ -371,6 +393,8 @@ function loadLiveMirror(cfg) {
     const workoutPaths = repo.mirrorPaths('workout');
     const didaPaths = repo.mirrorPaths('dida');
     const focusPaths = repo.mirrorPaths('focus');
+    const refinePaths = repo.mirrorPaths('refine');
+    const cavePaths = repo.mirrorPaths('cave');
     const habitCurrent = `habit/${month}.md`;
     const workoutCurrent = `workout/${month}.md`;
 
@@ -410,6 +434,16 @@ function loadLiveMirror(cfg) {
         const t = repo.getText(p);
         if (t) state.focus[p.slice('focus/'.length, -3)] = t;
     }
+    state.refine = {};
+    for (const p of refinePaths) {
+        const t = repo.getText(p);
+        if (t) state.refine[p.slice('refine/'.length, -3)] = t;
+    }
+    state.cave = {};
+    for (const p of cavePaths) {
+        const t = repo.getText(p);
+        if (t) state.cave[p.slice('cave/'.length, -3)] = t;
+    }
     if (!state.noteEditing) state.note = repo.getText('notes.md');
     refreshDerived();
     return true;
@@ -447,7 +481,32 @@ async function loadLive(cfg, existing = null) {
     if (workoutPaths.length === 0) workoutPaths = [`workout/${month}.md`];
     if (!workoutPaths.includes(`workout/${month}.md`)) workoutPaths.push(`workout/${month}.md`);
 
-    const paths = ['habits.json', 'notes.md', ...habitPaths, ...workoutPaths];
+    let refinePaths = [];
+    try {
+        refinePaths = await repo.list('refine');
+    } catch {
+        refinePaths = [];
+    }
+    if (refinePaths.length === 0) refinePaths = [`refine/${month}.md`];
+    if (!refinePaths.includes(`refine/${month}.md`)) refinePaths.push(`refine/${month}.md`);
+
+    let cavePaths = [];
+    try {
+        cavePaths = await repo.list('cave');
+    } catch {
+        cavePaths = [];
+    }
+    if (cavePaths.length === 0) cavePaths = [`cave/${month}.md`];
+    if (!cavePaths.includes(`cave/${month}.md`)) cavePaths.push(`cave/${month}.md`);
+
+    const paths = [
+        'habits.json',
+        'notes.md',
+        ...habitPaths,
+        ...workoutPaths,
+        ...refinePaths,
+        ...cavePaths,
+    ];
     const { texts, error } = await repo.load(paths);
 
     // 读不到 habits.json 只有两种可能：仓库是空的，或者 token 看不到这个仓库。
@@ -480,6 +539,16 @@ async function loadLive(cfg, existing = null) {
     for (const p of workoutPaths) {
         const t = localFirst(repo, p, texts);
         if (t) state.workouts[p.slice('workout/'.length, -3)] = t;
+    }
+    state.refine = {};
+    for (const p of refinePaths) {
+        const t = localFirst(repo, p, texts);
+        if (t) state.refine[p.slice('refine/'.length, -3)] = t;
+    }
+    state.cave = {};
+    for (const p of cavePaths) {
+        const t = localFirst(repo, p, texts);
+        if (t) state.cave[p.slice('cave/'.length, -3)] = t;
     }
     if (!state.noteEditing) {
         state.note = localFirst(repo, 'notes.md', texts);
@@ -628,6 +697,14 @@ function bind() {
         }
         if (ev.target.closest('#addFriendTop')) {
             setPage('addfriend');
+            return;
+        }
+        if (ev.target.closest('#achievementsBtn')) {
+            openAchievementsSheet();
+            return;
+        }
+        if (ev.target.closest('#caveBtn')) {
+            openCaveSheet();
             return;
         }
         if (ev.target.closest('#openSettings') || ev.target.closest('#syncdot')) {
@@ -1089,8 +1166,23 @@ function bind() {
         }
 
         if (state.page === 'level') {
-            if (ev.target.closest('#openXpLog')) {
-                openXpLog();
+            if (ev.target.closest('#toggleLevelSection')) {
+                state.levelPickerOpen = !state.levelPickerOpen;
+                if (!state.levelPickerOpen) state.levelSection = '';
+                render();
+                return;
+            }
+            const sec = ev.target.closest('[data-level-section]');
+            if (sec) {
+                const next = sec.dataset.levelSection;
+                state.levelSection = state.levelSection === next ? '' : next;
+                render();
+                return;
+            }
+            const xpRange = ev.target.closest('[data-xp-range]');
+            if (xpRange) {
+                state.levelXpRange = xpRange.dataset.xpRange;
+                render();
                 return;
             }
             return;
@@ -1472,7 +1564,13 @@ function bind() {
             return;
         }
         const leavingNote = state.page === 'note' && state.noteEditing;
+        const wasLevel = state.page === 'level';
         state.page = nextPage;
+        if (nextPage === 'level' && !wasLevel) {
+            state.levelSection = '';
+            state.levelPickerOpen = false;
+            state.levelXpRange = 'all';
+        }
         state.habitName = nextPage === 'habit-stat' ? name : '';
         if (nextPage === 'workout-stat' && name !== state.exerciseName) state.wstatMonth = null;
         state.exerciseName = nextPage === 'workout-stat' ? name : '';
@@ -1496,12 +1594,19 @@ async function boot() {
     applyPrefs();
     ensureVisibleTabPage();
     bind();
+    setAfterRender(checkPopups);
+    document.addEventListener('habitonia:popup-closed', checkPopups);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') checkPopups();
+    });
     setInterval(checkDayRollover, 60_000);
     loadFriendsCache();
     startFriendsPolling();
     await reload();
     maybeShowReleaseNotes();
     checkApkUpdate();
+    popupsArmed = true;
+    checkPopups();
     Promise.resolve(syncDidaAll())
         .then(() => schedulePublish(1500))
         .catch(() => {});

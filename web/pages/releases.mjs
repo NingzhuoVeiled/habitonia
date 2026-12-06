@@ -18,6 +18,11 @@ import { state, $, tr } from '../runtime.mjs';
 
 const SEEN_KEY = 'lift:releaseSeen';
 
+/** 公告 / 更新窗关掉后，让境界、成就弹窗继续检查 */
+function notifyPopupClosed() {
+    document.dispatchEvent(new CustomEvent('habitonia:popup-closed'));
+}
+
 /** 用户最后一次选择「不再提示」的版本；没选过返回空串 */
 export function seenVersion() {
     try {
@@ -205,6 +210,7 @@ function openUpdateDownload(info, lang = state.prefs.lang) {
     const close = () => {
         document.removeEventListener('keydown', onKey);
         wrap.remove();
+        notifyPopupClosed();
     };
     document.addEventListener('keydown', onKey);
 
@@ -315,6 +321,7 @@ export function openReleaseNotes({ seen = seenVersion() } = {}) {
         releaseOpen = false;
         // APK 版本落后时，公告之后接着弹下载窗
         showApkUpdate(lang);
+        notifyPopupClosed();
     };
     document.addEventListener('keydown', onKey);
 

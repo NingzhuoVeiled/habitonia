@@ -3,6 +3,7 @@
  */
 
 import { esc } from '../core/markdown.mjs';
+import { CORE_GUIDE, XP_GUIDE } from '../core/guides.mjs';
 import { DIMENSIONS, realmOf } from '../core/cultivation.mjs';
 import {
     moveItem,
@@ -124,6 +125,8 @@ const SETTINGS_VIEWS = {
     language: 'Language',
     note: 'Note',
     releases: "What's new",
+    'guide-core': 'Core gameplay',
+    'guide-xp': 'Level & XP',
     'guide-github': 'GitHub setup',
     'guide-gitee': 'Gitee setup',
 };
@@ -142,6 +145,8 @@ function navRow(view, title, detail) {
 }
 
 function settingsHead(title, back = '') {
+    const lang = state.prefs.lang === 'zh' ? 'zh' : 'en';
+    const label = typeof title === 'string' ? tr(title) : title[lang];
     return `<div class="sethead">
       <button class="backbtn" id="settingsBack" data-back="${esc(back)}" aria-label="${esc(
           tr(back ? 'Back' : 'Back to settings'),
@@ -149,7 +154,7 @@ function settingsHead(title, back = '') {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
              stroke-linecap="round" stroke-linejoin="round"><path d="M15 4l-8 8 8 8"/></svg>
       </button>
-      <h1>${esc(tr(title))}</h1>
+      <h1>${esc(label)}</h1>
     </div>`;
 }
 
@@ -245,14 +250,15 @@ function guideText(text) {
         .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
 }
 
-function guideSection(host) {
-    const guide = SETUP_GUIDES[host];
+/** 教程正文：简介 + 步骤 + 注意事项，设置里的所有攻略共用 */
+function guideBlocks(guide) {
     const lang = state.prefs.lang === 'zh' ? 'zh' : 'en';
     const t = (pair) => guideText(pair[lang]);
+    const notes = guide.notes?.[lang] ?? [];
 
     return `
       <div class="card guide">
-        <p class="guideintro">${t(guide.intro)}</p>
+        ${guide.intro ? `<p class="guideintro">${t(guide.intro)}</p>` : ''}
         <ol class="guidesteps">
           ${guide.steps
               .map(
@@ -270,15 +276,55 @@ function guideSection(host) {
               .join('')}
         </ol>
       </div>
-      <div class="card guide">
-        <div class="guidesub">${esc(tr('Notes'))}</div>
-        <ul class="guidenotes">
-          ${guide.notes[lang].map((note) => `<li>${guideText(note)}</li>`).join('')}
-        </ul>
-      </div>
+      ${
+          notes.length > 0
+              ? `<div class="card guide">
+                   <div class="guidesub">${esc(tr('Notes'))}</div>
+                   <ul class="guidenotes">
+                     ${notes.map((note) => `<li>${guideText(note)}</li>`).join('')}
+                   </ul>
+                 </div>`
+              : ''
+      }`;
+}
+
+function guideSection(host) {
+    return `${guideBlocks(SETUP_GUIDES[host])}
       <p class="hint" style="padding:8px 4px 0">
         ${esc(tr('You can switch the host at any time; the other host’s settings are kept.'))}
       </p>`;
+}
+
+/** 核心玩法：先列方向，点进去再看具体内容 */
+function coreGuideSection() {
+    const lang = state.prefs.lang === 'zh' ? 'zh' : 'en';
+    return `
+      <div class="card guide">
+        <p class="guideintro">${guideText(CORE_GUIDE.intro[lang])}</p>
+      </div>
+      <div class="card setnav">
+        ${CORE_GUIDE.topics
+            .map(
+                (topic) => `<button class="setrow" data-settings="guide-core-${esc(
+                    topic.id,
+                )}" type="button">
+              <span class="setrow-main"><b>${esc(topic.title[lang])}</b><i>${esc(
+                  topic.desc[lang],
+              )}</i></span>
+              <span class="setrow-arrow">›</span>
+            </button>`,
+            )
+            .join('')}
+      </div>`;
+}
+
+function coreGuideTopicSection(id) {
+    const topic = CORE_GUIDE.topics.find((item) => item.id === id);
+    return topic ? guideBlocks(topic) : '';
+}
+
+function xpGuideSection() {
+    return guideBlocks(XP_GUIDE);
 }
 
 function dataSection() {
@@ -335,7 +381,7 @@ function didaSection() {
       <p class="hint didastatus" id="dida-status">${esc(didaStatusText())}</p>
       <p class="hint didastatus" id="focus-status">${esc(focusStatusText())}</p>
       <p class="hint" style="padding:8px 4px 0">
-        ${esc(tr('Focus time is read-only and stored in focus/YYYY-MM.md. It does not add XP.'))}${
+        ${esc(tr('Focus time is read-only and stored in focus/YYYY-MM.md. 25-min pomodoros earn Spirit stones, which can be refined into XP.'))}${
             focusSince()
                 ? ` ${esc(tr('Focus sync starts {date}.', { date: focusSince() }))}`
                 : ''
@@ -644,6 +690,11 @@ function settingsHub() {
         ${navRow('language', 'Language', LANGS.find((l) => l.code === state.prefs.lang)?.label ?? 'English')}
         ${navRow('note', 'Note', 'Text size & line spacing')}
       </div>
+      <div class="section">${esc(tr('Guides'))}</div>
+      <div class="card setnav">
+        ${navRow('guide-core', 'Core gameplay', 'How the daily loop works')}
+        ${navRow('guide-xp', 'Level & XP', 'How to earn XP faster')}
+      </div>
       <div class="section">${esc(tr('About'))}</div>
       <div class="card setnav">
         ${navRow('releases', "What's new", `v${CURRENT_VERSION}`)}
@@ -666,16 +717,34 @@ function settingsSection(view) {
     if (view === 'language') return languageSection();
     if (view === 'note') return noteSection();
     if (view === 'releases') return releaseHistorySection();
+    if (view === 'guide-core') return coreGuideSection();
+    if (view === 'guide-xp') return xpGuideSection();
+    if (view.startsWith('guide-core-')) {
+        return coreGuideTopicSection(view.slice('guide-core-'.length));
+    }
     if (view === 'guide-github') return guideSection('github');
     if (view === 'guide-gitee') return guideSection('gitee');
     return settingsHub();
 }
 
 export function renderConnect() {
-    const view = SETTINGS_VIEWS[state.settingsView] ? state.settingsView : '';
-    const back = view.startsWith('guide-') ? 'connection' : '';
+    const topic = state.settingsView.startsWith('guide-core-')
+        ? CORE_GUIDE.topics.find(
+              (item) =>
+                  item.id === state.settingsView.slice('guide-core-'.length),
+          )
+        : null;
+    const view =
+        topic || SETTINGS_VIEWS[state.settingsView] ? state.settingsView : '';
+    const title = topic ? topic.title : SETTINGS_VIEWS[view];
+    const back =
+        view === 'guide-github' || view === 'guide-gitee'
+            ? 'connection'
+            : view.startsWith('guide-core-')
+              ? 'guide-core'
+              : '';
     const body = view
-        ? `${settingsHead(SETTINGS_VIEWS[view], back)}${settingsSection(view)}`
+        ? `${settingsHead(title, back)}${settingsSection(view)}`
         : settingsHub();
     $('view').innerHTML = `<div class="settings">${body}<p class="hint warn" id="hint"></p></div>`;
 }

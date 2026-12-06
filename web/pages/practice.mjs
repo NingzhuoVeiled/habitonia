@@ -3,7 +3,7 @@
  */
 
 import { esc } from '../core/markdown.mjs';
-import { soulForTags, taskXp } from '../core/cultivation.mjs';
+import { soulForTags } from '../core/cultivation.mjs';
 import {
     clockMinutes,
     nightText,
@@ -23,11 +23,10 @@ import {
     loadDidaToken,
     didaStatusText,
     focusStatusText,
-    cultivationNow,
-    xpFmt,
     tr,
 } from '../runtime.mjs';
 import { clockTimes } from './clock.mjs';
+import { stoneCardHtml } from './stones.mjs';
 
 /** 专注分钟 → 可读时长 */
 function durationText(total) {
@@ -330,14 +329,135 @@ function clockSection() {
       </div>`;
 }
 
+/* ───────────── 专注 7 日图：分钟柱 + 有映射任务量折线 ───────────── */
+
+/**
+ * 柱和线各占一条带子：任务折线的最低点也高于最高柱，任何数值都不会相交。
+ * 悬停数据点看当天任务；有映射的用绿色，未映射的用灰色。
+ */
+function focusWeekChart({ days, minutes, tasksByDay }) {
+    const W = 340;
+    const H = 150;
+    const LEFT = 10;
+    const RIGHT = 10;
+    const BASE = 116;
+    const BAR_MAX = 52;
+    const LINE_TOP = 10;
+    const LINE_BOTTOM = 46; // 最高柱顶 = 64，和折线最低点留 18px
+    const spanX = Math.max(1, days.length - 1);
+    const x = (i) => LEFT + (i / spanX) * (W - LEFT - RIGHT);
+
+    const focusMax = Math.max(1, ...minutes);
+    const mapped = days.map(
+        (d) => tasksByDay[d].filter((t) => t.on).length,
+    );
+    const taskMax = Math.max(1, ...mapped);
+    const barW = 18;
+    const yTask = (n) =>
+        LINE_BOTTOM - (n / taskMax) * (LINE_BOTTOM - LINE_TOP);
+
+    const heights = minutes.map((m) =>
+        m > 0 ? Math.max(4, (m / focusMax) * BAR_MAX) : 0,
+    );
+    const bars = days
+        .map((d, i) => {
+            if (!heights[i]) return '';
+            return `<rect class="fbar${d === state.today ? ' today' : ''}" x="${(
+                x(i) -
+                barW / 2
+            ).toFixed(1)}" y="${(BASE - heights[i]).toFixed(
+                1,
+            )}" width="${barW}" height="${heights[i].toFixed(
+                1,
+            )}" rx="4"/>`;
+        })
+        .join('');
+    const barLabels = days
+        .map((d, i) =>
+            heights[i]
+                ? `<text class="fval" x="${x(i).toFixed(1)}" y="${(
+                      BASE -
+                      heights[i] -
+                      4
+                  ).toFixed(1)}" text-anchor="middle">${minutes[i]}</text>`
+                : '',
+        )
+        .join('');
+
+    const taskPoints = days.map((d, i) => ({
+        d,
+        v: mapped[i],
+        x: +x(i).toFixed(1),
+        y: +yTask(mapped[i]).toFixed(1),
+    }));
+    const line = taskPoints
+        .map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x} ${p.y}`)
+        .join(' ');
+    const dots = taskPoints
+        .map(
+            (p) =>
+                `<circle class="ftaskdot" cx="${p.x}" cy="${p.y}" r="2.6"/>`,
+        )
+        .join('');
+
+    const xTicks = days
+        .map((d, i) => {
+            const [y, m, day] = d.split('-').map(Number);
+            const dow = new Date(y, m - 1, day).getDay();
+            return `<text class="ctick" x="${x(i).toFixed(
+                1,
+            )}" y="${H - 4}" text-anchor="middle">${WEEKDAY[dow]}</text>`;
+        })
+        .join('');
+
+    const detail = {};
+    const title = {};
+    const rows = {};
+    days.forEach((d, i) => {
+        const list = tasksByDay[d];
+        const done = list.filter((t) => t.on).length;
+        title[d] = dayLabel(d);
+        detail[d] =
+            list.length > 0
+                ? tr('Focus {duration} · Tasks {done}/{total}', {
+                      duration: durationText(minutes[i]),
+                      done,
+                      total: list.length,
+                  })
+                : tr('Focus {duration} · No completed tasks', {
+                      duration: durationText(minutes[i]),
+                  });
+        rows[d] = list;
+    });
+
+    const label = tr('Focus · last 7 days');
+    return `<svg class="wchart focuschart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(
+        label,
+    )}" data-chart="${esc(
+        JSON.stringify({
+            h: H,
+            unit: '',
+            points: taskPoints,
+            detail,
+            title,
+            rows,
+        }),
+    )}">
+      <line class="fbase" x1="${LEFT}" y1="${BASE}" x2="${
+          W - RIGHT
+      }" y2="${BASE}"/>
+      ${bars}
+      <path class="ftaskline" d="${line}"/>
+      ${dots}
+      ${barLabels}
+      ${xTicks}
+    </svg>`;
+}
+
 export function renderPractice() {
     const rules = didaRules();
     const connected = !!loadDidaToken();
-    const c = cultivationNow();
     const since = didaSince();
-    const sinceLabel = since
-        ? `${Number(since.slice(5, 7))}/${Number(since.slice(8, 10))}`
-        : '—';
     const today = state.didaByDate.get(state.today) ?? [];
     const counted = today.filter((t) => soulForTags(t.tags, rules));
     const uncounted = today.filter((t) => !soulForTags(t.tags, rules));
@@ -357,7 +477,6 @@ export function renderPractice() {
     const focusWeekMin = days.map((d) =>
         focusMinutes(state.focusByDate.get(d) ?? []),
     );
-    const focusMax = Math.max(1, ...focusWeekMin);
 
     if (state.habits.length === 0) {
         $('view').innerHTML =
@@ -366,31 +485,21 @@ export function renderPractice() {
     }
 
     const status = `
-      <p class="hint prstatus" id="dida-status">${esc(
-          state.mode === 'preview'
-              ? tr('Preview · sample Dida data')
-              : didaStatusText(),
-      )}</p>`;
-
-    const hero = `
-      <div class="card prhero">
-        <div class="prhero-top">
-          <span class="prxp">+${xpFmt(c.todayTaskXp)}<i>${esc(tr('today'))}</i></span>
-          <button class="prrefresh" id="didaSync" type="button"
-                  aria-label="${esc(tr('Sync Dida'))}"${
-                      state.didaBusy || state.focusBusy ? ' disabled' : ''
-                  }>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                 stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>
-            </svg>
-          </button>
-        </div>
-        <div class="prsub">${
-            c.todayTaskCount > 0
-                ? esc(tr('{a} / {b} counted', { a: c.todayTaskCounted, b: c.todayTaskCount }))
-                : esc(tr('No tasks completed yet'))
-        } · ${esc(tr('total +{xp} · since {date}', { xp: xpFmt(c.taskXpTotal), date: sinceLabel }))}</div>
+      <div class="prstatusrow">
+        <p class="hint prstatus" id="dida-status">${esc(
+            state.mode === 'preview'
+                ? tr('Preview · sample Dida data')
+                : didaStatusText(),
+        )}</p>
+        <button class="prrefresh" id="didaSync" type="button"
+                aria-label="${esc(tr('Sync Dida'))}"${
+                    state.didaBusy || state.focusBusy ? ' disabled' : ''
+                }>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>
+          </svg>
+        </button>
       </div>`;
 
     const row = (t) => {
@@ -465,30 +574,26 @@ export function renderPractice() {
         .filter(Boolean)
         .join(' · ');
 
+    // 最近 7 天：专注分钟柱 + 有映射任务量折线
+    const tasksByDay = {};
+    for (const d of days) {
+        const list = since && d < since ? [] : (state.didaByDate.get(d) ?? []);
+        tasksByDay[d] = list.map((t) => ({
+            text: [t.time, t.name].filter(Boolean).join(' '),
+            on: !!soulForTags(t.tags, rules),
+        }));
+    }
+
     const focusWeek = `
       <div class="focusweek">
         <div class="focusweekhead">
-          <span>${esc(tr('Focus · last 7 days'))}</span><i>${esc(tr('min'))}</i>
+          <span>${esc(tr('Focus · last 7 days'))}</span>
+          <span class="focuslegend">
+            <span><i class="lgbar"></i>${esc(tr('min'))}</span>
+            <span><i class="lgline"></i>${esc(tr('Tasks'))}</span>
+          </span>
         </div>
-        <div class="prweekgrid">
-          ${days
-              .map((d, i) => {
-                  const m = focusWeekMin[i];
-                  const h = Math.max(
-                      m > 0 ? 8 : 0,
-                      Math.round((m / focusMax) * 100),
-                  );
-                  const [y, mo, day] = d.split('-').map(Number);
-                  const dow = new Date(y, mo - 1, day).getDay();
-                  return `
-            <span class="prday${d === state.today ? ' today' : ''}">
-              <span class="prbar" style="--h:${h}%"></span>
-              <b>${m > 0 ? m : '·'}</b>
-              <i>${WEEKDAY[dow]}</i>
-            </span>`;
-              })
-              .join('')}
-        </div>
+        ${focusWeekChart({ days, minutes: focusWeekMin, tasksByDay })}
       </div>`;
 
     const focusCard = `
@@ -516,45 +621,13 @@ export function renderPractice() {
         </div>
       </div>`;
 
-    // 最近 7 天：高度按这 7 天里最大的一天归一
-    const xps = days.map((d) =>
-        since && d < since
-            ? 0
-            : taskXp(state.didaByDate.get(d) ?? [], rules).xp,
-    );
-    const max = Math.max(10, ...xps);
-    const week = `
-      <div class="card prweek">
-        <div class="prweekgrid">
-          ${days
-              .map((d, i) => {
-                  const xp = xps[i];
-                  const h = Math.max(
-                      xp > 0 ? 8 : 0,
-                      Math.round((xp / max) * 100),
-                  );
-                  const [y, m, day] = d.split('-').map(Number);
-                  const dow = new Date(y, m - 1, day).getDay();
-                  return `
-            <span class="prday${d === state.today ? ' today' : ''}">
-              <span class="prbar" style="--h:${h}%"></span>
-              <b>${xp > 0 ? `+${xp}` : '·'}</b>
-              <i>${WEEKDAY[dow]}</i>
-            </span>`;
-              })
-              .join('')}
-        </div>
-      </div>`;
-
     $('view').innerHTML = `
       ${clockSection()}
-      ${hero}
       ${status}
       ${focusCard}
+      ${stoneCardHtml()}
       <div class="section">${esc(tr('Today'))}</div>
       ${todayCard}
-      <div class="section">${esc(tr('Last 7 days'))}</div>
-      ${week}
     `;
 }
 

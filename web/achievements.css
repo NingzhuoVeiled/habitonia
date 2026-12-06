@@ -1,0 +1,899 @@
+/* ───────────── 成就 ───────────── */
+
+.achbtn {
+    position: relative;
+}
+
+.achbtn[data-badge="1"]::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffd60a;
+    box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* 等级颜色：白 < 绿 < 蓝 < 紫 < 金 < 红 */
+.r-common {
+    --ach: #a1a1a6;
+    --ach-ink: #ffffff;
+}
+.r-uncommon {
+    --ach: #34c759;
+    --ach-ink: #ffffff;
+}
+.r-rare {
+    --ach: #0a84ff;
+    --ach-ink: #ffffff;
+}
+.r-epic {
+    --ach: #af52de;
+    --ach-ink: #ffffff;
+}
+.r-legendary {
+    --ach: #c99700;
+    --ach-ink: #1c1c1e;
+}
+.r-mythic {
+    --ach: #ff3b30;
+    --ach-ink: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+    .r-common {
+        --ach: #d1d1d6;
+        --ach-ink: #1c1c1e;
+    }
+    .r-legendary {
+        --ach: #ffd60a;
+        --ach-ink: #1c1c1e;
+    }
+}
+
+.achsheetcover {
+    align-items: flex-end;
+}
+
+.achsheet {
+    max-height: 88vh;
+    max-height: 88dvh;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.achsheethead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 18px 10px;
+    border-bottom: 1px solid var(--sep);
+    flex: 0 0 auto;
+}
+
+.achclose {
+    appearance: none;
+    border: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--bg);
+    color: var(--muted);
+    font: inherit;
+    font-size: 19px;
+    line-height: 1;
+    cursor: pointer;
+    flex: 0 0 auto;
+}
+
+.achsheetbody {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 18px calc(18px + env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+}
+
+.achfamily {
+    margin-top: 16px;
+}
+
+.achfamily:first-child {
+    margin-top: 10px;
+}
+
+.achfamhead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+
+.achfamname {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.achfamname.hidden {
+    color: var(--muted);
+    letter-spacing: 0.18em;
+}
+
+.achfamcount {
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.achshelf {
+    display: flex;
+    gap: 9px;
+    overflow-x: auto;
+    margin: 0 -18px;
+    padding: 2px 18px 6px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.achshelf::-webkit-scrollbar {
+    display: none;
+}
+
+.achtag {
+    margin-top: 12px;
+}
+
+.achtaghead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 0 2px 6px;
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.achtaghead span:first-child {
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.achtagmore {
+    appearance: none;
+    width: 100%;
+    margin-top: 4px;
+    padding: 9px;
+    border: 1px dashed var(--sep);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.achcard {
+    position: relative;
+    flex: 0 0 148px;
+    width: 148px;
+    min-height: 150px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px 11px 11px;
+    border-radius: 16px;
+    border: 1px solid color-mix(in srgb, var(--ach) 52%, var(--sep));
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--ach) 13%, var(--card)),
+        var(--card) 62%
+    );
+    color: var(--text);
+    scroll-snap-align: start;
+    overflow: hidden;
+}
+
+.achcard.on {
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--ach) 18%, transparent),
+        0 6px 18px color-mix(in srgb, var(--ach) 14%, transparent);
+}
+
+.achcardrar {
+    font-size: 8.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--ach);
+    white-space: nowrap;
+}
+
+.achcarddate {
+    font-size: 9.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.achcardname {
+    font-size: 14px;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+.achcarddesc {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--muted);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+}
+
+.achcardfoot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px;
+    margin-top: auto;
+}
+
+.achnewdot {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffd60a;
+    box-shadow: 0 0 0 2px var(--card);
+}
+
+.achcover {
+    align-items: center;
+    padding: 18px;
+    background: rgba(0, 0, 0, 0.58);
+}
+
+.achcardbig {
+    width: 100%;
+    max-width: 340px;
+    max-height: calc(100dvh - 36px);
+    overflow-y: auto;
+    border-radius: 24px;
+    padding: 18px 18px calc(16px + env(safe-area-inset-bottom));
+    background: linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--ach) 16%, var(--card)),
+        var(--card) 46%
+    );
+    border: 1px solid color-mix(in srgb, var(--ach) 52%, var(--sep));
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.35),
+        0 0 0 1px color-mix(in srgb, var(--ach) 16%, transparent);
+    text-align: center;
+    animation: achpop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes achpop {
+    from {
+        transform: scale(0.92);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+.achbigtop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 16px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.achbigrar {
+    color: var(--ach);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.achbigfam {
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.achcardbig.solo .achbigfam {
+    margin-top: 4px;
+}
+
+.achbigname {
+    margin-top: 3px;
+    font-size: 22px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+}
+
+.achbigdesc {
+    margin: 12px 4px 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+}
+
+.achbigdate {
+    margin-top: 0;
+    font-size: 11.5px;
+    color: var(--muted);
+}
+
+.achbigfoot {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.achbigactions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.achlater {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    padding: 10px 6px;
+    cursor: pointer;
+}
+
+.achnext {
+    appearance: none;
+    flex: 1 1 auto;
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 16px;
+    background: var(--ach);
+    color: var(--ach-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* ───────────── 境界突破 ───────────── */
+
+:root {
+    --realm: #c99700;
+    --realm-ink: #1c1c1e;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --realm: #ffd60a;
+        --realm-ink: #1c1c1e;
+    }
+}
+
+.realmcover {
+    align-items: center;
+    padding: 18px;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.realmcard {
+    width: 100%;
+    max-width: 320px;
+    border-radius: 24px;
+    padding: 24px 20px 18px;
+    text-align: center;
+    background:
+        radial-gradient(
+            circle at 50% 0%,
+            color-mix(in srgb, var(--realm) 20%, transparent),
+            transparent 62%
+        ),
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--realm) 14%, var(--card)),
+            var(--card) 52%
+        );
+    border: 1px solid color-mix(in srgb, var(--realm) 55%, var(--sep));
+    box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.38),
+        0 0 0 1px color-mix(in srgb, var(--realm) 18%, transparent);
+    animation: realmrise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes realmrise {
+    from {
+        transform: translateY(14px) scale(0.96);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+.realmkicker {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--realm);
+}
+
+.realmfrom {
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.realmto {
+    margin-top: 3px;
+    font-size: 30px;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--realm);
+}
+
+.realmmeta {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.realmdate {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--faint);
+}
+
+.realmaccept {
+    appearance: none;
+    width: 100%;
+    margin-top: 20px;
+    border: 0;
+    border-radius: 14px;
+    padding: 12px 16px;
+    background: var(--realm);
+    color: var(--realm-ink);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+
+
+
+/* ───────────── 洞府 ───────────── */
+
+.cavebtn {
+    position: relative;
+}
+
+.cavebtn[data-badge="1"]::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #ffd60a;
+    box-shadow: 0 0 0 2px var(--bg);
+}
+
+.cavesheet {
+    max-height: 88vh;
+    max-height: 88dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.cavehead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.cavehead b {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.cavehero {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cavelevel {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.cavebalance {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.caveintro {
+    margin: 8px 0 12px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.caveopts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.caveopt {
+    border: 1px solid var(--sep);
+    border-radius: 14px;
+    padding: 12px;
+    background: var(--bg);
+}
+
+.caveopt.dis {
+    opacity: 0.5;
+}
+
+.caveopthead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.caveopthead b {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.cavecost {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+.cavexp {
+    margin-top: 3px;
+    font-size: 12px;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+}
+
+.caveconds {
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.cavewarn {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: color-mix(in srgb, #ff9f0a 14%, transparent);
+    color: #a86400;
+    font-size: 11.5px;
+    line-height: 1.4;
+}
+
+.caveactions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.caveactions .editbtn,
+.caveactions .savebtn {
+    flex: 1 1 0;
+}
+
+.caveopen {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.caveopen:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+.cavehint {
+    margin: 10px 0 0;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.cavecurrent {
+    margin-top: 4px;
+}
+
+.cavecurrenthead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cavecurrenthead b {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.cavestatus {
+    flex: 0 0 auto;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--sep);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.cavestatus.active {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+}
+
+.cavestatus.success {
+    background: color-mix(in srgb, #34c759 16%, transparent);
+    color: #1f9d45;
+}
+
+.cavestatus.fail {
+    background: color-mix(in srgb, #ff3b30 14%, transparent);
+    color: #ff3b30;
+}
+
+.cavemeta {
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.caveprog {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.caveprog span {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--sep);
+    color: var(--muted);
+    font-size: 11px;
+}
+
+.caveprog span.ok {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-weight: 600;
+}
+
+.caveempty {
+    padding: 32px 10px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.cavepick {
+    appearance: none;
+    width: 100%;
+    border: 1px solid var(--sep);
+    border-radius: 14px;
+    padding: 16px 14px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.cavepick b {
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.cavepickname {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+}
+
+.cavepickname i {
+    font-style: normal;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+}
+
+.cavepickcost {
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+}
+
+.cavepick.dis .cavepickcost {
+    color: var(--muted);
+}
+
+.cavedetail {
+    margin-top: 12px;
+    padding: 14px;
+    border: 1px solid var(--sep);
+    border-radius: 14px;
+    background: var(--bg);
+}
+
+.cavewincover {
+    z-index: 78;
+    align-items: center;
+    padding: 22px;
+    background: rgba(0, 0, 0, 0.48);
+}
+
+.cavewincard {
+    width: 100%;
+    max-width: 330px;
+    padding: 26px 22px 20px;
+    border-radius: 22px;
+    background:
+        radial-gradient(
+            120% 100% at 50% 0%,
+            color-mix(in srgb, #ffd60a 18%, transparent),
+            transparent 60%
+        ),
+        var(--card);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+    text-align: center;
+    animation: frpopin 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cavewinkicker {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: #a86400;
+}
+
+.cavewintitle {
+    margin-top: 8px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.cavewinxp {
+    margin-top: 14px;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #b8860b;
+    font-variant-numeric: tabular-nums;
+}
+
+.cavewinnote {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.cavewinaccept {
+    width: 100%;
+    margin-top: 18px;
+}
+
+.cavewindow {
+    margin-top: 10px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.cavecond {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--sep);
+    border-radius: 12px;
+    background: var(--card);
+}
+
+.cavecondhead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cavecondhead b {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cavecondhead span {
+    flex: 0 0 auto;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.caveconddesc {
+    margin-top: 3px;
+    font-size: 11px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.cavecondbar {
+    height: 5px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: var(--sep);
+    overflow: hidden;
+}
+
+.cavecondbar i {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+}
+
+.cavecond.ok .cavecondhead b {
+    color: var(--accent);
+}
+
+.cavecond.ok .cavecondbar i {
+    background: #34c759;
+}
+
+.cavepickcost.allin {
+    color: #ff3b30;
+}

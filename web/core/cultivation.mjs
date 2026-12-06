@@ -4,20 +4,26 @@
  * 经验不存计数器，全部从日志推导：总修为决定境界，单个习惯的完成天数
  * 决定那一维的阶数。这里只做数，不读文件、不碰 DOM。
  *
- * 曲线按「全勤当天习惯 XP 翻倍」校准：
+ * 曲线按「全勤当天基础 XP 翻倍」校准：
  *  - 6 个习惯全勤 = 120 XP/天（5 个习惯是 100/天）
  *  - english / study 各自对应的滴答任务再 +5，全满实际 130 XP/天
- *  - 总修为 47,450 = 130 XP/天 × 365 天到渡劫大圆满
+ *  - 旧曲线 47,450（130/天 × 365 天）整体 ×1.5 → 71,175
+ *  - 渡劫拆成初期 / 中期 / 后期 / 大圆满四段
  *  - 单维 3,600 = 每天完成，一年到 9 阶
  *
- * 滴答任务是额外经验：每项 +5、没有每日上限，会让曲线提前到顶。
+ * 连击奖励：习惯连续 ≥7 天，当天额外 +5（base 的 50%），只加总修为。
+ * 全勤和连击都是额外奖励，互不叠乘——全勤永远按 base 算。
+ *
+ * 滴答任务、连击、洞府和炼化都是额外经验，会让曲线提前到顶。
  */
 
-import { isRestDay } from './habit-config.mjs';
+import { isRestDay, streakOf } from './habit-config.mjs';
 
 export const XP_PER_HABIT = 10;
 export const XP_PER_TASK = 5;
-export const MAX_XP = 47450;
+export const XP_PER_STREAK = 5; // 连续 7 天以上的习惯，当天额外 +50%
+export const STREAK_MIN = 7;
+export const MAX_XP = 71175;
 
 /** 四个固定维度；Level 页、习惯编辑和滴答标签映射共用这个顺序 */
 export const DIMENSIONS = ['肉身', '韧性', '智慧', '灵魂'];
@@ -57,14 +63,24 @@ export function taskXp(tasks, rules = []) {
 
 /**
  * 一天的修为。perfect 由调用方按「当天该做的习惯是否全做了」判断，
- * 因为周末休息的习惯不应该算进分母。全勤不是固定 +50，而是当天
- * 习惯 XP 翻倍：6 个全做 = 60 + 60 = 120。
+ * 因为周末休息的习惯不应该算进分母。
+ *
+ * - 基础：每个完成 +10
+ * - 全勤：再按基础 XP 加一遍（10 个全做 = 200，而不是把连击奖励也翻倍）
+ * - 连击：连续 ≥7 天的每个习惯再 +5（50% 基础），只加一次
+ *
+ * 全勤和连击都是额外奖励，互不叠乘：全勤奖励永远按 base（n × 10）算。
  */
-export function dayXp(done, perfect = false) {
+export function dayXp(done, perfect = false, streakCount = 0) {
     const n = Math.max(0, Math.floor(Number(done) || 0));
     const all = !!perfect && n > 0;
+    const streak = Math.min(
+        n,
+        Math.max(0, Math.floor(Number(streakCount) || 0)),
+    );
+    const base = n * XP_PER_HABIT;
     return {
-        xp: n * XP_PER_HABIT * (all ? 2 : 1),
+        xp: base + (all ? base : 0) + streak * XP_PER_STREAK,
         perfect: all,
     };
 }
@@ -93,6 +109,8 @@ export function xpLedger({
     habits = [],
     byDate = new Map(),
     didaByDate = new Map(),
+    refineByDate = new Map(),
+    caveByDate = new Map(),
     rules = [],
     since,
     taskSince = since,
@@ -104,6 +122,8 @@ export function xpLedger({
     const dates = new Set([
         ...(byDate?.keys?.() ?? []),
         ...(didaByDate?.keys?.() ?? []),
+        ...(refineByDate?.keys?.() ?? []),
+        ...(caveByDate?.keys?.() ?? []),
     ]);
     const days = [];
     let income = 0;
@@ -124,6 +144,20 @@ export function xpLedger({
                     soul: habit.soul || '',
                     xp: XP_PER_HABIT,
                 });
+
+                // 连续 ≥7 天的习惯：当天额外 +50%（+5），只加一次
+                const streak = streakOf(habit, date, (day) => {
+                    const hit = entryFor(habit, byDate.get(day));
+                    return !!hit?.checked && !hit.skipped;
+                });
+                if (streak >= STREAK_MIN) {
+                    entries.push({
+                        kind: 'streak',
+                        name: habit.name,
+                        soul: habit.soul || '',
+                        xp: XP_PER_STREAK,
+                    });
+                }
             }
 
             const active = habits.filter((h) => !isRest(h, date));
@@ -136,6 +170,32 @@ export function xpLedger({
                     name: 'Perfect day',
                     soul: '',
                     xp: done.length * XP_PER_HABIT,
+                });
+            }
+
+            // 炼化是买来的修为：只进总修为，不进四维，也不参与全勤判断
+            for (const refine of refineByDate.get(date) ?? []) {
+                if (!refine || !(refine.xp > 0)) continue;
+                entries.push({
+                    kind: 'refine',
+                    name: refine.name || 'Refine',
+                    soul: '',
+                    xp: refine.xp,
+                    amount: refine.amount,
+                    currency: refine.currency || refine.kind,
+                });
+            }
+
+            // 洞府：成功才发 XP，只进总修为
+            for (const cave of caveByDate.get(date) ?? []) {
+                if (!cave || !(cave.xp > 0)) continue;
+                entries.push({
+                    kind: 'cave',
+                    name: cave.name || 'Cave',
+                    soul: '',
+                    xp: cave.xp,
+                    level: cave.level,
+                    depth: cave.depth,
                 });
             }
         }
@@ -174,37 +234,39 @@ export function xpLedger({
 
 const REALM_DEFS = [
     ['练气一层', 0, '练气', '一层'],
-    ['练气二层', 130, '练气', '二层'],
-    ['练气三层', 260, '练气', '三层'],
-    ['练气四层', 390, '练气', '四层'],
-    ['练气五层', 520, '练气', '五层'],
-    ['练气六层', 650, '练气', '六层'],
-    ['练气七层', 780, '练气', '七层'],
-    ['练气八层', 910, '练气', '八层'],
-    ['练气九层', 1040, '练气', '九层'],
-    ['筑基初期', 1170, '筑基', '初期'],
-    ['筑基中期', 2080, '筑基', '中期'],
-    ['筑基后期', 2990, '筑基', '后期'],
-    ['金丹初期', 3900, '金丹', '初期'],
-    ['金丹中期', 5460, '金丹', '中期'],
-    ['金丹后期', 7020, '金丹', '后期'],
-    ['元婴初期', 8450, '元婴', '初期'],
-    ['元婴中期', 10660, '元婴', '中期'],
-    ['元婴后期', 12870, '元婴', '后期'],
-    ['化神初期', 14950, '化神', '初期'],
-    ['化神中期', 17550, '化神', '中期'],
-    ['化神后期', 20150, '化神', '后期'],
-    ['炼虚初期', 22750, '炼虚', '初期'],
-    ['炼虚中期', 25350, '炼虚', '中期'],
-    ['炼虚后期', 27950, '炼虚', '后期'],
-    ['合体初期', 30550, '合体', '初期'],
-    ['合体中期', 32760, '合体', '中期'],
-    ['合体后期', 34970, '合体', '后期'],
-    ['大乘初期', 37050, '大乘', '初期'],
-    ['大乘中期', 39000, '大乘', '中期'],
-    ['大乘后期', 40950, '大乘', '后期'],
-    ['渡劫', 42900, '渡劫', '渡劫'],
-    ['渡劫大圆满', 47450, '渡劫', '大圆满'],
+    ['练气二层', 195, '练气', '二层'],
+    ['练气三层', 390, '练气', '三层'],
+    ['练气四层', 585, '练气', '四层'],
+    ['练气五层', 780, '练气', '五层'],
+    ['练气六层', 975, '练气', '六层'],
+    ['练气七层', 1170, '练气', '七层'],
+    ['练气八层', 1365, '练气', '八层'],
+    ['练气九层', 1560, '练气', '九层'],
+    ['筑基初期', 1755, '筑基', '初期'],
+    ['筑基中期', 3120, '筑基', '中期'],
+    ['筑基后期', 4485, '筑基', '后期'],
+    ['金丹初期', 5850, '金丹', '初期'],
+    ['金丹中期', 8190, '金丹', '中期'],
+    ['金丹后期', 10530, '金丹', '后期'],
+    ['元婴初期', 12675, '元婴', '初期'],
+    ['元婴中期', 15990, '元婴', '中期'],
+    ['元婴后期', 19305, '元婴', '后期'],
+    ['化神初期', 22425, '化神', '初期'],
+    ['化神中期', 26325, '化神', '中期'],
+    ['化神后期', 30225, '化神', '后期'],
+    ['炼虚初期', 34125, '炼虚', '初期'],
+    ['炼虚中期', 38025, '炼虚', '中期'],
+    ['炼虚后期', 41925, '炼虚', '后期'],
+    ['合体初期', 45825, '合体', '初期'],
+    ['合体中期', 49140, '合体', '中期'],
+    ['合体后期', 52455, '合体', '后期'],
+    ['大乘初期', 55575, '大乘', '初期'],
+    ['大乘中期', 58500, '大乘', '中期'],
+    ['大乘后期', 61425, '大乘', '后期'],
+    ['渡劫初期', 64350, '渡劫', '初期'],
+    ['渡劫中期', 66625, '渡劫', '中期'],
+    ['渡劫后期', 68900, '渡劫', '后期'],
+    ['渡劫大圆满', 71175, '渡劫', '大圆满'],
 ];
 
 export const REALM_STEPS = REALM_DEFS.map(([name, at, group, stage], index) => ({

@@ -6,9 +6,11 @@
  */
 
 import { parse } from './core/habit-log.mjs';
-import { isRestDay } from './core/habit-config.mjs';
+import { isRestDay, streakOf } from './core/habit-config.mjs';
 import {
     DIMENSIONS,
+    STREAK_MIN,
+    XP_PER_STREAK,
     dayXp,
     habitXp,
     soulForTags,
@@ -53,6 +55,16 @@ import {
     removeFocusByKey,
     replaceFocusByKey,
 } from './core/focus-log.mjs';
+import {
+    indexRefine,
+    stoneBalance,
+    stoneTotals,
+} from './core/stone.mjs';
+import {
+    caveProgress,
+    indexCave,
+} from './core/cave.mjs';
+import { computeAchievements } from './core/achievements.mjs';
 
 const EN_WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const ZH_WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
@@ -190,6 +202,8 @@ export const state = {
     workouts: {}, // workout 月文件
     dida: {}, // dida 月文件（滴答已完成任务）
     focus: {}, // focus 月文件（滴答专注记录）
+    refine: {}, // refine 月文件（灵石炼化记录）
+    cave: {}, // cave 月文件（洞府记录）
     note: '',
     prefs: {
         size: 15.5,
@@ -208,12 +222,35 @@ export const state = {
     focusByKey: new Map(),
     focusStatus: { state: 'idle', at: 0, message: '', count: 0 },
     focusBusy: false,
+    refineByDate: new Map(),
+    refineById: new Map(),
+    stones: { stone: 0, sessions: 0, byDate: new Map() },
+    refined: { stone: 0, xp: 0 },
+    stoneBalance: 0,
+    caveById: new Map(),
+    caveByDate: new Map(),
+    caves: { entries: [], cost: 0 },
+    caveActive: null,
+    caveSpent: 0,
+    achievements: {
+        nodes: [],
+        families: [],
+        tags: [],
+        unlocked: 0,
+        total: 0,
+        ready: false,
+    },
+    achievementBadge: false,
+    totalXp: 0,
     sessions: [],
     rows: [],
     woMonth: null,
     hstatMonth: null,
     hstatStreak: 'current',
     wstatMonth: null,
+    levelSection: '', // '' | 'dims' | 'realms' | 'ledger'；每次进入 Level 都重置
+    levelPickerOpen: false,
+    levelXpRange: 'all', // XP 收支的时间范围
     wstatWeight: false,
     weightEditing: false,
     weightPick: null,
@@ -538,6 +575,51 @@ export function refreshDerived() {
     const focus = indexFocus(state.focus);
     state.focusByDate = focus.byDate;
     state.focusByKey = focus.byKey;
+    const refine = indexRefine(state.refine);
+    state.refineByDate = refine.byDate;
+    state.refineById = refine.byId;
+    state.refined = {
+        stone: refine.stone,
+        xp: refine.xp,
+    };
+    const caves = indexCave(state.cave);
+    const caveEntries = caves.entries.map((entry) => ({
+        ...entry,
+        ...caveProgress(entry, {
+            habits: state.habits,
+            byDate: state.byDate,
+            focusByDate: state.focusByDate,
+            today: state.today,
+        }),
+    }));
+    state.caveById = new Map(caveEntries.map((entry) => [entry.id, entry]));
+    state.caves = { entries: caveEntries, cost: caves.cost };
+    state.caveActive =
+        caveEntries.find((entry) => entry.status === 'active') ?? null;
+    state.caveSpent = caves.cost;
+    const caveByDate = new Map();
+    for (const entry of caveEntries) {
+        if (entry.status !== 'success') continue;
+        if (!caveByDate.has(entry.date)) caveByDate.set(entry.date, []);
+        caveByDate.get(entry.date).push(entry);
+    }
+    state.caveByDate = caveByDate;
+    state.stones = stoneTotals(state.focusByDate);
+    state.stoneBalance = stoneBalance(state.stones, {
+        stone: state.refined.stone + caves.cost,
+    });
+    state.achievements = {
+        ...computeAchievements({
+            habits: state.habits,
+            byDate: state.byDate,
+            didaByDate: state.didaByDate,
+            focusByDate: state.focusByDate,
+            today: state.today,
+        }),
+        ready: true,
+    };
+    // 境界突破弹窗只需要一个总修为；顺手在这里算好，避免每次渲染再扫一遍
+    state.totalXp = cultivationNow().totalXp;
 }
 
 /* ───────────── 加载 ───────────── */
@@ -1135,14 +1217,22 @@ export function cultivationNow() {
     let taskXpTotal = 0;
     let todayHabitXp = 0;
     let todayTaskXp = 0;
+    let todayStreakXp = 0;
+    let todayRefineXp = 0;
+    let todayCaveXp = 0;
     let todayTaskCount = 0;
     let todayTaskCounted = 0;
-    let todayPerfect = false;
     let perfectDays = 0;
+    let refineXpTotal = 0;
+    let caveXpTotal = 0;
+    const weekStart = shiftDate(state.today, -6);
+    let weekXp = 0;
 
     const dates = new Set([
         ...state.byDate.keys(),
         ...state.didaByDate.keys(),
+        ...state.refineByDate.keys(),
+        ...state.caveByDate.keys(),
     ]);
 
     for (const date of dates) {
@@ -1152,25 +1242,35 @@ export function cultivationNow() {
         if (date >= since) {
             const active = habits.filter((h) => !isRestDay(h, date));
             const done = [];
+            let streakCount = 0;
             for (const h of habits) {
                 const e = entryOf(h, date);
                 if (e?.checked && !e.skipped) {
                     done.push(h.name);
                     byHabit.set(h.name, byHabit.get(h.name) + 1);
+
+                    // 当天结束时这个习惯的连续天数；≥7 天当天额外 +5
+                    const streak = streakOf(h, date, (day) => {
+                        const hit = entryOf(h, day);
+                        return !!hit?.checked && !hit.skipped;
+                    });
+                    if (streak >= STREAK_MIN) streakCount += 1;
                 }
             }
 
             const perfect =
                 active.length > 0 &&
                 active.every((h) => done.includes(h.name));
-            const day = dayXp(done.length, perfect);
+            const day = dayXp(done.length, perfect, streakCount);
+            const streakXp = streakCount * XP_PER_STREAK;
             totalXp += day.xp;
             habitXpTotal += day.xp;
+            if (date >= weekStart) weekXp += day.xp;
             if (day.perfect) perfectDays += 1;
 
             if (date === state.today) {
                 todayHabitXp = day.xp;
-                todayPerfect = day.perfect;
+                todayStreakXp = streakXp;
                 for (const name of done) todayDone.add(name);
             }
         }
@@ -1181,6 +1281,7 @@ export function cultivationNow() {
             const task = taskXp(tasks, rules);
             totalXp += task.xp;
             taskXpTotal += task.xp;
+            if (date >= weekStart) weekXp += task.xp;
 
             for (const t of tasks) {
                 const soul = soulForTags(t.tags, rules);
@@ -1200,6 +1301,30 @@ export function cultivationNow() {
                 todayTaskCounted = task.counted;
             }
         }
+
+        // 炼化：买来的修为，只加总修为，不进四维、不参与全勤
+        if (date >= since) {
+            for (const refine of state.refineByDate.get(date) ?? []) {
+                const xp = Number(refine?.xp) || 0;
+                if (xp <= 0) continue;
+                totalXp += xp;
+                refineXpTotal += xp;
+                if (date >= weekStart) weekXp += xp;
+                if (date === state.today) todayRefineXp += xp;
+            }
+        }
+
+        // 洞府：只有成功的挑战才发 XP，只加总修为
+        if (date >= since) {
+            for (const cave of state.caveByDate.get(date) ?? []) {
+                const xp = Number(cave?.xp) || 0;
+                if (xp <= 0) continue;
+                totalXp += xp;
+                caveXpTotal += xp;
+                if (date >= weekStart) weekXp += xp;
+                if (date === state.today) todayCaveXp += xp;
+            }
+        }
     }
 
     return {
@@ -1208,16 +1333,21 @@ export function cultivationNow() {
         totalXp,
         habitXpTotal,
         taskXpTotal,
+        refineXpTotal,
+        caveXpTotal,
         perfectDays,
-        todayXp: todayHabitXp + todayTaskXp,
+        weekXp,
+        todayXp:
+            todayHabitXp + todayTaskXp + todayRefineXp + todayCaveXp,
         todayHabitXp,
         todayTaskXp,
+        todayStreakXp,
+        todayRefineXp,
+        todayCaveXp,
         todayTaskCount,
         todayTaskCounted,
-        todayPerfect,
         todayDone,
         todayActive,
-        todayDoneCount: habits.filter((h) => todayDone.has(h.name)).length,
         byHabit,
         byTaskSoul,
         todayTaskBySoul,
@@ -1236,6 +1366,8 @@ export function cultivationLedger() {
         habits: state.habits,
         byDate: state.byDate,
         didaByDate: state.didaByDate,
+        refineByDate: state.refineByDate,
+        caveByDate: state.caveByDate,
         rules: didaRules(),
         since: c.since,
         taskSince: c.taskSince,
@@ -1375,6 +1507,22 @@ export function renderHeader() {
         noteBtn.setAttribute('aria-label', tr('Note'));
     }
 
+    // 成就入口只在 Level 页，放在同步状态点左边
+    const achBtn = $('achievementsBtn');
+    if (achBtn) {
+        achBtn.hidden = state.page !== 'level' || state.connectOpen;
+        achBtn.setAttribute('aria-label', tr('Achievements'));
+        achBtn.dataset.badge = state.achievementBadge ? '1' : '0';
+    }
+
+    // 洞府入口只在 Practice 页，放在同步状态点左边
+    const caveBtn = $('caveBtn');
+    if (caveBtn) {
+        caveBtn.hidden = state.page !== 'practice' || state.connectOpen;
+        caveBtn.setAttribute('aria-label', tr('Cave'));
+        caveBtn.dataset.badge = state.caveActive ? '1' : '0';
+    }
+
     const tabText = TAB_LABELS;
     const active =
         state.connectOpen ||
@@ -1417,7 +1565,7 @@ export function renderHeader() {
                 : state.page === 'practice'
                   ? tr('Practice')
                   : state.page === 'level'
-                    ? tr('Level')
+                    ? tr('Profile')
                     : state.page === 'friends'
                       ? tr('Friends')
                       : state.page === 'addfriend'
@@ -1497,6 +1645,14 @@ export function render() {
     const key = state.connectOpen ? 'settings' : state.page;
     const fn = pageRenderers.get(key) ?? pageRenderers.get('note');
     if (fn) fn();
+    if (afterRender) afterRender();
+}
+
+let afterRender = null;
+
+/** app.mjs 注册渲染后的检查（成就弹窗）；runtime 不反向 import 页面 */
+export function setAfterRender(fn) {
+    afterRender = fn;
 }
 
 /** 后台数据到达时重画，但不把用户滚到页面顶部 */
@@ -1508,6 +1664,10 @@ export function renderKeepScroll() {
 
 export function setPage(page) {
     state.page = page;
+    if (page === 'level') {
+        state.levelSection = '';
+        state.levelPickerOpen = false;
+    }
     state.friendCode = '';
     state.connectOpen = false;
     state.noteEditing = false;

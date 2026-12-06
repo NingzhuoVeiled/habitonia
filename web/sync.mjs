@@ -11,10 +11,12 @@
 
 import { createTransport } from './transport.mjs';
 import {
+    mergeCave,
     mergeDida,
     mergeFocus,
     mergeLogs,
     mergePlain,
+    mergeRefine,
 } from './core/merge.mjs';
 
 const TEXT = (p) => `lift:file:${p}`;
@@ -25,11 +27,15 @@ const isLog = (p) =>
     p.startsWith('habit/') ||
     p.startsWith('workout/') ||
     p.startsWith('dida/') ||
-    p.startsWith('focus/');
+    p.startsWith('focus/') ||
+    p.startsWith('refine/') ||
+    p.startsWith('cave/');
 
 function mergeFor(path, base, remote, local) {
     if (path.startsWith('dida/')) return mergeDida(base, remote, local);
     if (path.startsWith('focus/')) return mergeFocus(base, remote, local);
+    if (path.startsWith('refine/')) return mergeRefine(base, remote, local);
+    if (path.startsWith('cave/')) return mergeCave(base, remote, local);
     return isLog(path)
         ? mergeLogs(base, remote, local)
         : mergePlain(base, remote, local);
@@ -40,6 +46,7 @@ function commitMessage(path, date) {
     if (path.startsWith('workout/')) return `workout: ${date}`;
     if (path.startsWith('dida/')) return `dida: ${date}`;
     if (path.startsWith('focus/')) return `focus: ${date}`;
+    if (path.startsWith('refine/')) return `refine: ${date}`;
     return 'note: update';
 }
 

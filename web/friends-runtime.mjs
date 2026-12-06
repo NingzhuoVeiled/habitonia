@@ -153,6 +153,7 @@ export function buildMyCard(nameOverride = '') {
         name,
         today: state.today,
         xp: c.totalXp,
+        week: { xp: c.weekXp },
         dims,
         habits: state.habits,
         stateFor: (habit, date) => {

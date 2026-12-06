@@ -1,0 +1,638 @@
+/* ── 更新内容：启动大弹窗 + 设置里的版本记录 ── */
+
+.releasecover {
+    align-items: center;
+    padding: 18px;
+}
+
+.releasecover .sheet {
+    max-width: 460px;
+    max-height: min(82vh, 720px);
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    border-radius: 22px;
+    overflow: hidden;
+}
+
+/* 弹窗容器只用于接收焦点，不画浏览器默认焦点圈 */
+.releasesheet:focus,
+.releasesheet:focus-visible {
+    outline: none;
+}
+
+/* 公告之后的下载提示：版本变化 + Gitee 胶囊 */
+.updatecover {
+    align-items: center;
+    padding: 18px;
+}
+
+.updatecover .sheet {
+    max-width: 420px;
+    padding: 22px 20px 20px;
+    border-radius: 22px;
+}
+
+.updatesheet:focus,
+.updatesheet:focus-visible {
+    outline: none;
+}
+
+.updatehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.updateversions {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+}
+
+.updateold {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.updatearrow {
+    font-size: 17px;
+    color: var(--faint);
+}
+
+.updatenew {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    color: var(--accent);
+}
+
+.updatedate {
+    margin-top: 5px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.updatepill {
+    margin-top: 22px;
+    min-height: 78px;
+    display: flex;
+    align-items: center;
+    gap: 13px;
+    padding: 14px 16px;
+    border-radius: 18px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent) 72%, #fff) 0%,
+        var(--accent) 55%,
+        color-mix(in srgb, var(--accent) 78%, #000) 100%
+    );
+    color: #fff;
+    text-decoration: none;
+}
+
+.updatepill:active {
+    transform: scale(0.985);
+}
+
+.updateicon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+}
+
+.updateicon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.updatepillmain {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.updatepillmain b {
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.updatepillmain i {
+    font-style: normal;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.updatepillver {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.9);
+}
+
+.releasehead {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 20px 20px 14px;
+    background: linear-gradient(
+        135deg,
+        color-mix(in srgb, var(--accent) 16%, var(--card)),
+        var(--card) 72%
+    );
+    border-bottom: 1px solid var(--sep);
+}
+
+.releasekicker {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    text-transform: uppercase;
+}
+
+.releasever {
+    margin-top: 5px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+.releasemove {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.releasefrom {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.releaselang {
+    appearance: none;
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--sep);
+    border-radius: 999px;
+    background: var(--card);
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.releaselang svg {
+    width: 13px;
+    height: 13px;
+}
+
+.releaselang:active {
+    background: var(--sep);
+}
+
+.releasebody {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px 20px 18px;
+}
+
+.releasepart + .releasepart {
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px solid var(--sep);
+}
+
+.releaseparthead {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.releaseparthead b {
+    font-size: 15px;
+}
+
+.releaseparthead span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.releaselist {
+    margin: 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.releaselist li::marker {
+    color: var(--accent);
+}
+
+.releasefoot {
+    padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--sep);
+}
+
+.releasefoot .savebtn {
+    width: 100%;
+}
+
+/* 设置里的版本记录 */
+.releasehistory {
+    padding: 4px 16px;
+}
+
+/* What's new 底部的下载入口：整行按钮 */
+.releaseget {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+}
+
+.releaseget svg {
+    width: 17px;
+    height: 17px;
+}
+
+.releaseentry {
+    padding: 14px 0;
+}
+
+.releaseentry + .releaseentry {
+    border-top: 1px solid var(--sep);
+}
+
+.releaseentryhead {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.releaseentryhead b {
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.releaseentryhead span {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.releaseentryhead i {
+    font-style: normal;
+    margin-left: auto;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .overlay,
+    .sheet {
+        animation: none;
+    }
+}
+
+.sheet-title {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    overflow-wrap: anywhere;
+}
+
+.sheet-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.moods {
+    display: flex;
+    gap: 10px;
+    margin: 16px 0 6px;
+}
+
+.mood {
+    /* min-width:0 + padding:0 才允许被压缩，否则按钮的 min-content（emoji + 浏览器默认内边距）
+       会把整行顶出屏幕 —— 窄屏上第五个就是这么跑出去的 */
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1.5px solid transparent;
+    background: transparent;
+    font-size: clamp(22px, 7.6vw, 30px);
+    line-height: 1;
+    /* iOS 上 button 的匿名行盒会把 emoji 顶偏：关掉原生外观，
+       改用 flex 居中一个块级 span，位置才是确定的 */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0.6;
+    filter: grayscale(0.7);
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease,
+        opacity 0.14s ease, filter 0.14s ease;
+}
+
+.mood > span {
+    display: block;
+    line-height: 1;
+}
+
+.mood.sel {
+    background: color-mix(in srgb, var(--m) 14%, transparent);
+    border-color: var(--m);
+    opacity: 1;
+    filter: none;
+    transform: scale(1.06);
+}
+
+.moodlabels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    padding: 0 4px;
+}
+
+.statenote {
+    width: 100%;
+    margin-top: 14px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.5;
+    padding: 12px;
+    resize: none;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.statenote::placeholder {
+    color: var(--faint);
+}
+
+.sheet-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+}
+
+.sheet-actions .savebtn {
+    flex: 1 1 auto;
+}
+
+.sheet-actions .savebtn:disabled {
+    opacity: 0.4;
+    pointer-events: none;
+}
+
+/* 编辑习惯定义的 sheet：字段竖排，textarea 可以拉着改高度 */
+.editsheet,
+.aboutsheet {
+    max-height: 82vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.sheetfield {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.sheetfield[hidden] {
+    display: none;
+}
+
+.sheetfield > span {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.sheetfield input,
+.sheetfield textarea,
+.sheetfield select {
+    width: 100%;
+    border: 0;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.4;
+    padding: 10px 12px;
+    resize: vertical;
+    outline: none;
+    box-sizing: border-box;
+}
+
+.sheetfield select {
+    resize: none;
+}
+
+.sheetfield input::placeholder,
+.sheetfield textarea::placeholder {
+    color: var(--faint);
+}
+
+/* 习惯编辑里的开关行：文字在左，iOS 式开关在右 */
+.sheetcheck {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 14px;
+    cursor: pointer;
+}
+
+.sheetcheck-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.sheetcheck-text b {
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.sheetcheck-text i {
+    font-style: normal;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--muted);
+}
+
+.sheetcheck input {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 0 0 auto;
+    position: relative;
+    width: 46px;
+    height: 28px;
+    margin: 0;
+    border-radius: 999px;
+    background: var(--sep);
+    cursor: pointer;
+    transition: background 0.18s ease;
+}
+
+.sheetcheck input::after {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    transition: transform 0.18s ease;
+}
+
+.sheetcheck input:checked {
+    background: var(--accent);
+}
+
+.sheetcheck input:checked::after {
+    transform: translateX(18px);
+}
+
+/* 动作类型：两个互斥选项 */
+.seg2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.seg2 button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 9px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.seg2 button.on {
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.fieldhint {
+    margin: 7px 2px 0;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--muted);
+}
+
+.formerror {
+    min-height: 16px;
+    margin: 8px 2px 0;
+    font-size: 12.5px;
+    color: #ff3b30;
+}
+
+/* 月度页的 About：最小要求 / 启动步骤 / 完整批注 */
+.aboutrow {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.aboutlabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+}
+
+.aboutvalue {
+    font-size: 16px;
+}
+
+.aboutblock {
+    margin-top: 18px;
+}
+
+.aboutblock > .aboutlabel {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.launcherlist {
+    margin: 0;
+    padding-left: 22px;
+    font-size: 15px;
+    line-height: 1.45;
+}
+
+.launcherlist li {
+    margin: 4px 0;
+}
+
+.prose.aboutmd {
+    padding: 0;
+    font-size: 14.5px;
+    line-height: 1.55;
+}
+

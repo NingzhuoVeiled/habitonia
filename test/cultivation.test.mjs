@@ -29,6 +29,17 @@ test('全勤翻倍：5 个 100 XP，6 个 120 XP', () => {
     assert.deepEqual(dayXp(undefined), { xp: 0, perfect: false });
 });
 
+test('连击奖励：每个 ≥7 天的习惯 +5，全勤只翻基础 XP', () => {
+    // 5 个习惯，1 个连续 7 天：基础 50 + 全勤 50 + 连击 5
+    assert.deepEqual(dayXp(5, true, 1), { xp: 105, perfect: true });
+    // 不是全勤：基础 50 + 连击 5
+    assert.deepEqual(dayXp(5, false, 1), { xp: 55, perfect: false });
+    // 5 个都在连击：基础 50 + 全勤 50 + 25
+    assert.deepEqual(dayXp(5, true, 5), { xp: 125, perfect: true });
+    // 没完成任何习惯时连击不生效
+    assert.deepEqual(dayXp(0, true, 3), { xp: 0, perfect: false });
+});
+
 test('habitXp：完成天数 × 10', () => {
     assert.equal(habitXp(15), 150);
     assert.equal(habitXp(0), 0);
@@ -48,26 +59,29 @@ test('境界表覆盖 9 个大境界，经验严格递增', () => {
 
 test('realmOf：边界落在正确的小阶上', () => {
     assert.equal(realmOf(0).step.name, '练气一层');
-    assert.equal(realmOf(129).step.name, '练气一层');
-    assert.equal(realmOf(130).step.name, '练气二层');
-    assert.equal(realmOf(1040).step.name, '练气九层');
-    assert.equal(realmOf(1169).step.name, '练气九层');
-    assert.equal(realmOf(1170).step.name, '筑基初期');
-    assert.equal(realmOf(42899).step.name, '大乘后期');
-    assert.equal(realmOf(42900).step.name, '渡劫');
-    assert.equal(realmOf(47450).step.name, '渡劫大圆满');
-    assert.equal(realmOf(47450).max, true);
+    assert.equal(realmOf(194).step.name, '练气一层');
+    assert.equal(realmOf(195).step.name, '练气二层');
+    assert.equal(realmOf(1560).step.name, '练气九层');
+    assert.equal(realmOf(1754).step.name, '练气九层');
+    assert.equal(realmOf(1755).step.name, '筑基初期');
+    assert.equal(realmOf(61424).step.name, '大乘中期');
+    assert.equal(realmOf(61425).step.name, '大乘后期');
+    assert.equal(realmOf(64350).step.name, '渡劫初期');
+    assert.equal(realmOf(66625).step.name, '渡劫中期');
+    assert.equal(realmOf(68900).step.name, '渡劫后期');
+    assert.equal(realmOf(71175).step.name, '渡劫大圆满');
+    assert.equal(realmOf(71175).max, true);
     assert.equal(realmOf(999999).max, true);
 });
 
-test('realmOf：1100 XP 是练气九层，离筑基还差 70', () => {
+test('realmOf：1100 XP 是练气六层，离练气七层还差 70', () => {
     const r = realmOf(1100);
-    assert.equal(r.step.name, '练气九层');
-    assert.equal(r.next.name, '筑基初期');
-    assert.equal(r.into, 60);
-    assert.equal(r.span, 130);
+    assert.equal(r.step.name, '练气六层');
+    assert.equal(r.next.name, '练气七层');
+    assert.equal(r.into, 125);
+    assert.equal(r.span, 195);
     assert.equal(r.left, 70);
-    assert.ok(Math.abs(r.progress - 60 / 130) < 0.000001);
+    assert.ok(Math.abs(r.progress - 125 / 195) < 0.000001);
 });
 
 test('realmOf：负数和非法值归零', () => {
@@ -113,13 +127,20 @@ test('单个习惯每天做一年：3,650 XP，超过 9 阶的 3,600', () => {
     assert.equal(soulOf(3650).max, true);
 });
 
-test('全满一年到总修为上限：130 XP/天 × 365 = 47,450', () => {
+test('旧曲线整体 ×1.5：MAX_XP = 71,175，渡劫分四段', () => {
     assert.equal(dayXp(6, true).xp, 120);
-    // 6 个习惯全勤 + english / study 各自的任务 +5
-    assert.equal(365 * (dayXp(6, true).xp + 2 * XP_PER_TASK), MAX_XP);
-    assert.equal(MAX_XP, 47450);
+    // 旧曲线：6 个习惯全勤 + english / study 各自的任务 +5
+    assert.equal(365 * (dayXp(6, true).xp + 2 * XP_PER_TASK), 47450);
+    assert.equal(MAX_XP, 71175);
+    assert.equal(Math.round(47450 * 1.5), MAX_XP);
     assert.equal(realmOf(MAX_XP).max, true);
     assert.equal(realmOf(MAX_XP - 1).max, false);
+    assert.deepEqual(
+        REALM_STEPS.filter((step) => step.group === '渡劫').map(
+            (step) => step.stage,
+        ),
+        ['初期', '中期', '后期', '大圆满'],
+    );
     // 5 个习惯仍然是 100/天，一年 36,500
     assert.equal(365 * dayXp(5, true).xp, 36500);
 });
@@ -318,4 +339,35 @@ test('xpLedger：没有 XP 的日子和未来日期不出现', () => {
 test('xpLedger：空数据不报错', () => {
     const ledger = xpLedger({ today: '2026-12-01', since: '2026-12-01' });
     assert.deepEqual(ledger, { days: [], income: 0, expenses: 0, net: 0 });
+});
+
+test('xpLedger：连续第 7 天起多一条连击 +5，全勤加成仍按基础 10', () => {
+    const habits = [{ name: 'study', soul: '智慧' }];
+    const byDate = new Map();
+    for (let i = 1; i <= 7; i++) {
+        const date = `2026-12-0${i}`;
+        byDate.set(date, [{ name: 'study', checked: true, skipped: false }]);
+    }
+    const ledger = xpLedger({
+        habits,
+        byDate,
+        didaByDate: new Map(),
+        refineByDate: new Map(),
+        since: '2026-12-01',
+        taskSince: '2026-12-01',
+        today: '2026-12-07',
+    });
+
+    // 前 6 天每天 10 + 全勤 10；第 7 天多 5
+    assert.equal(ledger.income, 6 * 20 + 25);
+    const day7 = ledger.days.find((d) => d.date === '2026-12-07');
+    assert.deepEqual(
+        day7.entries.map((e) => [e.kind, e.xp]),
+        [
+            ['habit', 10],
+            ['streak', 5],
+            ['bonus', 10],
+        ],
+    );
+    assert.equal(day7.total, 25);
 });

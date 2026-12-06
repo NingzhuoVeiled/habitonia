@@ -750,6 +750,9 @@ export function openClockSheet() {
 
         if (ev.target === wrap || ev.target.closest('#clockClose')) {
             wrap.remove();
+            document.dispatchEvent(
+                new CustomEvent('habitonia:popup-closed'),
+            );
             return;
         }
 

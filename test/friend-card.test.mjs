@@ -264,3 +264,16 @@ test('staleDays：按更新日期算天数差，未来和坏时间算 0', () => 
     assert.equal(staleDays(card, '2026-11-30'), 0);
     assert.equal(staleDays({ ...card, updated: 'nope' }, '2026-12-01'), 0);
 });
+
+test('week：可选字段，解析和指纹都保留', () => {
+    const card = sample({ week: { xp: 95 } });
+    assert.deepEqual(card.week, { xp: 95 });
+    assert.deepEqual(parseFriendCard(card).week, { xp: 95 });
+
+    const without = sample();
+    assert.equal(without.week, undefined);
+    assert.equal(parseFriendCard(without).week, undefined);
+
+    const changed = parseFriendCard({ ...card, week: { xp: 96 } });
+    assert.notEqual(cardFingerprint(card), cardFingerprint(changed));
+});
