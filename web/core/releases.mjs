@@ -8,6 +8,24 @@
 
 export const RELEASES = [
     {
+        version: '1.4.0',
+        date: '2026-12-06',
+        items: [
+            {
+                en: 'New Focus Statistics page on Practice: today and lifetime earned Spirit stones and focus time, Day / Week / Month / Custom donut charts with Focus Ranking by List, Tag or Task, and a year heatmap you can filter by a specific list, tag or task.',
+                zh: '修炼页新增「专注统计」：今日 / 累计获得灵石与专注时长，日 / 周 / 月 / 自定义环形图，Focus Ranking 可按清单 / 标签 / 任务切换，最下方年度热力图可按具体清单 / 标签 / 任务筛选。',
+            },
+            {
+                en: 'Focus records now carry the Dida list name. Existing history is enriched with list names once, without adding or deleting sessions or changing Spirit stones; sessions with no list show as Unclassified.',
+                zh: '专注记录会带上滴答清单名；历史记录会一次性补全清单，不新增 / 删除会话，也不改变灵石；拿不到清单的记录归为「未分类」。',
+            },
+            {
+                en: 'A pomodoro that switches between tasks splits its time evenly; when a session has several tags, each tag counts the full session, so tag percentages can overlap.',
+                zh: '一个番茄钟内切换多个任务时按任务数平均分摊；一次专注带多个标签时，每个标签都按整次专注计入，所以标签百分比可能重叠。',
+            },
+        ],
+    },
+    {
         version: '1.3.0',
         date: '2026-12-06',
         items: [
