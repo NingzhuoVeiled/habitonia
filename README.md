@@ -399,6 +399,8 @@ npm run serve:dist  # 本地起 dist/（:8788），验证线上形态
 3. 缓存名换成内容指纹 `habitonia-<hash>`，发新版自动换缓存；
 4. 写 `.nojekyll`。
 
+Service Worker 对同源外壳（HTML / CSS / `.mjs` / 图标）是**缓存优先**：第二次打开直接读 Cache Storage，不再逐个资源等网络。版本更新靠 `sw.js` 自身变化触发——缓存名带内容指纹，新 SW 安装时整包换新，所以发版后**下一次启动**才会看到新界面（当前这次先用旧缓存秒开），不会新旧文件混用。
+
 部署目标是 Cloudflare Pages 项目 `habitonia`，`wrangler` 走 OAuth，token 存在本机 `~/.config/.wrangler/`。`npm run deploy:github` 是备选路径（把 `dist/` 强制推到一个 GitHub Pages 仓库），当前不用——GitHub Pages 没有 Pages Functions，好友功能在那里不可用。
 
 ### 好友服务端（一次性）

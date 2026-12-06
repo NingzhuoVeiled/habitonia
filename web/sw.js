@@ -1,4 +1,11 @@
-/* 应用外壳缓存：断网也能打开；数据由同步层自己缓存。 */
+/*
+ * 应用外壳缓存：断网也能打开；数据由同步层自己缓存。
+ *
+ * 缓存优先，不再每次启动都先等网络：外壳文件只随发版变化，而发版会让
+ * build 生成新的 CACHE 名，install 阶段整包换新，不会新旧文件混用。
+ * 代价是新版本从"这次启动"推迟到"下次启动"生效（sw.js 一变，浏览器
+ * 下一次导航就会装新 SW），换来的是每次打开都直接吃缓存。
+ */
 const CACHE = 'habitonia-v1';
 
 const SHELL = [
@@ -30,6 +37,9 @@ const SHELL = [
     './icons/apple-touch-icon.png',
 ];
 
+// 只接管清单里的外壳文件；version.json 之类的运行时请求必须实时走网络
+const ASSETS = new Set(SHELL.map((p) => new URL(p, self.location.href).pathname));
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches
@@ -48,30 +58,31 @@ self.addEventListener('activate', (event) => {
     );
 });
 
+/** 缓存优先；缓存里没有才走网络，并顺手放进缓存 */
+async function fromCache(cache, request) {
+    const hit = await cache.match(request, { ignoreSearch: true });
+    if (hit) return hit;
+
+    const fresh = await fetch(request);
+    if (fresh?.ok) await cache.put(request, fresh.clone());
+    return fresh;
+}
+
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
     // 只接管自己域名的 GET；GitHub/Gitee、好友 API 交给网络
     if (event.request.method !== 'GET' || url.origin !== location.origin) return;
-    // 好友状态有自己的本地缓存，不要再往 Cache Storage 里存一份
-    if (url.pathname.startsWith('/api/')) return;
 
     event.respondWith(
-        (async () => {
-            const cache = await caches.open(CACHE);
-            try {
-                const fresh = await Promise.race([
-                    fetch(event.request),
-                    new Promise((_, reject) =>
-                        setTimeout(() => reject(new Error('timeout')), 2500),
-                    ),
-                ]);
-                if (fresh && fresh.ok) cache.put(event.request, fresh.clone());
-                return fresh;
-            } catch {
-                const hit = await cache.match(event.request, { ignoreSearch: true });
-                if (hit) return hit;
-                throw new Error('offline');
+        caches.open(CACHE).then((cache) => {
+            // 导航统一回首页外壳：深链接（#f/...）也走这里，二次启动直接秒开
+            if (event.request.mode === 'navigate') {
+                return cache
+                    .match('./', { ignoreSearch: true })
+                    .then((hit) => hit ?? fromCache(cache, './'));
             }
-        })(),
+            if (!ASSETS.has(url.pathname)) return fetch(event.request);
+            return fromCache(cache, event.request);
+        }),
     );
 });

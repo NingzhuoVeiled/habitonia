@@ -153,10 +153,24 @@
   const nativeShell =
     !!globalThis.Capacitor?.isNativePlatform?.() ||
     (location.protocol === 'https:' && location.hostname === 'localhost');
+  // 本地开发（http://127.0.0.1:8787）不装 SW：缓存优先会把改过的文件锁在旧版本里
+  const localDev =
+    location.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   if ('serviceWorker' in navigator && !nativeShell) {
-    addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    });
+    if (localDev) {
+      // 清掉以前在开发地址上装过的 SW / 缓存，否则旧的缓存策略会一直生效
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+        .then(() => globalThis.caches && caches.keys())
+        .then((keys) => Promise.all((keys ?? []).map((k) => caches.delete(k))))
+        .catch(() => {});
+    } else {
+      addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
   }
 </script>
 </body>

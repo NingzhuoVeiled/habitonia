@@ -458,45 +458,33 @@ async function loadLive(cfg, existing = null) {
     }
     const month = state.today.slice(0, 7);
 
-    // 累计天数要准，所以拉全部习惯月份，不只最近几个月（每月文件只有几 KB）
-    let habitPaths = [];
-    try {
-        habitPaths = await repo.list('habit');
-    } catch {
-        habitPaths = [];
-    }
+    // 累计天数要准，所以拉全部习惯月份，不只最近几个月（每月文件只有几 KB）。
+    // 四个目录一次并行列出，别串行等四轮。
+    const listOr = async (dir, fallback) => {
+        try {
+            return await repo.list(dir);
+        } catch {
+            return fallback;
+        }
+    };
+    let [habitPaths, workoutPaths, refinePaths, cavePaths] = await Promise.all([
+        listOr('habit', []),
+        listOr('workout', [`workout/${month}.md`]),
+        listOr('refine', []),
+        listOr('cave', []),
+    ]);
     if (habitPaths.length === 0) {
         habitPaths = lastMonths(month, 6).map((m) => `habit/${m}.md`);
     }
+    if (workoutPaths.length === 0) workoutPaths = [`workout/${month}.md`];
+    if (refinePaths.length === 0) refinePaths = [`refine/${month}.md`];
+    if (cavePaths.length === 0) cavePaths = [`cave/${month}.md`];
+
     // 当月文件可能还不存在（每月第一天）：也要拉一次拿到空基线，
     // 否则 sync 里 base 为 null，新写的第一条不会被判成脏文件、永远推不上去
     if (!habitPaths.includes(`habit/${month}.md`)) habitPaths.push(`habit/${month}.md`);
-
-    let workoutPaths = [];
-    try {
-        workoutPaths = await repo.list('workout');
-    } catch {
-        workoutPaths = [`workout/${month}.md`];
-    }
-    if (workoutPaths.length === 0) workoutPaths = [`workout/${month}.md`];
     if (!workoutPaths.includes(`workout/${month}.md`)) workoutPaths.push(`workout/${month}.md`);
-
-    let refinePaths = [];
-    try {
-        refinePaths = await repo.list('refine');
-    } catch {
-        refinePaths = [];
-    }
-    if (refinePaths.length === 0) refinePaths = [`refine/${month}.md`];
     if (!refinePaths.includes(`refine/${month}.md`)) refinePaths.push(`refine/${month}.md`);
-
-    let cavePaths = [];
-    try {
-        cavePaths = await repo.list('cave');
-    } catch {
-        cavePaths = [];
-    }
-    if (cavePaths.length === 0) cavePaths = [`cave/${month}.md`];
     if (!cavePaths.includes(`cave/${month}.md`)) cavePaths.push(`cave/${month}.md`);
 
     const paths = [
