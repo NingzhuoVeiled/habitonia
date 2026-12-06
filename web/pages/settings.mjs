@@ -43,6 +43,7 @@ import {
     focusStatusText,
     flash,
     loadCfgFor,
+    loadDidaTags,
     loadDidaToken,
     renderStatus,
     savePrefs,
@@ -349,18 +350,72 @@ function dataSection() {
       </p>`;
 }
 
+/** 日志里出现过、但还没映射的标签（"Seen in Dida" 用） */
+function didaDetectedTags(rules) {
+    const seen = new Set();
+    for (const t of state.didaById.values()) {
+        for (const tag of t.tags) seen.add(tag);
+    }
+    for (const r of rules) seen.delete(r.tag);
+    return [...seen].sort();
+}
+
+/** 下拉选项 = 滴答账号里已有的标签 + 日志里见过的（接口还没回来时也能选） */
+function didaTagChoices(rules) {
+    const out = (state.didaTags ?? []).map((t) => ({ ...t }));
+    const known = new Set(out.map((t) => t.name));
+    for (const tag of didaDetectedTags(rules)) {
+        if (known.has(tag)) continue;
+        known.add(tag);
+        out.push({ name: tag, label: tag });
+    }
+    return out;
+}
+
+/** 有可选标签就给下拉，没有（还没连 / 账号里没标签）就退回手输 */
+function didaTagPicker(choices) {
+    if (choices.length === 0) {
+        return `<input id="d-newtag" placeholder="${esc(tr('Tag'))}" autocapitalize="off" autocorrect="off">`;
+    }
+    return `<select id="d-newtag" aria-label="${esc(tr('Tag'))}">
+        <option value="" selected disabled>${esc(tr('Choose a tag'))}</option>
+        ${choices
+            .map(
+                (t) =>
+                    `<option value="${esc(t.name)}">${esc(t.label)}</option>`,
+            )
+            .join('')}
+      </select>`;
+}
+
+/** 标签拉回来后就地重画选择器，不整页重画，避免清掉正在输入的 token */
+function refreshDidaTagPicker() {
+    const slot = $('didaTagSlot');
+    if (!slot) return;
+
+    const before = $('d-newtag')?.value ?? '';
+    slot.innerHTML = didaTagPicker(didaTagChoices(didaRules()));
+
+    const picker = $('d-newtag');
+    if (!picker || !before) return;
+    if (picker.tagName !== 'SELECT') return;
+    if (![...picker.options].some((o) => o.value === before)) {
+        picker.insertAdjacentHTML(
+            'beforeend',
+            `<option value="${esc(before)}">${esc(before)}</option>`,
+        );
+    }
+    picker.value = before;
+}
+
 function didaSection() {
     const token = loadDidaToken();
     const conf = didaConf();
     const rules = conf.tags;
     const souls = soulChoices();
     const defaultSoul = souls.includes('智慧') ? '智慧' : souls[0];
-    const seen = new Set();
-    for (const t of state.didaById.values()) {
-        for (const tag of t.tags) seen.add(tag);
-    }
-    for (const r of rules) seen.delete(r.tag);
-    const detected = [...seen].sort().slice(0, 16);
+    const detected = didaDetectedTags(rules);
+    const tagChoices = didaTagChoices(rules);
 
     return `
       <div class="card setup">
@@ -411,7 +466,7 @@ function didaSection() {
             )
             .join('')}
         <div class="exadd didaadd">
-          <input id="d-newtag" placeholder="${esc(tr('Tag'))}" autocapitalize="off" autocorrect="off">
+          <span class="didaTagSlot" id="didaTagSlot">${didaTagPicker(tagChoices)}</span>
           <select id="d-newsoul">
             ${souls
                 .map(
@@ -426,8 +481,14 @@ function didaSection() {
         </div>
       </div>
       ${
+          token && state.didaTagsError && tagChoices.length === 0
+              ? `<p class="hint didastatus">${esc(tr('Could not load tags from Dida — type one instead.'))}</p>`
+              : ''
+      }
+      ${
           detected.length > 0
               ? `<div class="card didaseen"><span class="didaseenlabel">${esc(tr('Seen in Dida'))}</span><span class="prmap">${detected
+                    .slice(0, 16)
                     .map(
                         (tag) =>
                             `<button class="prchip" data-dida-suggest="${esc(tag)}" type="button">${esc(tag)}</button>`,
@@ -747,6 +808,13 @@ export function renderConnect() {
         ? `${settingsHead(title, back)}${settingsSection(view)}`
         : settingsHub();
     $('view').innerHTML = `<div class="settings">${body}<p class="hint warn" id="hint"></p></div>`;
+
+    // 标签映射要选滴答里已有的标签：进这一页时顺手拉一次列表
+    if (view === 'dida') {
+        loadDidaTags().then((updated) => {
+            if (updated) refreshDidaTagPicker();
+        });
+    }
 }
 
 /** 改训练动作列表 → 写回 habits.json（唯一配置源） */

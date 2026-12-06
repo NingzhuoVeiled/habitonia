@@ -32,7 +32,7 @@
 
 ## 版本更新 / What's new
 
-- 当前版本 **v1.2.0**（`package.json`、`android/app/build.gradle` 和 `web/core/releases.mjs` 保持一致）。
+- 当前版本 **v1.3.0**（`package.json`、`android/app/build.gradle` 和 `web/core/releases.mjs` 保持一致）。
 - 版本号与更新记录在 `web/core/releases.mjs`：`RELEASES` 第一条就是当前版本（`CURRENT_VERSION`）。
 - 发新版：在数组最前面加一条 `{ version, date, items: [{ en, zh }] }`。版本号变了，用户下次打开 App 会看到大悬浮更新窗口；窗口里会显示 `旧版本 → 新版本`。
 - 弹窗默认跟随 App 当前语言；日期下面有「中文 / English」切换按钮，可以在中英文更新内容之间来回切，只影响这个弹窗，不改 App 的语言设置。
@@ -421,7 +421,7 @@ npx --yes wrangler@latest d1 execute habitonia-friends --remote --file=server/sc
 
 1. Safari 打开站点（**必须 Safari**，Chrome 加不了主屏）；
 2. 在 Settings → Sync & backup 里选 GitHub 或 Gitee，填 Owner / Repo / Branch / Token → `Connect`；或者点 `Use local mode`，数据只放这台设备；
-3. （可选）设置 → Dida → 填个人 API Token；在滴答网页版「设置 → 账户 → API Token」生成，再回设置里加标签映射；
+3. （可选）设置 → Dida → 填个人 API Token；在滴答网页版「设置 → 账户 → API Token」生成。标签映射直接从下拉里选账号已有的标签（`GET /open/v1/tag`），不用手输名字；
 4. （可选）Settings → Profile 填显示名；Friends → 右上角 `+` → `Create my code`，把好友码发给朋友；
 5. 分享 → 添加到主屏幕。
 

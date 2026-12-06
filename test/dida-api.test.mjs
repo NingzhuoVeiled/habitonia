@@ -12,6 +12,7 @@ import {
     fromDidaTime,
     localDateTime,
     localDayStart,
+    normalizeTags,
 } from '../web/core/dida-api.mjs';
 
 test('didaDate：UTC +0000 格式；专注接口可以不带毫秒', () => {
@@ -109,6 +110,42 @@ test('client：401 抛出带 status 的 DidaError', async () => {
     await assert.rejects(
         () => client.listProjects(),
         (e) => e.name === 'DidaError' && e.status === 401 && /token invalid/.test(e.message),
+    );
+});
+
+test('client：listTags 走 GET /tag，带 Bearer', async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+        calls.push({ url, init });
+        return new Response(
+            JSON.stringify([{ name: 'work', label: 'Work', sortOrder: 1 }]),
+            { status: 200 },
+        );
+    };
+    const client = createDidaClient({ token: 'tok', fetchImpl });
+    const tags = await client.listTags();
+
+    assert.equal(calls[0].url, 'https://api.dida365.com/open/v1/tag');
+    assert.equal(calls[0].init.method, 'GET');
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer tok');
+    assert.deepEqual(tags.map((t) => t.name), ['work']);
+});
+
+test('normalizeTags：value 用 name，label 只显示；去重并按 sortOrder 排', () => {
+    const tags = normalizeTags([
+        { name: 'study', label: 'Study', sortOrder: 2, color: '#abc' },
+        { name: 'work', label: 'Work', sortOrder: 1 },
+        { name: 'study', label: '重复', sortOrder: 9 },
+        { label: '只有 label' },
+        {},
+    ]);
+    assert.deepEqual(
+        tags.map((t) => [t.name, t.label]),
+        [
+            ['work', 'Work'],
+            ['study', 'Study'],
+            ['只有 label', '只有 label'],
+        ],
     );
 });
 

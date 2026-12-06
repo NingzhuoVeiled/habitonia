@@ -1,12 +1,13 @@
 /**
  * dida-api.mjs — 滴答清单 Open API 的最小客户端。
  *
- * 只做四件事：列清单、查已完成任务、查专注记录、按时间窗口拉取。
+ * 只做几件事：列清单 / 列标签、查已完成任务、查专注记录、按时间窗口拉取。
  * 不读 localStorage、不碰 DOM；token 由调用方保管。
  *
  * 文档：https://developer.dida365.com/docs#/openapi
  *  - 个人 API Token：滴答网页版 → 设置 → 账户 → API Token
  *  - 已完成任务单次最多返回 200 条，超出时要自己把窗口切小
+ *  - GET /open/v1/tag 返回账号里已有的标签，设置里的标签映射用它做下拉
  */
 
 const BASE = 'https://api.dida365.com/open/v1';
@@ -131,6 +132,12 @@ export function createDidaClient({ token, fetchImpl = fetch, base = BASE } = {})
             return list.filter((p) => p && p.kind !== 'NOTE');
         },
 
+        /** 账号里已有的标签；任务里的 tags 用的就是这里的 name */
+        async listTags() {
+            const json = await call('/tag');
+            return Array.isArray(json) ? json : [];
+        },
+
         /**
          * 查已完成任务。`from` / `to` 可以是 Date，也可以是 ISO 字符串。
          * 不传 projectIds 时查所有可见清单（含 Inbox）。
@@ -166,6 +173,30 @@ export function createDidaClient({ token, fetchImpl = fetch, base = BASE } = {})
             return Array.isArray(json) ? json : [];
         },
     };
+}
+
+/**
+ * GET /tag → 设置下拉用的标签选项。
+ * 任务里的 tags 存的是 name（通常小写），label 只用来显示，
+ * 所以 value 必须用 name，不能拿 label 去映射。
+ */
+export function normalizeTags(list) {
+    const byName = new Map();
+    for (const raw of Array.isArray(list) ? list : []) {
+        const name = String(raw?.name ?? raw?.label ?? '').trim();
+        if (!name || byName.has(name)) continue;
+        byName.set(name, {
+            name,
+            label: String(raw?.label ?? name).trim() || name,
+            color: String(raw?.color ?? '').trim(),
+            sortOrder: Number.isFinite(Number(raw?.sortOrder))
+                ? Number(raw.sortOrder)
+                : Number.MAX_SAFE_INTEGER,
+        });
+    }
+    return [...byName.values()].sort(
+        (a, b) => a.sortOrder - b.sortOrder || a.label.localeCompare(b.label),
+    );
 }
 
 /**

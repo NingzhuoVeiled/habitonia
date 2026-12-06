@@ -39,6 +39,7 @@ import {
     createDidaClient,
     fetchCompletedAll,
     fetchFocusAll,
+    normalizeTags,
 } from './core/dida-api.mjs';
 import {
     appendLine,
@@ -103,6 +104,8 @@ export const DIDA_FOCUS_LAST_KEY = 'lift:dida:focus:last';
 export const DIDA_FOCUS_SINCE_KEY = 'lift:dida:focus:since';
 export const DIDA_THROTTLE = 10 * 60 * 1000;
 export const DIDA_FOCUS_THROTTLE = 10 * 60 * 1000;
+// 标签列表只在打开设置时拉：一分钟内反复进出不重复请求
+export const DIDA_TAGS_THROTTLE = 60 * 1000;
 
 /** 强调色：故意不给绿色，绿色留给"心情 5"，两者不能撞 */
 export const ACCENTS = [
@@ -216,6 +219,9 @@ export const state = {
     didaByDate: new Map(),
     didaById: new Map(),
     didaProjects: [],
+    didaTags: [], // 设置 → 滴答标签映射的下拉选项
+    didaTagsAt: 0,
+    didaTagsError: '',
     didaStatus: { state: 'idle', at: 0, message: '' },
     didaBusy: false,
     focusByDate: new Map(),
@@ -431,10 +437,17 @@ export function loadDidaToken() {
 }
 
 export function saveDidaToken(token) {
+    const next = String(token ?? '').trim();
+    const previous = loadDidaToken();
     try {
-        localStorage.setItem(DIDA_KEY, JSON.stringify({ token }));
+        localStorage.setItem(DIDA_KEY, JSON.stringify({ token: next }));
     } catch {
         /* ignore */
+    }
+    if (next !== previous) {
+        state.didaTags = [];
+        state.didaTagsAt = 0;
+        state.didaTagsError = '';
     }
 }
 
@@ -446,6 +459,53 @@ export function clearDidaToken() {
         localStorage.removeItem(DIDA_FOCUS_SINCE_KEY);
     } catch {
         /* ignore */
+    }
+    state.didaTags = [];
+    state.didaTagsAt = 0;
+    state.didaTagsError = '';
+}
+
+let didaTagsInflight = null; // { token, promise }
+
+/**
+ * 拉账号里已有的标签，给设置里的标签映射下拉用。
+ * 返回 true 表示这次真的发了请求（调用方据此重画那一个下拉框）。
+ * 失败不弹错：保留上次的列表，输入框兜底。
+ */
+export async function loadDidaTags({ force = false } = {}) {
+    const token = loadDidaToken();
+    if (!token) {
+        state.didaTags = [];
+        state.didaTagsAt = 0;
+        state.didaTagsError = '';
+        return false;
+    }
+    // 同一个 token 正在拉就复用；期间断开 / 换 token 则开新请求
+    if (didaTagsInflight?.token === token) return didaTagsInflight.promise;
+    if (!force && Date.now() - state.didaTagsAt < DIDA_TAGS_THROTTLE) {
+        return false;
+    }
+
+    const promise = (async () => {
+        try {
+            const client = createDidaClient({ token });
+            const tags = await client.listTags();
+            // 请求期间 token 被清掉 / 换掉：丢弃这次结果
+            if (loadDidaToken() !== token) return false;
+            state.didaTags = normalizeTags(tags);
+            state.didaTagsError = '';
+        } catch (error) {
+            if (loadDidaToken() !== token) return false;
+            state.didaTagsError = error?.message || 'failed';
+        }
+        state.didaTagsAt = Date.now();
+        return true;
+    })();
+    didaTagsInflight = { token, promise };
+    try {
+        return await promise;
+    } finally {
+        if (didaTagsInflight?.promise === promise) didaTagsInflight = null;
     }
 }
 

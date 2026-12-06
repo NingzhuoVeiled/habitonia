@@ -545,6 +545,9 @@ export const ZH = {
     'No tags mapped yet': '还没有标签映射',
     'Seen in Dida': '滴答里出现过',
     Tag: '标签',
+    'Choose a tag': '选择标签',
+    'Could not load tags from Dida — type one instead.':
+        '标签没从滴答加载出来，可以直接输入。',
     'read/write, this repo only': '这个仓库的读写权限',
     'Dida → Settings → Account → API Token': '滴答 → 设置 → 账户 → API Token',
     'Move up': '上移',

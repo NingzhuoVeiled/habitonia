@@ -1078,3 +1078,35 @@ test('补记熬夜：凌晨睡觉仍算前一天，图表配对并避开边界',
         box.x + box.width * 0.8,
     );
 });
+test('滴答标签映射：直接选滴答里已有的标签，不用手输', async ({ page }) => {
+    await page.addInitScript(() => {
+        localStorage.setItem('lift:dida', JSON.stringify({ token: 'tok' }));
+    });
+    await page.route('https://api.dida365.com/open/v1/tag', (route) =>
+        route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify([
+                { name: 'computer-science', label: 'Computer Science', sortOrder: 1 },
+                { name: 'course', label: 'Course', sortOrder: 2 },
+            ]),
+        }),
+    );
+
+    await openApp(page);
+    await page.locator('#openSettings').click();
+    await page.locator('[data-settings="dida"]').click();
+
+    // 下拉里是账号里已有的标签：value 用 name，显示用 label
+    const picker = page.locator('select#d-newtag');
+    await expect(picker).toBeVisible();
+    await expect(picker.locator('option')).toHaveText([
+        'Choose a tag',
+        'Computer Science',
+        'Course',
+    ]);
+
+    await picker.selectOption('course');
+    await page.locator('#d-add').click();
+    await expect(page.locator('.didarow .didaname').last()).toHaveText('course');
+});

@@ -845,6 +845,17 @@
     outline: none;
 }
 
+/* 标签选择器占满剩余宽度；Slot 只管替换，不参与布局 */
+.didaTagSlot {
+    display: contents;
+}
+
+.didaadd #d-newtag {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .didaempty {
     padding: 14px;
     font-size: 13px;
