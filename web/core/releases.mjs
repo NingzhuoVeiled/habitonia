@@ -8,6 +8,16 @@
 
 export const RELEASES = [
     {
+        version: '1.4.1',
+        date: '2026-12-17',
+        items: [
+            {
+                en: 'Renaming a task in Dida now updates its name in older focus and completed-task records too, so Habitonia only shows the current name.',
+                zh: '在滴答里给任务改名后，Habitonia 的旧专注记录和已完成任务记录也会同步成新名字，不再同时出现旧名和新名。',
+            },
+        ],
+    },
+    {
         version: '1.4.0',
         date: '2026-12-06',
         items: [
