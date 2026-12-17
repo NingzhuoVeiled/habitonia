@@ -6,11 +6,14 @@ import {
     focusKey,
     focusMinutes,
     focusMonthMinutes,
+    focusTasksOf,
     focusWhen,
     indexFocus,
     lineFromFocus,
     parseFocus,
     patchFocusLists,
+    patchFocusTasks,
+    reconcileFocusTasks,
     removeFocusByKey,
     replaceFocusByKey,
 } from '../web/core/focus-log.mjs';
@@ -127,6 +130,86 @@ test('patchFocusLists：只替换清单 token，其他字段原样保留', () =>
         patchFocusLists(withList, ['学习']),
     );
     assert.equal(patchFocusLists(raw, []), raw);
+});
+
+test('focusTasksOf：按 taskId 用当前任务名，去重并保留兜底名字', () => {
+    const source = {
+        id: 'f1',
+        type: 0,
+        tasks: [
+            { taskId: 't1', title: '旧名字' },
+            { taskId: 't2', title: '没改的' },
+            { taskId: 't1', title: '旧名字' },
+        ],
+    };
+    assert.deepEqual(
+        focusTasksOf(source, new Map([['t1', '新名字']])),
+        ['新名字', '没改的'],
+    );
+    assert.deepEqual(focusTasksOf(source), ['旧名字', '没改的']);
+
+    const single = {
+        id: 'f2',
+        type: 0,
+        taskId: 't9',
+        tasks: [{ title: '单任务旧名' }],
+    };
+    assert.deepEqual(
+        focusTasksOf(single, new Map([['t9', '单任务新名']])),
+        ['单任务新名'],
+    );
+});
+
+test('patchFocusTasks：只替换任务 token，其他 token 原样保留', () => {
+    const raw =
+        '- [x] Focus 25m [id:: f1] [type:: pomodoro] [start:: 09:00] [end:: 09:25] [min:: 25] [task:: 旧名字] [task:: 另一个] [list:: 工作] [tag:: 学习] [note:: Deep work] [date:: 2026-11-30]';
+    const next = patchFocusTasks(raw, ['新名字']);
+    assert.equal(
+        next,
+        '- [x] Focus 25m [id:: f1] [type:: pomodoro] [start:: 09:00] [end:: 09:25] [min:: 25] [task:: 新名字] [list:: 工作] [tag:: 学习] [note:: Deep work] [date:: 2026-11-30]',
+    );
+    assert.equal(patchFocusTasks(next, ['新名字']), next);
+    assert.equal(patchFocusTasks(raw, []), raw);
+});
+
+test('reconcileFocusTasks：按记录里的 taskId 把旧行任务名换成新名字', () => {
+    const oldLine = lineFromFocus(
+        record({
+            id: 'f1',
+            tasks: [{ taskId: 't1', title: '旧名字' }],
+        }),
+    );
+    const other = lineFromFocus(
+        record({ id: 'f2', tasks: [{ title: '别动' }] }),
+    );
+    const months = { '2026-11': `${oldLine}\n${other}\n` };
+    const records = [
+        record({
+            id: 'f1',
+            tasks: [{ taskId: 't1', title: '旧名字' }],
+        }),
+        record({ id: 'missing', tasks: [{ taskId: 't1', title: '旧名字' }] }),
+    ];
+
+    const out = reconcileFocusTasks(
+        months,
+        records,
+        new Map([['t1', '新名字']]),
+    );
+    assert.equal(out.changed, true);
+    assert.equal(
+        out.months['2026-11'],
+        `${oldLine.replace('[task:: 旧名字]', '[task:: 新名字]')}\n${other}\n`,
+    );
+    assert.equal(
+        reconcileFocusTasks(
+            out.months,
+            records,
+            new Map([['t1', '新名字']]),
+        ).changed,
+        false,
+    );
+    assert.equal(months['2026-11'], `${oldLine}\n${other}\n`);
 });
 
 test('lineFromFocus：没有 endTime 时用 duration 补；缺 id / 时长返回 null', () => {

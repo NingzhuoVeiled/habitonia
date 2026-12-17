@@ -45,6 +45,7 @@ import {
     appendLine,
     indexDida,
     lineFromTask,
+    reconcileDidaTitles,
     removeById,
     taskWhen,
 } from './core/dida-log.mjs';
@@ -55,9 +56,16 @@ import {
     indexFocus,
     lineFromFocus,
     patchFocusLists,
+    reconcileFocusTasks,
     removeFocusByKey,
     replaceFocusByKey,
 } from './core/focus-log.mjs';
+import {
+    buildTaskTitleMap,
+    focusTitleObservations,
+    liveTitleObservations,
+    observeTaskTitles,
+} from './core/dida-names.mjs';
 import {
     indexRefine,
     stoneBalance,
@@ -105,7 +113,10 @@ export const DIDA_LAST_KEY = 'lift:dida:last';
 export const DIDA_FOCUS_LAST_KEY = 'lift:dida:focus:last';
 export const DIDA_FOCUS_SINCE_KEY = 'lift:dida:focus:since';
 export const DIDA_FOCUS_LISTS_KEY = 'lift:dida:focus:lists';
+export const DIDA_TITLES_KEY = 'lift:dida:titles';
+export const DIDA_RENAME_KEY = 'lift:dida:rename:last';
 const FOCUS_LISTS_VERSION = '1';
+const DIDA_RENAME_THROTTLE = 24 * 60 * 60 * 1000;
 export const DIDA_THROTTLE = 10 * 60 * 1000;
 export const DIDA_FOCUS_THROTTLE = 10 * 60 * 1000;
 // 标签列表只在打开设置时拉：一分钟内反复进出不重复请求
@@ -449,6 +460,47 @@ export function loadDidaToken() {
     }
 }
 
+let didaTitleCache = null;
+let didaRenameSeen = false;
+let didaRenameInflight = null;
+
+function resetDidaTitleState() {
+    didaTitleCache = null;
+    didaRenameSeen = false;
+}
+
+function loadTitleCache() {
+    if (didaTitleCache) return didaTitleCache;
+    try {
+        const raw = localStorage.getItem(DIDA_TITLES_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        didaTitleCache = parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+        didaTitleCache = {};
+    }
+    return didaTitleCache;
+}
+
+function saveTitleCache() {
+    try {
+        localStorage.setItem(
+            DIDA_TITLES_KEY,
+            JSON.stringify(didaTitleCache ?? {}),
+        );
+    } catch {
+        /* ignore */
+    }
+}
+
+/** 同步时用拿到的任务名更新缓存；发现已有任务改名就标一下，交给全量对账 */
+function observeDidaTitles(observations) {
+    const result = observeTaskTitles(loadTitleCache(), observations);
+    didaTitleCache = result.cache;
+    if (result.renamed) didaRenameSeen = true;
+    // 有改名待对账时先不落盘，避免对账失败后丢掉"标题变了"这个信号
+    if (!didaRenameSeen) saveTitleCache();
+}
+
 export function saveDidaToken(token) {
     const next = String(token ?? '').trim();
     const previous = loadDidaToken();
@@ -463,8 +515,11 @@ export function saveDidaToken(token) {
         state.didaTagsError = '';
         state.didaProjects = [];
         didaProjectsInflight = null;
+        resetDidaTitleState();
         try {
             localStorage.removeItem(DIDA_FOCUS_LISTS_KEY);
+            localStorage.removeItem(DIDA_TITLES_KEY);
+            localStorage.removeItem(DIDA_RENAME_KEY);
         } catch {
             /* ignore */
         }
@@ -472,12 +527,15 @@ export function saveDidaToken(token) {
 }
 
 export function clearDidaToken() {
+    resetDidaTitleState();
     try {
         localStorage.removeItem(DIDA_KEY);
         localStorage.removeItem(DIDA_LAST_KEY);
         localStorage.removeItem(DIDA_FOCUS_LAST_KEY);
         localStorage.removeItem(DIDA_FOCUS_SINCE_KEY);
         localStorage.removeItem(DIDA_FOCUS_LISTS_KEY);
+        localStorage.removeItem(DIDA_TITLES_KEY);
+        localStorage.removeItem(DIDA_RENAME_KEY);
     } catch {
         /* ignore */
     }
@@ -984,6 +1042,9 @@ export async function syncDida({ force = false } = {}) {
                           to: state.today,
                       })
                     : [];
+            if (tasks.length > 0) {
+                observeDidaTitles(liveTitleObservations(tasks));
+            }
 
             // 跨月写入前先把没加载过的月份拉一次，拿到基线
             const months = new Set();
@@ -1132,6 +1193,9 @@ export async function syncDidaFocus({ force = false } = {}) {
                           to: state.today,
                       })
                     : { records: [], unsupportedTypes: [] };
+            if (records.length > 0) {
+                observeDidaTitles(focusTitleObservations(records));
+            }
 
             // 两种类型都 404：账号 / 接口不支持专注；不影响任务同步
             if (unsupportedTypes.length === 2) {
@@ -1305,6 +1369,147 @@ export async function syncDidaFocus({ force = false } = {}) {
     return focusInflight;
 }
 
+export function lastDidaRenameSync() {
+    try {
+        const n = Number(localStorage.getItem(DIDA_RENAME_KEY) || 0);
+        return Number.isFinite(n) ? n : 0;
+    } catch {
+        return 0;
+    }
+}
+
+/**
+ * 任务改名对账：用任务 id 把旧日志里的任务名换成现在的名字。
+ *
+ * 滴答专注记录存的是会话当时的任务名快照，改名后旧行不会自己变；
+ * 所以定期（或发现标题变化时）拉一次完整历史和当前任务名：
+ *  - 已完成任务 + 各清单当前任务提供当前名字（覆盖快照）
+ *  - 完整专注记录提供每条会话关联的 taskId
+ *  - 只改 dida / focus 行的任务名，不动时间 / 清单 / 标签 / 备注
+ */
+export async function reconcileDidaNames({ force = false } = {}) {
+    if (state.mode === 'preview' || !state.repo) return;
+    if (didaRenameInflight) return didaRenameInflight;
+
+    const token = loadDidaToken();
+    if (!token) return;
+
+    const last = lastDidaRenameSync();
+    if (!didaRenameSeen) {
+        if (force) {
+            if (last && Date.now() - last < 5000) return;
+        } else if (Date.now() - last < DIDA_RENAME_THROTTLE) {
+            return;
+        }
+    }
+
+    didaRenameInflight = (async () => {
+        try {
+            await loadDidaLogs();
+            await loadFocusLogs();
+
+            const client = createDidaClient({ token });
+            const didaStart = didaSince() ?? state.today;
+            const completed = await fetchCompletedAll(client, {
+                from: didaStart,
+                to: state.today,
+            });
+
+            const projects = await loadDidaProjects(client);
+            const projectTasks = [];
+            for (const project of Array.isArray(projects) ? projects : []) {
+                if (!project?.id) continue;
+                try {
+                    const data = await client.projectData(project.id);
+                    if (Array.isArray(data?.tasks)) {
+                        projectTasks.push(...data.tasks);
+                    }
+                } catch (e) {
+                    if (e?.status === 401) throw e;
+                    // 单个清单拿不到不影响其他清单
+                }
+            }
+
+            const focusStart = focusSince();
+            let records = [];
+            if (focusStart && focusStart <= state.today) {
+                const res = await fetchFocusAll(client, {
+                    from: focusStart,
+                    to: state.today,
+                });
+                records = res.records;
+            }
+
+            if (loadDidaToken() !== token) return;
+
+            const now = Date.now();
+            const observations = [
+                ...focusTitleObservations(records),
+                ...liveTitleObservations(completed, { now }),
+                ...liveTitleObservations(projectTasks, { now }),
+            ];
+            const observed = observeTaskTitles(
+                loadTitleCache(),
+                observations,
+            );
+            const titleMap = buildTaskTitleMap({
+                cache: loadTitleCache(),
+                completedTasks: completed,
+                projectTasks,
+                records,
+            });
+
+            let changed = false;
+            const didaRes = reconcileDidaTitles(state.dida, titleMap);
+            for (const [month, text] of Object.entries(didaRes.months)) {
+                if (state.dida[month] === text) continue;
+                state.dida[month] = text;
+                state.repo.set(`dida/${month}.md`, text);
+                changed = true;
+            }
+
+            const focusRes = reconcileFocusTasks(
+                state.focus,
+                records,
+                titleMap,
+            );
+            for (const [month, text] of Object.entries(focusRes.months)) {
+                if (state.focus[month] === text) continue;
+                state.focus[month] = text;
+                state.repo.set(`focus/${month}.md`, text);
+                changed = true;
+            }
+
+            didaTitleCache = observed.cache;
+            saveTitleCache();
+            didaRenameSeen = false;
+            try {
+                localStorage.setItem(DIDA_RENAME_KEY, String(Date.now()));
+            } catch {
+                /* ignore */
+            }
+
+            if (changed) {
+                refreshDerived();
+                if (
+                    !state.connectOpen &&
+                    (state.page === 'practice' ||
+                        state.page === 'level' ||
+                        state.page === 'focus-stat')
+                ) {
+                    renderKeepScroll();
+                }
+            }
+        } catch {
+            // 保留 didaRenameSeen / 上次时间，下次同步再试
+        } finally {
+            didaRenameInflight = null;
+        }
+    })();
+
+    return didaRenameInflight;
+}
+
 /** 任务 + 专注一起同步；任一失败不影响另一个 */
 export async function syncDidaAll({ force = false } = {}) {
     await Promise.allSettled([
@@ -1313,6 +1518,7 @@ export async function syncDidaAll({ force = false } = {}) {
         syncDida({ force }),
         syncDidaFocus({ force }),
     ]);
+    await reconcileDidaNames({ force });
 }
 
 /* ───────────── 笔记显示偏好 ───────────── */

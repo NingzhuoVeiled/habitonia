@@ -131,6 +131,28 @@ test('client：listTags 走 GET /tag，带 Bearer', async () => {
     assert.deepEqual(tags.map((t) => t.name), ['work']);
 });
 
+test('client.projectData：GET 清单任务，id 编码、Bearer', async () => {
+    const calls = [];
+    const fetchImpl = async (url, init) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify({ tasks: [{ id: 't1', title: '新名字' }] }), {
+            status: 200,
+        });
+    };
+    const client = createDidaClient({ token: 'tok', fetchImpl });
+    const data = await client.projectData('p/1');
+    assert.equal(
+        calls[0].url,
+        'https://api.dida365.com/open/v1/project/p%2F1/data',
+    );
+    assert.equal(calls[0].init.headers.Authorization, 'Bearer tok');
+    assert.deepEqual(data.tasks, [{ id: 't1', title: '新名字' }]);
+
+    const empty = await client.projectData('');
+    assert.deepEqual(empty, {});
+    assert.equal(calls.length, 1);
+});
+
 test('normalizeTags：value 用 name，label 只显示；去重并按 sortOrder 排', () => {
     const tags = normalizeTags([
         { name: 'study', label: 'Study', sortOrder: 2, color: '#abc' },

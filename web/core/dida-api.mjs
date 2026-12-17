@@ -132,6 +132,13 @@ export function createDidaClient({ token, fetchImpl = fetch, base = BASE } = {})
             return list.filter((p) => p && p.kind !== 'NOTE');
         },
 
+        /** 某个清单下的任务（含当前任务名），改名对账用 */
+        async projectData(projectId) {
+            if (!projectId) return {};
+            const json = await call(`/project/${encodeURIComponent(projectId)}/data`);
+            return json && typeof json === 'object' ? json : {};
+        },
+
         /** 账号里已有的标签；任务里的 tags 用的就是这里的 name */
         async listTags() {
             const json = await call('/tag');

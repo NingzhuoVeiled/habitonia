@@ -130,6 +130,49 @@ export function focusLists(
     ];
 }
 
+/** task 对象上的任务 id；旧测试数据可能只有 title */
+function focusTaskId(t, record, single = false) {
+    if (t && typeof t === 'object') {
+        const id = t.taskId ?? t.id;
+        if (id !== undefined && id !== null && id !== '') return cleanText(id);
+    }
+    if (single && record?.taskId !== undefined && record?.taskId !== null) {
+        return cleanText(record.taskId);
+    }
+    return '';
+}
+
+function mappedTitle(titleByTaskId, id) {
+    if (!id || !titleByTaskId) return '';
+    if (typeof titleByTaskId.get === 'function') {
+        return (
+            titleByTaskId.get(id) ??
+            titleByTaskId.get(String(id)) ??
+            ''
+        );
+    }
+    return titleByTaskId[id] ?? '';
+}
+
+/**
+ * 接口记录 → 去重后的任务名。
+ * 有 taskId 且给了映射时，用映射里的当前任务名（滴答改名后旧记录仍存旧快照名）；
+ * 没有映射时退回记录自带的 title / timerName。行生成和历史改名共用。
+ */
+export function focusTasksOf(record, titleByTaskId = null) {
+    const taskObjects = Array.isArray(record?.tasks) ? record.tasks : [];
+    const single = taskObjects.length === 1;
+    const out = [];
+    for (const t of taskObjects) {
+        const id = focusTaskId(t, record, single);
+        const rawTitle =
+            typeof t === 'string' ? t : t?.title || t?.timerName || '';
+        const title = cleanText(mappedTitle(titleByTaskId, id) || rawTitle);
+        if (title && !out.includes(title)) out.push(title);
+    }
+    return out;
+}
+
 /** 接口记录 → 一行 markdown；缺 id / 类型 / 时间返回 null */
 export function lineFromFocus(
     record,
@@ -149,13 +192,7 @@ export function lineFromFocus(
     if (!when) return null;
 
     const taskObjects = Array.isArray(record.tasks) ? record.tasks : [];
-    const tasks = taskObjects
-        .map((t) =>
-            cleanText(
-                typeof t === 'string' ? t : t?.title || t?.timerName || '',
-            ),
-        )
-        .filter(Boolean);
+    const tasks = focusTasksOf(record);
     const cleanLists = focusLists(record, {
         projectNameById,
         projectByTaskId,
@@ -213,6 +250,39 @@ export function patchFocusLists(raw, lists = []) {
     }
     if (index < 0) {
         const before = without.search(/\[(?:tag|note|date)::/);
+        index = before >= 0 ? before : without.length;
+    }
+
+    const left = without.slice(0, index).replace(/\s+$/, '');
+    const right = without.slice(index).replace(/^\s+/, '');
+    return `${left} ${tokens}${right ? ` ${right}` : ''}`;
+}
+
+/**
+ * 任务名对账专用：只替换/插入 [task::]，其他 token、时间、备注原样保留。
+ * 拿不到任务名时返回原文，避免把旧行改坏。
+ */
+export function patchFocusTasks(raw, tasks = []) {
+    const src = String(raw ?? '');
+    const clean = [
+        ...new Set(
+            (Array.isArray(tasks) ? tasks : [])
+                .map((t) => cleanText(t))
+                .filter(Boolean),
+        ),
+    ];
+    if (!src || clean.length === 0) return src;
+
+    const without = src.replace(/\s*\[task::\s*[^\]]*\]/g, '');
+    const tokens = clean.map((task) => `[task:: ${task}]`).join(' ');
+
+    let index = -1;
+    const minRe = /\[min::\s*[^\]]*\]/g;
+    for (const match of without.matchAll(minRe)) {
+        index = match.index + match[0].length;
+    }
+    if (index < 0) {
+        const before = without.search(/\[(?:list|tag|note|date)::/);
         index = before >= 0 ? before : without.length;
     }
 
@@ -285,6 +355,51 @@ export function replaceFocusByKey(text, key, line) {
     const lines = parsed.lines.slice();
     lines[hit.line] = line;
     return lines.join('\n');
+}
+
+/**
+ * 任务改名对账：用完整专注记录（带 taskId）和当前任务名表，
+ * 把旧行上的 [task::] 换成任务现在叫的名字；其他字段一律不动。
+ */
+export function reconcileFocusTasks(
+    months = {},
+    records = [],
+    titleByTaskId = null,
+) {
+    const out = { ...months };
+    const index = new Map();
+    for (const [month, text] of Object.entries(months)) {
+        for (const e of parseFocus(text).entries) {
+            if (!e.date || !e.checked) continue;
+            if (!index.has(e.key)) {
+                index.set(e.key, { month, key: e.key, raw: e.raw });
+            }
+        }
+    }
+
+    let changed = false;
+    for (const record of Array.isArray(records) ? records : []) {
+        const kind = focusType(record);
+        const key = focusKey(record, kind);
+        if (!key) continue;
+        const hit = index.get(key);
+        if (!hit) continue;
+
+        const tasks = focusTasksOf(record, titleByTaskId);
+        if (tasks.length === 0) continue;
+        const line = patchFocusTasks(hit.raw, tasks);
+        if (line === hit.raw) continue;
+
+        const monthText = out[hit.month];
+        if (typeof monthText !== 'string') continue;
+        const next = replaceFocusByKey(monthText, key, line);
+        if (next === monthText) continue;
+        out[hit.month] = next;
+        hit.raw = line;
+        changed = true;
+    }
+
+    return { months: out, changed };
 }
 
 /** 所有月份 → 按天 / 按 type:id 的索引 */

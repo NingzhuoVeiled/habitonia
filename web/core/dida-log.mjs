@@ -96,6 +96,62 @@ export function removeById(text, id) {
     return lines.join('\n');
 }
 
+/** 按 id 改一行里的任务名；其他字段和字节不动，找不到原样返回 */
+export function updateTaskTitle(text, id, title) {
+    const name = cleanText(title);
+    if (!id || !name) return text;
+    const parsed = parse(text);
+    const hit = parsed.entries.find((e) => tokenValue(e, 'id') === id);
+    if (!hit || hit.name === name) return text;
+    const first = hit.tokens[0];
+    if (!first) return text;
+    const prefix = hit.raw.slice(0, first.start);
+    const marker = prefix.match(/^- \[[ xX]\]\s+/);
+    if (!marker) return text;
+    const next = `${marker[0]}${name} ${hit.raw.slice(first.start)}`;
+    if (next === hit.raw) return text;
+    const lines = parsed.lines.slice();
+    lines[hit.line] = next;
+    return lines.join('\n');
+}
+
+/** 用任务 id → 当前任务名表，批量更新滴答任务日志里的标题 */
+export function reconcileDidaTitles(months = {}, titleByTaskId = null) {
+    if (!titleByTaskId) return { months: { ...months }, changed: false };
+    const titleOf = (id) => {
+        if (typeof titleByTaskId.get === 'function') {
+            return (
+                titleByTaskId.get(id) ??
+                titleByTaskId.get(String(id)) ??
+                ''
+            );
+        }
+        return titleByTaskId[id] ?? '';
+    };
+
+    const out = {};
+    let changed = false;
+    for (const [month, text] of Object.entries(months)) {
+        if (typeof text !== 'string' || !text) {
+            out[month] = text;
+            continue;
+        }
+        let next = text;
+        for (const e of parseDida(text).entries) {
+            if (!e.checked) continue;
+            const title = titleOf(e.id);
+            if (!title) continue;
+            const updated = updateTaskTitle(next, e.id, title);
+            if (updated !== next) {
+                next = updated;
+                changed = true;
+            }
+        }
+        out[month] = next;
+    }
+    return { months: out, changed };
+}
+
 /**
  * 所有月份 → 按天 / 按 id 的索引。
  * 同一天按 time 排序，页面和上限规则都用这个顺序。

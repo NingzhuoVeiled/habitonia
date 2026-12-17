@@ -7,7 +7,9 @@ import {
     indexDida,
     lineFromTask,
     parseDida,
+    reconcileDidaTitles,
     removeById,
+    updateTaskTitle,
 } from '../web/core/dida-log.mjs';
 import { didaDate } from '../web/core/dida-api.mjs';
 import { mergeDida } from '../web/core/merge.mjs';
@@ -80,6 +82,46 @@ test('removeById：只删目标行，其他字节不动', () => {
     const text = `${a}\n${b}\n`;
     assert.equal(removeById(text, 't2'), `${a}\n`);
     assert.equal(removeById(text, 'nope'), text);
+});
+
+test('updateTaskTitle：只换任务名，其他字段原样保留', () => {
+    const line =
+        '- [x] 旧名字 [id:: t1] [tag:: 学习] [project:: 工作] [time:: 14:30] [date:: 2026-11-30]';
+    assert.equal(
+        updateTaskTitle(line, 't1', '新名字'),
+        '- [x] 新名字 [id:: t1] [tag:: 学习] [project:: 工作] [time:: 14:30] [date:: 2026-11-30]',
+    );
+    assert.equal(updateTaskTitle(line, 't1', '旧名字'), line);
+    assert.equal(updateTaskTitle(line, 't1', ''), line);
+    assert.equal(updateTaskTitle(line, 'nope', '新名字'), line);
+});
+
+test('reconcileDidaTitles：按 id 跨月改名，未知 id 原样', () => {
+    const months = {
+        '2026-11': '- [x] 旧名字 [id:: t1] [date:: 2026-11-30]\n',
+        '2026-12': [
+            '- [x] 别动 [id:: t2] [date:: 2026-12-01]',
+            '- [x] 旧名字 [id:: t1] [tag:: 学习] [date:: 2026-12-02]',
+        ].join('\n'),
+    };
+    const out = reconcileDidaTitles(months, new Map([['t1', '新名字']]));
+    assert.equal(out.changed, true);
+    assert.equal(
+        out.months['2026-11'],
+        '- [x] 新名字 [id:: t1] [date:: 2026-11-30]\n',
+    );
+    assert.equal(
+        out.months['2026-12'],
+        '- [x] 别动 [id:: t2] [date:: 2026-12-01]\n- [x] 新名字 [id:: t1] [tag:: 学习] [date:: 2026-12-02]',
+    );
+    assert.equal(
+        months['2026-11'],
+        '- [x] 旧名字 [id:: t1] [date:: 2026-11-30]\n',
+    );
+    assert.equal(
+        reconcileDidaTitles(out.months, new Map([['t1', '新名字']])).changed,
+        false,
+    );
 });
 
 test('indexDida：按天分组、按时间排序、按 id 索引', () => {
