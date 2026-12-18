@@ -8,6 +8,24 @@
 
 export const RELEASES = [
     {
+        version: '1.5.0',
+        date: '2026-12-18',
+        items: [
+            {
+                en: 'New Piano tab: pick a piece, a system (one line of the score) or a measure, and record the BPM you practised today; tap a system or measure to add multiple BPM entries, and remove any entry with undo.',
+                zh: '新增 Piano（钢琴）页：选择曲目、系统（一行谱）或小节，记录今天练到的 BPM；点系统或小节可连续录入多条 BPM，单条可删除并撤销。',
+            },
+            {
+                en: 'The statistics table lists every preset system and measure with its highest BPM, latest BPM, practice days and last practice date, and can be filtered by piece.',
+                zh: '统计表格列出全部预设的系统与小节，显示最高 BPM、最近 BPM、练习天数和最近日期，并可按曲目筛选。',
+            },
+            {
+                en: 'Manage pieces, systems and measures in a dedicated subpage; renaming keeps the BPM history, and all records sync with your repository and backups.',
+                zh: '在曲目管理子页维护曲目、系统和小节；改名不会丢掉历史记录，所有记录随现有数据一起同步和备份。',
+            },
+        ],
+    },
+    {
         version: '1.4.1',
         date: '2026-12-17',
         items: [
