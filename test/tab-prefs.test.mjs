@@ -14,11 +14,18 @@ import {
 
 const on = (list) => list.filter((t) => t.on).map((t) => t.key);
 
-test('defaultTabs：五个 Tab 全部显示，顺序固定', () => {
+test('defaultTabs：六个 Tab 全部显示，顺序固定', () => {
     const tabs = defaultTabs();
     assert.deepEqual(tabs.map((t) => t.key), TAB_KEYS);
     assert.ok(tabs.every((t) => t.on));
-    assert.deepEqual(TAB_KEYS, ['habit', 'workout', 'practice', 'level', 'friends']);
+    assert.deepEqual(TAB_KEYS, [
+        'habit',
+        'workout',
+        'practice',
+        'level',
+        'friends',
+        'piano',
+    ]);
     for (const key of TAB_KEYS) assert.equal(TAB_LABELS[key].length > 0, true);
 });
 
@@ -50,8 +57,15 @@ test('normalizeTabs：丢掉未知和重复 key，缺的补在末尾', () => {
         'habit',
         'workout',
         'practice',
+        'piano',
     ]);
-    assert.deepEqual(on(tabs), ['friends', 'level', 'workout', 'practice']);
+    assert.deepEqual(on(tabs), [
+        'friends',
+        'level',
+        'workout',
+        'practice',
+        'piano',
+    ]);
 });
 
 test('normalizeTabs：on 只认明确的 false，字符串 key 视为显示', () => {
@@ -73,7 +87,13 @@ test('visibleTabs / isTabVisible：按顺序返回可见项', () => {
         { key: 'habit', on: false },
         { key: 'friends', on: true },
     ]);
-    assert.deepEqual(visibleTabs(tabs).map((t) => t.key), ['workout', 'friends', 'practice', 'level']);
+    assert.deepEqual(visibleTabs(tabs).map((t) => t.key), [
+        'workout',
+        'friends',
+        'practice',
+        'level',
+        'piano',
+    ]);
     assert.equal(isTabVisible(tabs, 'habit'), false);
     assert.equal(isTabVisible(tabs, 'workout'), true);
     assert.equal(isTabVisible(tabs, 'nope'), false);
@@ -87,6 +107,7 @@ test('moveTab：左右交换，越界和未知 key 不变', () => {
         'workout',
         'level',
         'friends',
+        'piano',
     ]);
     assert.deepEqual(moveTab(base, 'habit', 1).map((t) => t.key), [
         'workout',
@@ -94,9 +115,18 @@ test('moveTab：左右交换，越界和未知 key 不变', () => {
         'practice',
         'level',
         'friends',
+        'piano',
     ]);
     assert.deepEqual(moveTab(base, 'habit', -1), base);
-    assert.deepEqual(moveTab(base, 'friends', 1), base);
+    assert.deepEqual(moveTab(base, 'friends', 1).map((t) => t.key), [
+        'habit',
+        'workout',
+        'practice',
+        'level',
+        'piano',
+        'friends',
+    ]);
+    assert.deepEqual(moveTab(base, 'piano', 1), base);
     assert.deepEqual(moveTab(base, 'nope', 1), base);
     assert.deepEqual(moveTab(base, 'habit', Number.NaN), base);
 });
@@ -105,7 +135,7 @@ test('setTabVisible：关闭后保留原位置，重新打开回到原位', () =
     const base = normalizeTabs();
     const hidden = setTabVisible(base, 'practice', false);
     assert.deepEqual(hidden.map((t) => t.key), TAB_KEYS);
-    assert.deepEqual(on(hidden), ['habit', 'workout', 'level', 'friends']);
+    assert.deepEqual(on(hidden), ['habit', 'workout', 'level', 'friends', 'piano']);
 
     const shown = setTabVisible(hidden, 'practice', true);
     assert.deepEqual(on(shown), TAB_KEYS);
@@ -113,7 +143,7 @@ test('setTabVisible：关闭后保留原位置，重新打开回到原位', () =
 
 test('setTabVisible：最后一个可见 Tab 关不掉', () => {
     let tabs = normalizeTabs();
-    for (const key of ['habit', 'practice', 'level', 'friends']) {
+    for (const key of ['habit', 'practice', 'level', 'friends', 'piano']) {
         tabs = setTabVisible(tabs, key, false);
     }
     assert.deepEqual(on(tabs), ['workout']);

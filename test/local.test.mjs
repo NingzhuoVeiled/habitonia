@@ -89,6 +89,8 @@ test('loadLocal：没有 habits.json 时种一份，有数据时原样读回', a
         'dida/2026-12.md': '- [x] task [date:: 2026-12-01]',
         'focus/2026-12.md': '- [x] Focus 25m [id:: f1] [type:: pomodoro] [min:: 25] [date:: 2026-12-01]',
         'refine/2026-12.md': '- [x] Refine [id:: r1] [amount:: 1] [xp:: 5] [date:: 2026-12-01]',
+        'piano.json': JSON.stringify({ version: 1, pieces: [{ id: 'p1', name: '曲名', systems: [] }] }),
+        'piano/2026-12.md': '- [x] BPM 72 [id:: r1] [date:: 2026-12-18] [bpm:: 72] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1]',
         'notes.md': '# hi',
     });
     const data = await loadLocal(repo, '2026-12-01');
@@ -98,6 +100,8 @@ test('loadLocal：没有 habits.json 时种一份，有数据时原样读回', a
     assert.ok(data.dida['2026-12']);
     assert.match(data.focus['2026-12'], /\[id:: f1\]/);
     assert.match(data.refine['2026-12'], /\[id:: r1\]/);
+    assert.equal(data.pianoCfg.pieces[0].name, '曲名');
+    assert.match(data.piano['2026-12'], /\[id:: r1\]/);
     assert.equal(data.note, '# hi');
 });
 

@@ -22,6 +22,7 @@ const SHELL = [
     './focusstats.css',
     './friends.css',
     './achievements.css',
+    './piano.css',
     './app.mjs',
     './dev-data.mjs',
     './transport.mjs',

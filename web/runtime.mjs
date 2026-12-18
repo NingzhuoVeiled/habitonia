@@ -75,6 +75,8 @@ import {
     caveProgress,
     indexCave,
 } from './core/cave.mjs';
+import { emptyPianoConfig } from './core/piano-config.mjs';
+import { indexPiano } from './core/piano-log.mjs';
 import { computeAchievements } from './core/achievements.mjs';
 
 const EN_WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -196,6 +198,8 @@ export function readHash() {
     if (h === '#note') return { page: 'note', name: '' };
     if (h === '#practice') return { page: 'practice', name: '' };
     if (h === '#focus') return { page: 'focus-stat', name: '' };
+    if (h === '#piano') return { page: 'piano', name: '' };
+    if (h === '#piano-pieces') return { page: 'piano-pieces', name: '' };
     if (h === '#level') return { page: 'level', name: '' };
     if (h === '#friends') return { page: 'friends', name: '' };
     if (h === '#addfriend') return { page: 'addfriend', name: '' };
@@ -223,6 +227,8 @@ export const state = {
     focus: {}, // focus 月文件（滴答专注记录）
     refine: {}, // refine 月文件（灵石炼化记录）
     cave: {}, // cave 月文件（洞府记录）
+    piano: {}, // piano 月文件（BPM 练习记录）
+    pianoCfg: emptyPianoConfig(), // piano.json 曲目结构
     note: '',
     prefs: {
         size: 15.5,
@@ -254,6 +260,12 @@ export const state = {
     caves: { entries: [], cost: 0 },
     caveActive: null,
     caveSpent: 0,
+    pianoByDate: new Map(),
+    pianoById: new Map(),
+    pianoEntries: [],
+    pianoOpen: null, // 展开的曲目 id 列表；null = 还没按今日记录初始化
+    pianoTarget: null, // 当前录 BPM 的目标 { pieceId, systemId, measureId }
+    pianoFilter: 'all', // 统计表曲目筛选：all 或 pieceId
     achievements: {
         nodes: [],
         families: [],
@@ -764,6 +776,10 @@ export function refreshDerived() {
     const refine = indexRefine(state.refine);
     state.refineByDate = refine.byDate;
     state.refineById = refine.byId;
+    const piano = indexPiano(state.piano);
+    state.pianoByDate = piano.byDate;
+    state.pianoById = piano.byId;
+    state.pianoEntries = piano.all;
     state.refined = {
         stone: refine.stone,
         xp: refine.xp,
@@ -1912,6 +1928,7 @@ export function renderHeader() {
         state.page === 'stats' ||
         state.page === 'habit-stat' ||
         state.page === 'focus-stat' ||
+        state.page === 'piano-pieces' ||
         state.page === 'addfriend'
             ? null
             : state.page;
@@ -1950,15 +1967,19 @@ export function renderHeader() {
                   ? tr('Practice')
                   : state.page === 'focus-stat'
                     ? tr('Focus Statistics')
-                    : state.page === 'level'
-                      ? tr('Profile')
-                      : state.page === 'friends'
-                      ? tr('Friends')
-                      : state.page === 'addfriend'
-                        ? tr('Add friend')
-                        : state.page === 'stats'
-                          ? tr('Stats')
-                          : tr('Note');
+                    : state.page === 'piano'
+                      ? tr('Piano')
+                      : state.page === 'piano-pieces'
+                        ? tr('Manage pieces')
+                        : state.page === 'level'
+                          ? tr('Profile')
+                          : state.page === 'friends'
+                          ? tr('Friends')
+                          : state.page === 'addfriend'
+                            ? tr('Add friend')
+                            : state.page === 'stats'
+                              ? tr('Stats')
+                              : tr('Note');
     $('pageTitle').textContent = title;
     document.title = title;
 }
@@ -2018,6 +2039,7 @@ export function applyShell() {
         (state.page === 'habit-stat' ||
             state.page === 'workout-stat' ||
             state.page === 'focus-stat' ||
+            state.page === 'piano-pieces' ||
             state.page === 'note' ||
             state.page === 'addfriend') &&
         !state.connectOpen;
@@ -2055,6 +2077,7 @@ export function setPage(page) {
         state.levelSection = '';
         state.levelPickerOpen = false;
     }
+    if (page !== 'piano') state.pianoTarget = null;
     state.friendCode = '';
     state.connectOpen = false;
     state.noteEditing = false;
@@ -2075,7 +2098,11 @@ export function setPage(page) {
                         ? '#stats'
                         : page === 'focus-stat'
                           ? '#focus'
-                          : '';
+                          : page === 'piano'
+                            ? '#piano'
+                            : page === 'piano-pieces'
+                              ? '#piano-pieces'
+                              : '';
     render();
     if (page === 'practice' || page === 'focus-stat') syncDidaAll();
 }

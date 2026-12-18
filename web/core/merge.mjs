@@ -12,6 +12,7 @@ import { parseDida } from './dida-log.mjs';
 import { parseFocus } from './focus-log.mjs';
 import { parseCave } from './cave.mjs';
 import { parseRefine } from './stone.mjs';
+import { parsePiano } from './piano-log.mjs';
 
 const K = (date, name) => `${date}\u0000${name}`;
 const DK = (e) => (e.id ? `id\u0000${e.id}` : K(e.date, e.name));
@@ -21,6 +22,7 @@ const FK = (e) =>
         : K(e.date, e.name);
 const RK = (e) => (e.id ? `refine\u0000${e.id}` : K(e.date, e.name));
 const CK = (e) => (e.id ? `cave\u0000${e.id}` : K(e.date, e.name));
+const PK = (e) => (e.id ? `piano\u0000${e.id}` : K(e.date, e.name));
 
 function index(text) {
     const parsed = parse(text);
@@ -142,4 +144,8 @@ export function mergeRefine(base, remote, local) {
 
 export function mergeCave(base, remote, local) {
     return mergeKeyed(base, remote, local, parseCave, CK);
+}
+
+export function mergePiano(base, remote, local) {
+    return mergeKeyed(base, remote, local, parsePiano, PK);
 }

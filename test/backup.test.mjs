@@ -13,6 +13,7 @@ import { defaultTabs, normalizeTabs } from '../web/core/tab-prefs.mjs';
 
 const FILES = {
     'habits.json': '{"version":2,"habits":[]}',
+    'piano.json': '{"version":1,"pieces":[]}',
     'notes.md': '# note',
     'habit/2026-11.md': '- [x] study [date:: 2026-11-30]',
     'habit/2026-12.md': '',
@@ -21,6 +22,7 @@ const FILES = {
     'focus/2026-12.md': '- [x] Focus 25m [id:: f1] [type:: pomodoro] [min:: 25] [date:: 2026-12-01]',
     'refine/2026-12.md': '- [x] Refine [id:: r1] [amount:: 1] [xp:: 5] [date:: 2026-12-01]',
     'cave/2026-12.md': '- [x] Cave [id:: c1] [level:: 金丹] [depth:: shallow] [cost:: 4] [xp:: 40] [type:: focus] [start:: 2026-12-01] [end:: 2026-12-05] [date:: 2026-12-01]',
+    'piano/2026-12.md': '- [x] BPM 72 [id:: r1] [date:: 2026-12-18] [bpm:: 72] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1]',
 };
 
 test('allowedBackupPath：只认数据文件，token / 配置 / 路径穿越都不行', () => {
@@ -42,6 +44,8 @@ test('allowedBackupPath：只认数据文件，token / 配置 / 路径穿越都�
         'refine/2026-12.md.bak',
         'cave/2026-13.md',
         'cave/2026-12.md.bak',
+        'piano/2026-13.md',
+        'piano/2026-12.md.bak',
     ]) {
         assert.equal(allowedBackupPath(p), false, p);
     }

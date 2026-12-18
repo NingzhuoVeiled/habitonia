@@ -6,6 +6,7 @@
  */
 
 import { allowedBackupPath } from './core/backup.mjs';
+import { parsePianoConfig } from './core/piano-config.mjs';
 
 export const MODE_KEY = 'lift:mode';
 export const MODE_LOCAL = 'local';
@@ -63,12 +64,14 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
 
     const paths = [
         'notes.md',
+        'piano.json',
         ...repo.mirrorPaths('habit'),
         ...repo.mirrorPaths('workout'),
         ...repo.mirrorPaths('dida'),
         ...repo.mirrorPaths('focus'),
         ...repo.mirrorPaths('refine'),
         ...repo.mirrorPaths('cave'),
+        ...repo.mirrorPaths('piano'),
     ];
     const { texts } = await repo.load(paths);
 
@@ -78,6 +81,7 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
     const focus = {};
     const refine = {};
     const cave = {};
+    const piano = {};
     for (const [path, value] of Object.entries(texts)) {
         if (path.startsWith('habit/')) {
             months[path.slice('habit/'.length, -3)] = value;
@@ -91,6 +95,8 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
             refine[path.slice('refine/'.length, -3)] = value;
         } else if (path.startsWith('cave/')) {
             cave[path.slice('cave/'.length, -3)] = value;
+        } else if (path.startsWith('piano/')) {
+            piano[path.slice('piano/'.length, -3)] = value;
         }
     }
 
@@ -102,6 +108,8 @@ export async function loadLocal(repo, today = new Date().toISOString().slice(0, 
         focus,
         refine,
         cave,
+        piano,
+        pianoCfg: parsePianoConfig(texts['piano.json'] ?? ''),
         note: texts['notes.md'] ?? '',
     };
 }

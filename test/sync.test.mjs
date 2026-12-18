@@ -147,6 +147,35 @@ test('refine 文件：提交信息走 refine: 日期', async () => {
     assert.match(t.store.get(path).text, /\[id:: r2\]/);
 });
 
+test('piano 文件：提交信息走 piano: 日期', async () => {
+    const path = 'piano/2026-12.md';
+    const line =
+        '- [x] BPM 72 [id:: r1] [date:: 2026-12-18] [bpm:: 72] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1]\n';
+    const t = fakeTransport({ [path]: line });
+    const commits = [];
+    const write = t.write.bind(t);
+    t.write = async (p, text, sha, commit) => {
+        commits.push(commit);
+        return write(p, text, sha);
+    };
+
+    const repo = createRepo({
+        transport: t,
+        storage: memStore(),
+        now: () => '2026-12-18',
+    });
+    await repo.load([path]);
+    repo.set(
+        path,
+        line +
+            '- [x] BPM 80 [id:: r2] [date:: 2026-12-18] [bpm:: 80] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1]\n',
+    );
+    await repo.flushNow();
+
+    assert.equal(commits.at(-1), 'piano: 2026-12-18');
+    assert.match(t.store.get(path).text, /\[id:: r2\]/);
+});
+
 /* ───────────── 同步 ───────────── */
 
 test('首次拉取：采纳远端内容并记下基线', async () => {

@@ -50,6 +50,7 @@ import {
     saveMode,
 } from './local.mjs';
 import { backupFileName, buildBackup, parseBackup } from './core/backup.mjs';
+import { emptyPianoConfig, parsePianoConfig } from './core/piano-config.mjs';
 import {
     focusYears,
     rangeFor,
@@ -121,6 +122,22 @@ import {
 } from './pages/settings.mjs';
 import { renderPractice } from './pages/practice.mjs';
 import { renderFocusStat } from './pages/focus-stat.mjs';
+import {
+    renderPiano,
+    renderPianoPieces,
+    togglePianoPiece,
+    pickPianoTarget,
+    savePianoInput,
+    cancelPianoInput,
+    deletePianoRecord,
+    openPianoPieceSheet,
+    openPianoSystemSheet,
+    openPianoMeasureSheet,
+    removePianoPiece,
+    removePianoSystem,
+    removePianoMeasure,
+    setPianoFilter,
+} from './pages/piano.mjs';
 import { renderLevel } from './pages/level.mjs';
 import { renderAddFriend, renderFriends } from './pages/friends.mjs';
 import { checkApkUpdate, maybeShowReleaseNotes } from './pages/releases.mjs';
@@ -154,6 +171,10 @@ async function loadPreview() {
     state.focus = dev.focus ?? {};
     state.refine = dev.refine ?? {};
     state.cave = dev.cave ?? {};
+    state.piano = dev.piano ?? {};
+    state.pianoCfg = dev.pianoCfg
+        ? parsePianoConfig(JSON.stringify(dev.pianoCfg))
+        : emptyPianoConfig();
     state.note = dev.note;
     refreshDerived();
 }
@@ -174,6 +195,8 @@ async function loadLocalMode() {
     state.focus = data.focus;
     state.refine = data.refine ?? {};
     state.cave = data.cave ?? {};
+    state.piano = data.piano ?? {};
+    state.pianoCfg = data.pianoCfg ?? emptyPianoConfig();
     if (!state.noteEditing) state.note = data.note;
     refreshDerived();
     state.rows = seedRows();
@@ -401,16 +424,21 @@ function loadLiveMirror(cfg) {
     const focusPaths = repo.mirrorPaths('focus');
     const refinePaths = repo.mirrorPaths('refine');
     const cavePaths = repo.mirrorPaths('cave');
+    const pianoPaths = repo.mirrorPaths('piano');
     const habitCurrent = `habit/${month}.md`;
     const workoutCurrent = `workout/${month}.md`;
+    const pianoCurrent = `piano/${month}.md`;
 
     // 当月文件必须有基线：否则首屏后立刻打卡会写不进去
     if (
         !habitPaths.includes(habitCurrent) ||
         !workoutPaths.includes(workoutCurrent) ||
+        !pianoPaths.includes(pianoCurrent) ||
         !repo.hasBase(habitCurrent) ||
         !repo.hasBase(workoutCurrent) ||
+        !repo.hasBase(pianoCurrent) ||
         !repo.hasBase('habits.json') ||
+        !repo.hasBase('piano.json') ||
         !repo.hasBase('notes.md')
     ) {
         return false;
@@ -450,6 +478,12 @@ function loadLiveMirror(cfg) {
         const t = repo.getText(p);
         if (t) state.cave[p.slice('cave/'.length, -3)] = t;
     }
+    state.pianoCfg = parsePianoConfig(repo.getText('piano.json'));
+    state.piano = {};
+    for (const p of pianoPaths) {
+        const t = repo.getText(p);
+        if (t) state.piano[p.slice('piano/'.length, -3)] = t;
+    }
     if (!state.noteEditing) state.note = repo.getText('notes.md');
     refreshDerived();
     return true;
@@ -461,6 +495,8 @@ async function loadLive(cfg, existing = null) {
     if (!existing) {
         state.dida = {};
         state.focus = {};
+        state.piano = {};
+        state.pianoCfg = emptyPianoConfig();
     }
     const month = state.today.slice(0, 7);
 
@@ -473,11 +509,12 @@ async function loadLive(cfg, existing = null) {
             return fallback;
         }
     };
-    let [habitPaths, workoutPaths, refinePaths, cavePaths] = await Promise.all([
+    let [habitPaths, workoutPaths, refinePaths, cavePaths, pianoPaths] = await Promise.all([
         listOr('habit', []),
         listOr('workout', [`workout/${month}.md`]),
         listOr('refine', []),
         listOr('cave', []),
+        listOr('piano', []),
     ]);
     if (habitPaths.length === 0) {
         habitPaths = lastMonths(month, 6).map((m) => `habit/${m}.md`);
@@ -492,14 +529,17 @@ async function loadLive(cfg, existing = null) {
     if (!workoutPaths.includes(`workout/${month}.md`)) workoutPaths.push(`workout/${month}.md`);
     if (!refinePaths.includes(`refine/${month}.md`)) refinePaths.push(`refine/${month}.md`);
     if (!cavePaths.includes(`cave/${month}.md`)) cavePaths.push(`cave/${month}.md`);
+    if (!pianoPaths.includes(`piano/${month}.md`)) pianoPaths.push(`piano/${month}.md`);
 
     const paths = [
         'habits.json',
+        'piano.json',
         'notes.md',
         ...habitPaths,
         ...workoutPaths,
         ...refinePaths,
         ...cavePaths,
+        ...pianoPaths,
     ];
     const { texts, error } = await repo.load(paths);
 
@@ -543,6 +583,12 @@ async function loadLive(cfg, existing = null) {
     for (const p of cavePaths) {
         const t = localFirst(repo, p, texts);
         if (t) state.cave[p.slice('cave/'.length, -3)] = t;
+    }
+    state.pianoCfg = parsePianoConfig(localFirst(repo, 'piano.json', texts));
+    state.piano = {};
+    for (const p of pianoPaths) {
+        const t = localFirst(repo, p, texts);
+        if (t) state.piano[p.slice('piano/'.length, -3)] = t;
     }
     if (!state.noteEditing) {
         state.note = localFirst(repo, 'notes.md', texts);
@@ -1258,6 +1304,128 @@ function bind() {
             return;
         }
 
+        if (state.page === 'piano') {
+            if (
+                ev.target.closest('#openPianoPieces') ||
+                ev.target.closest('[data-piano-manage]')
+            ) {
+                setPage('piano-pieces');
+                return;
+            }
+            const del = ev.target.closest('[data-piano-del]');
+            if (del) {
+                const undo = deletePianoRecord(del.dataset.pianoDel);
+                if (undo) showUndo(tr('BPM record removed'), undo);
+                return;
+            }
+            const toggle = ev.target.closest('[data-piano-toggle]');
+            if (toggle) {
+                togglePianoPiece(toggle.dataset.pianoToggle);
+                return;
+            }
+            const pick = ev.target.closest('[data-piano-pick]');
+            if (pick) {
+                pickPianoTarget(
+                    pick.dataset.pianoPiece,
+                    pick.dataset.pianoSystem,
+                    pick.dataset.pianoMeasure || '',
+                );
+                return;
+            }
+            if (ev.target.closest('[data-piano-save]')) {
+                savePianoInput();
+                return;
+            }
+            if (ev.target.closest('[data-piano-cancel]')) {
+                cancelPianoInput();
+                return;
+            }
+            return;
+        }
+
+        if (state.page === 'piano-pieces') {
+            if (ev.target.closest('#backPianoPieces')) {
+                setPage('piano');
+                return;
+            }
+            if (ev.target.closest('#addPianoPiece')) {
+                openPianoPieceSheet();
+                return;
+            }
+            const pieceRename = ev.target.closest('[data-piano-piece-rename]');
+            if (pieceRename) {
+                openPianoPieceSheet(pieceRename.dataset.pianoPieceRename);
+                return;
+            }
+            const pieceDel = ev.target.closest('[data-piano-piece-del]');
+            if (pieceDel) {
+                if (
+                    !confirm(
+                        tr(
+                            'Remove this piece? Its BPM records stay in the markdown files but are hidden from stats.',
+                        ),
+                    )
+                ) {
+                    return;
+                }
+                const undo = removePianoPiece(pieceDel.dataset.pianoPieceDel);
+                if (undo) showUndo(tr('Piece removed'), undo);
+                return;
+            }
+            const sysAdd = ev.target.closest('[data-piano-sys-add]');
+            if (sysAdd) {
+                openPianoSystemSheet({ pieceId: sysAdd.dataset.pianoSysAdd });
+                return;
+            }
+            const sysRename = ev.target.closest('[data-piano-sys-rename]');
+            if (sysRename) {
+                openPianoSystemSheet({
+                    systemId: sysRename.dataset.pianoSysRename,
+                });
+                return;
+            }
+            const sysDel = ev.target.closest('[data-piano-sys-del]');
+            if (sysDel) {
+                if (
+                    !confirm(
+                        tr(
+                            'Remove this system? Its BPM records stay in the markdown files but are hidden from stats.',
+                        ),
+                    )
+                ) {
+                    return;
+                }
+                const undo = removePianoSystem(sysDel.dataset.pianoSysDel);
+                if (undo) showUndo(tr('System removed'), undo);
+                return;
+            }
+            const measureAdd = ev.target.closest('[data-piano-measure-add]');
+            if (measureAdd) {
+                openPianoMeasureSheet({
+                    systemId: measureAdd.dataset.pianoMeasureAdd,
+                });
+                return;
+            }
+            const measureRename = ev.target.closest(
+                '[data-piano-measure-rename]',
+            );
+            if (measureRename) {
+                openPianoMeasureSheet({
+                    measureId: measureRename.dataset.pianoMeasureRename,
+                });
+                return;
+            }
+            const measureDel = ev.target.closest('[data-piano-measure-del]');
+            if (measureDel) {
+                const undo = removePianoMeasure(
+                    measureDel.dataset.pianoMeasureDel,
+                );
+                if (undo) showUndo(tr('Measure removed'), undo);
+                return;
+            }
+            return;
+        }
+
         if (state.page === 'note') {
             if (ev.target.closest('#backNote')) {
                 // 编辑中直接返回也要落盘，别把刚敲的字丢了
@@ -1491,6 +1659,10 @@ function bind() {
     );
 
     $('view').addEventListener('change', async (ev) => {
+        if (ev.target.id === 'pianoFilter') {
+            setPianoFilter(ev.target.value);
+            return;
+        }
         if (state.page === 'focus-stat') {
             if (ev.target.id === 'fstatsDim') {
                 state.fstatsDim = ev.target.value || 'task';
@@ -1550,6 +1722,26 @@ function bind() {
     });
 
     $('view').addEventListener('keydown', (ev) => {
+        if (ev.target.matches('#pianoBpm')) {
+            if (ev.key === 'Enter') {
+                ev.preventDefault();
+                savePianoInput();
+            } else if (ev.key === 'Escape') {
+                ev.preventDefault();
+                cancelPianoInput();
+            }
+            return;
+        }
+        const pickRow = ev.target.closest?.('[data-piano-pick]');
+        if (pickRow && (ev.key === 'Enter' || ev.key === ' ')) {
+            ev.preventDefault();
+            pickPianoTarget(
+                pickRow.dataset.pianoPiece,
+                pickRow.dataset.pianoSystem,
+                pickRow.dataset.pianoMeasure || '',
+            );
+            return;
+        }
         if (ev.target.matches('#weightInput') && ev.key === 'Enter') {
             ev.preventDefault();
             recordWeight(ev.target.value);
@@ -1636,6 +1828,10 @@ function bind() {
                 setPage('practice');
                 return;
             }
+            if (state.page === 'piano-pieces') {
+                setPage('piano');
+                return;
+            }
             if (state.page === 'stats') {
                 backToHabits();
                 return;
@@ -1673,6 +1869,7 @@ function bind() {
         const leavingNote = state.page === 'note' && state.noteEditing;
         const wasLevel = state.page === 'level';
         state.page = nextPage;
+        state.pianoTarget = null;
         if (nextPage === 'level' && !wasLevel) {
             state.levelSection = '';
             state.levelPickerOpen = false;
@@ -1739,6 +1936,8 @@ registerPage('workout-stat', renderWorkoutStat);
 registerPage('stats', renderStats);
 registerPage('practice', renderPractice);
 registerPage('focus-stat', renderFocusStat);
+registerPage('piano', renderPiano);
+registerPage('piano-pieces', renderPianoPieces);
 registerPage('level', renderLevel);
 registerPage('friends', renderFriends);
 registerPage('addfriend', renderAddFriend);

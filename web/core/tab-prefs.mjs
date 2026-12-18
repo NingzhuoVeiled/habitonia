@@ -5,7 +5,14 @@
  * 新版本新增的 Tab 会自动补在末尾并默认显示，旧数据不会丢。
  */
 
-export const TAB_KEYS = ['habit', 'workout', 'practice', 'level', 'friends'];
+export const TAB_KEYS = [
+    'habit',
+    'workout',
+    'practice',
+    'level',
+    'friends',
+    'piano',
+];
 
 /** 英文原文；设置页和底部栏都用 tr() 取当前语言 */
 export const TAB_LABELS = {
@@ -14,6 +21,7 @@ export const TAB_LABELS = {
     practice: 'Practice',
     level: 'Profile',
     friends: 'Friends',
+    piano: 'Piano',
 };
 
 export function defaultTabs() {

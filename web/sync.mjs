@@ -15,6 +15,7 @@ import {
     mergeDida,
     mergeFocus,
     mergeLogs,
+    mergePiano,
     mergePlain,
     mergeRefine,
 } from './core/merge.mjs';
@@ -29,13 +30,15 @@ const isLog = (p) =>
     p.startsWith('dida/') ||
     p.startsWith('focus/') ||
     p.startsWith('refine/') ||
-    p.startsWith('cave/');
+    p.startsWith('cave/') ||
+    p.startsWith('piano/');
 
 function mergeFor(path, base, remote, local) {
     if (path.startsWith('dida/')) return mergeDida(base, remote, local);
     if (path.startsWith('focus/')) return mergeFocus(base, remote, local);
     if (path.startsWith('refine/')) return mergeRefine(base, remote, local);
     if (path.startsWith('cave/')) return mergeCave(base, remote, local);
+    if (path.startsWith('piano/')) return mergePiano(base, remote, local);
     return isLog(path)
         ? mergeLogs(base, remote, local)
         : mergePlain(base, remote, local);
@@ -47,6 +50,8 @@ function commitMessage(path, date) {
     if (path.startsWith('dida/')) return `dida: ${date}`;
     if (path.startsWith('focus/')) return `focus: ${date}`;
     if (path.startsWith('refine/')) return `refine: ${date}`;
+    if (path.startsWith('cave/')) return `cave: ${date}`;
+    if (path.startsWith('piano/')) return `piano: ${date}`;
     return 'note: update';
 }
 
