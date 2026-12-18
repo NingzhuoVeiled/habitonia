@@ -199,7 +199,7 @@ export function readHash() {
     if (h === '#practice') return { page: 'practice', name: '' };
     if (h === '#focus') return { page: 'focus-stat', name: '' };
     if (h === '#piano') return { page: 'piano', name: '' };
-    if (h === '#piano-pieces') return { page: 'piano-pieces', name: '' };
+    if (h === '#piano-pieces') return { page: 'piano', name: '' };
     if (h === '#level') return { page: 'level', name: '' };
     if (h === '#friends') return { page: 'friends', name: '' };
     if (h === '#addfriend') return { page: 'addfriend', name: '' };
@@ -263,9 +263,10 @@ export const state = {
     pianoByDate: new Map(),
     pianoById: new Map(),
     pianoEntries: [],
-    pianoOpen: null, // 展开的曲目 id 列表；null = 还没按今日记录初始化
+    pianoPieceId: '', // 当前选中的曲目 id
+    pianoView: 'record', // record | stats
+    pianoEditing: false, // 页内编辑谱面
     pianoTarget: null, // 当前录 BPM 的目标 { pieceId, systemId, measureId }
-    pianoFilter: 'all', // 统计表曲目筛选：all 或 pieceId
     achievements: {
         nodes: [],
         families: [],
@@ -1928,7 +1929,6 @@ export function renderHeader() {
         state.page === 'stats' ||
         state.page === 'habit-stat' ||
         state.page === 'focus-stat' ||
-        state.page === 'piano-pieces' ||
         state.page === 'addfriend'
             ? null
             : state.page;
@@ -1969,17 +1969,15 @@ export function renderHeader() {
                     ? tr('Focus Statistics')
                     : state.page === 'piano'
                       ? tr('Piano')
-                      : state.page === 'piano-pieces'
-                        ? tr('Manage pieces')
-                        : state.page === 'level'
-                          ? tr('Profile')
-                          : state.page === 'friends'
-                          ? tr('Friends')
-                          : state.page === 'addfriend'
-                            ? tr('Add friend')
-                            : state.page === 'stats'
-                              ? tr('Stats')
-                              : tr('Note');
+                      : state.page === 'level'
+                        ? tr('Profile')
+                        : state.page === 'friends'
+                        ? tr('Friends')
+                        : state.page === 'addfriend'
+                          ? tr('Add friend')
+                          : state.page === 'stats'
+                            ? tr('Stats')
+                            : tr('Note');
     $('pageTitle').textContent = title;
     document.title = title;
 }
@@ -2039,7 +2037,6 @@ export function applyShell() {
         (state.page === 'habit-stat' ||
             state.page === 'workout-stat' ||
             state.page === 'focus-stat' ||
-            state.page === 'piano-pieces' ||
             state.page === 'note' ||
             state.page === 'addfriend') &&
         !state.connectOpen;
@@ -2077,7 +2074,10 @@ export function setPage(page) {
         state.levelSection = '';
         state.levelPickerOpen = false;
     }
-    if (page !== 'piano') state.pianoTarget = null;
+    if (page !== 'piano') {
+        state.pianoTarget = null;
+        state.pianoEditing = false;
+    }
     state.friendCode = '';
     state.connectOpen = false;
     state.noteEditing = false;
@@ -2100,9 +2100,7 @@ export function setPage(page) {
                           ? '#focus'
                           : page === 'piano'
                             ? '#piano'
-                            : page === 'piano-pieces'
-                              ? '#piano-pieces'
-                              : '';
+                            : '';
     render();
     if (page === 'practice' || page === 'focus-stat') syncDidaAll();
 }

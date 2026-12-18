@@ -168,6 +168,38 @@ export function addSystem(cfg, pieceId, name, { id } = {}) {
     return base;
 }
 
+export function duplicateSystem(cfg, systemId, { id, name } = {}) {
+    const base = cloneConfig(cfg);
+    for (const piece of base.pieces) {
+        const index = piece.systems.findIndex((s) => s.id === systemId);
+        if (index < 0) continue;
+        const source = piece.systems[index];
+        const used = new Set();
+        for (const p of base.pieces) {
+            for (const s of p.systems) {
+                used.add(s.id);
+                for (const m of s.measures) used.add(m.id);
+            }
+        }
+        let copyId = id && !used.has(id) ? id : newId('s');
+        while (used.has(copyId)) copyId = newId('s');
+        used.add(copyId);
+        const measures = source.measures.map((measure) => {
+            let copyMeasureId = newId('m');
+            while (used.has(copyMeasureId)) copyMeasureId = newId('m');
+            used.add(copyMeasureId);
+            return { id: copyMeasureId, label: measure.label };
+        });
+        piece.systems.splice(index + 1, 0, {
+            id: copyId,
+            name: text(name) || source.name,
+            measures,
+        });
+        return base;
+    }
+    return null;
+}
+
 export function renameSystem(cfg, systemId, name) {
     const label = text(name);
     if (!label) return null;

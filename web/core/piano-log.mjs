@@ -26,22 +26,24 @@ export function normalizeBpm(value) {
     return n;
 }
 
-/** 一条 BPM 记录 → markdown 行；缺关键字段返回 null */
+/** 一条 BPM / 错误记录 → markdown 行；缺关键字段返回 null */
 export function lineFromPianoEntry(entry) {
-    const bpm = normalizeBpm(entry?.bpm);
+    const kind = entry?.kind === 'error' ? 'error' : 'bpm';
     const id = cleanText(entry?.id);
     const date = padDate(entry?.date);
     const pieceId = cleanText(entry?.pieceId);
     const systemId = cleanText(entry?.systemId);
     const measureId = cleanText(entry?.measureId);
+    const bpm = kind === 'bpm' ? normalizeBpm(entry?.bpm) : null;
 
-    if (!id || !date || !bpm || !pieceId || !systemId) return null;
+    if (!id || !date || !pieceId || !systemId) return null;
+    if (kind === 'bpm' && !bpm) return null;
 
     const parts = [
-        `- [x] BPM ${bpm}`,
+        kind === 'error' ? '- [x] Error' : `- [x] BPM ${bpm}`,
         `[id:: ${id}]`,
         `[date:: ${date}]`,
-        `[bpm:: ${bpm}]`,
+        kind === 'error' ? '[err:: 1]' : `[bpm:: ${bpm}]`,
         `[pid:: ${pieceId}]`,
         `[piece:: ${cleanText(entry?.pieceName)}]`,
         `[sid:: ${systemId}]`,
@@ -56,14 +58,19 @@ export function lineFromPianoEntry(entry) {
     return parts.join(' ');
 }
 
-/** 解析一整月的 BPM 日志；只收带必要字段的机器行 */
+/** 解析一整月的 BPM / 错误日志；只收带必要字段的机器行 */
 export function parsePiano(text) {
     const parsed = parse(text);
     const entries = [];
 
     for (const e of parsed.entries) {
         const id = tokenValue(e, 'id');
-        const bpm = Number(tokenValue(e, 'bpm'));
+        const bpmRaw = tokenValue(e, 'bpm');
+        const errorRaw = tokenValue(e, 'err').toLowerCase();
+        const bpm = Number(bpmRaw);
+        const isBpm = bpmRaw !== '' && Number.isFinite(bpm) && bpm > 0;
+        const isError = errorRaw === '1' || errorRaw === 'true';
+        const kind = isBpm ? 'bpm' : isError ? 'error' : '';
         const pieceId = tokenValue(e, 'pid');
         const systemId = tokenValue(e, 'sid');
         if (
@@ -72,8 +79,7 @@ export function parsePiano(text) {
             !e.date ||
             !pieceId ||
             !systemId ||
-            !Number.isFinite(bpm) ||
-            bpm <= 0
+            !kind
         ) {
             continue;
         }
@@ -84,7 +90,9 @@ export function parsePiano(text) {
             name: e.name,
             id,
             date: e.date,
-            bpm,
+            kind,
+            error: kind === 'error',
+            bpm: kind === 'bpm' ? bpm : null,
             pieceId,
             pieceName: tokenValue(e, 'piece'),
             systemId,
@@ -165,14 +173,24 @@ export function pianoStats(cfg, entries = []) {
 
     const acc = new Map();
     for (const e of ordered) {
-        const bpm = Number(e.bpm);
-        if (!Number.isFinite(bpm) || bpm <= 0) continue;
         const key = pianoItemKey(e.pieceId, e.systemId, e.measureId);
         let stat = acc.get(key);
         if (!stat) {
-            stat = { maxBpm: null, latestBpm: null, dates: new Set(), lastDate: '' };
+            stat = {
+                maxBpm: null,
+                latestBpm: null,
+                dates: new Set(),
+                lastDate: '',
+                errors: 0,
+            };
             acc.set(key, stat);
         }
+        if (e.kind === 'error' || e.error) {
+            stat.errors += 1;
+            continue;
+        }
+        const bpm = Number(e.bpm);
+        if (!Number.isFinite(bpm) || bpm <= 0) continue;
         stat.maxBpm = stat.maxBpm === null ? bpm : Math.max(stat.maxBpm, bpm);
         stat.latestBpm = bpm;
         stat.lastDate = e.date;
@@ -195,6 +213,7 @@ export function pianoStats(cfg, entries = []) {
             latestBpm: stat?.latestBpm ?? null,
             days: stat?.dates.size ?? 0,
             lastDate: stat?.lastDate ?? '',
+            errors: stat?.errors ?? 0,
         };
     };
 

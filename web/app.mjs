@@ -124,11 +124,13 @@ import { renderPractice } from './pages/practice.mjs';
 import { renderFocusStat } from './pages/focus-stat.mjs';
 import {
     renderPiano,
-    renderPianoPieces,
-    togglePianoPiece,
+    selectPianoPiece,
+    togglePianoView,
+    togglePianoEditing,
     pickPianoTarget,
     savePianoInput,
     cancelPianoInput,
+    recordPianoError,
     deletePianoRecord,
     openPianoPieceSheet,
     openPianoSystemSheet,
@@ -136,7 +138,7 @@ import {
     removePianoPiece,
     removePianoSystem,
     removePianoMeasure,
-    setPianoFilter,
+    duplicatePianoSystem,
 } from './pages/piano.mjs';
 import { renderLevel } from './pages/level.mjs';
 import { renderAddFriend, renderFriends } from './pages/friends.mjs';
@@ -1305,22 +1307,132 @@ function bind() {
         }
 
         if (state.page === 'piano') {
-            if (
-                ev.target.closest('#openPianoPieces') ||
-                ev.target.closest('[data-piano-manage]')
-            ) {
-                setPage('piano-pieces');
+            if (ev.target.closest('#pianoViewToggle')) {
+                togglePianoView();
                 return;
             }
+            if (ev.target.closest('[data-piano-edit-toggle]')) {
+                togglePianoEditing();
+                return;
+            }
+            if (ev.target.closest('#emptyAddPianoPiece')) {
+                openPianoPieceSheet();
+                return;
+            }
+
+            if (state.pianoEditing) {
+                const pieceRename = ev.target.closest(
+                    '[data-piano-piece-rename]',
+                );
+                if (pieceRename) {
+                    openPianoPieceSheet(pieceRename.dataset.pianoPieceRename);
+                    return;
+                }
+                const pieceDel = ev.target.closest('[data-piano-piece-del]');
+                if (pieceDel) {
+                    if (
+                        !confirm(
+                            tr(
+                                'Remove this piece? Its BPM records stay in the markdown files but are hidden from stats.',
+                            ),
+                        )
+                    ) {
+                        return;
+                    }
+                    const undo = removePianoPiece(
+                        pieceDel.dataset.pianoPieceDel,
+                    );
+                    if (undo) showUndo(tr('Piece removed'), undo);
+                    return;
+                }
+                const sysAdd = ev.target.closest('[data-piano-sys-add]');
+                if (sysAdd) {
+                    openPianoSystemSheet({
+                        pieceId: sysAdd.dataset.pianoSysAdd,
+                    });
+                    return;
+                }
+                const sysRename = ev.target.closest('[data-piano-sys-rename]');
+                if (sysRename) {
+                    openPianoSystemSheet({
+                        systemId: sysRename.dataset.pianoSysRename,
+                    });
+                    return;
+                }
+                const sysDup = ev.target.closest('[data-piano-sys-dup]');
+                if (sysDup) {
+                    duplicatePianoSystem(sysDup.dataset.pianoSysDup);
+                    return;
+                }
+                const sysDel = ev.target.closest('[data-piano-sys-del]');
+                if (sysDel) {
+                    if (
+                        !confirm(
+                            tr(
+                                'Remove this system? Its BPM records stay in the markdown files but are hidden from stats.',
+                            ),
+                        )
+                    ) {
+                        return;
+                    }
+                    const undo = removePianoSystem(sysDel.dataset.pianoSysDel);
+                    if (undo) showUndo(tr('System removed'), undo);
+                    return;
+                }
+                const measureAdd = ev.target.closest(
+                    '[data-piano-measure-add]',
+                );
+                if (measureAdd) {
+                    openPianoMeasureSheet({
+                        systemId: measureAdd.dataset.pianoMeasureAdd,
+                    });
+                    return;
+                }
+                const measureRename = ev.target.closest(
+                    '[data-piano-measure-rename]',
+                );
+                if (measureRename) {
+                    openPianoMeasureSheet({
+                        measureId: measureRename.dataset.pianoMeasureRename,
+                    });
+                    return;
+                }
+                const measureDel = ev.target.closest(
+                    '[data-piano-measure-del]',
+                );
+                if (measureDel) {
+                    const undo = removePianoMeasure(
+                        measureDel.dataset.pianoMeasureDel,
+                    );
+                    if (undo) showUndo(tr('Measure removed'), undo);
+                    return;
+                }
+                return;
+            }
+
             const del = ev.target.closest('[data-piano-del]');
             if (del) {
-                const undo = deletePianoRecord(del.dataset.pianoDel);
-                if (undo) showUndo(tr('BPM record removed'), undo);
+                const res = deletePianoRecord(del.dataset.pianoDel);
+                if (res) {
+                    showUndo(
+                        tr(
+                            res.kind === 'error'
+                                ? 'Error mark removed'
+                                : 'BPM record removed',
+                        ),
+                        res.undo,
+                    );
+                }
                 return;
             }
-            const toggle = ev.target.closest('[data-piano-toggle]');
-            if (toggle) {
-                togglePianoPiece(toggle.dataset.pianoToggle);
+            const errBtn = ev.target.closest('[data-piano-error]');
+            if (errBtn) {
+                const res = recordPianoError(
+                    errBtn.dataset.pianoPiece,
+                    errBtn.dataset.pianoSystem,
+                    errBtn.dataset.pianoMeasure || '',
+                );
+                if (!res.ok) flash(res.error, true);
                 return;
             }
             const pick = ev.target.closest('[data-piano-pick]');
@@ -1338,89 +1450,6 @@ function bind() {
             }
             if (ev.target.closest('[data-piano-cancel]')) {
                 cancelPianoInput();
-                return;
-            }
-            return;
-        }
-
-        if (state.page === 'piano-pieces') {
-            if (ev.target.closest('#backPianoPieces')) {
-                setPage('piano');
-                return;
-            }
-            if (ev.target.closest('#addPianoPiece')) {
-                openPianoPieceSheet();
-                return;
-            }
-            const pieceRename = ev.target.closest('[data-piano-piece-rename]');
-            if (pieceRename) {
-                openPianoPieceSheet(pieceRename.dataset.pianoPieceRename);
-                return;
-            }
-            const pieceDel = ev.target.closest('[data-piano-piece-del]');
-            if (pieceDel) {
-                if (
-                    !confirm(
-                        tr(
-                            'Remove this piece? Its BPM records stay in the markdown files but are hidden from stats.',
-                        ),
-                    )
-                ) {
-                    return;
-                }
-                const undo = removePianoPiece(pieceDel.dataset.pianoPieceDel);
-                if (undo) showUndo(tr('Piece removed'), undo);
-                return;
-            }
-            const sysAdd = ev.target.closest('[data-piano-sys-add]');
-            if (sysAdd) {
-                openPianoSystemSheet({ pieceId: sysAdd.dataset.pianoSysAdd });
-                return;
-            }
-            const sysRename = ev.target.closest('[data-piano-sys-rename]');
-            if (sysRename) {
-                openPianoSystemSheet({
-                    systemId: sysRename.dataset.pianoSysRename,
-                });
-                return;
-            }
-            const sysDel = ev.target.closest('[data-piano-sys-del]');
-            if (sysDel) {
-                if (
-                    !confirm(
-                        tr(
-                            'Remove this system? Its BPM records stay in the markdown files but are hidden from stats.',
-                        ),
-                    )
-                ) {
-                    return;
-                }
-                const undo = removePianoSystem(sysDel.dataset.pianoSysDel);
-                if (undo) showUndo(tr('System removed'), undo);
-                return;
-            }
-            const measureAdd = ev.target.closest('[data-piano-measure-add]');
-            if (measureAdd) {
-                openPianoMeasureSheet({
-                    systemId: measureAdd.dataset.pianoMeasureAdd,
-                });
-                return;
-            }
-            const measureRename = ev.target.closest(
-                '[data-piano-measure-rename]',
-            );
-            if (measureRename) {
-                openPianoMeasureSheet({
-                    measureId: measureRename.dataset.pianoMeasureRename,
-                });
-                return;
-            }
-            const measureDel = ev.target.closest('[data-piano-measure-del]');
-            if (measureDel) {
-                const undo = removePianoMeasure(
-                    measureDel.dataset.pianoMeasureDel,
-                );
-                if (undo) showUndo(tr('Measure removed'), undo);
                 return;
             }
             return;
@@ -1659,8 +1688,14 @@ function bind() {
     );
 
     $('view').addEventListener('change', async (ev) => {
-        if (ev.target.id === 'pianoFilter') {
-            setPianoFilter(ev.target.value);
+        if (state.page === 'piano' && ev.target.id === 'pianoPieceSelect') {
+            const value = ev.target.value;
+            if (value === '__new__') {
+                ev.target.value = state.pianoPieceId || '';
+                openPianoPieceSheet();
+            } else {
+                selectPianoPiece(value);
+            }
             return;
         }
         if (state.page === 'focus-stat') {
@@ -1732,13 +1767,15 @@ function bind() {
             }
             return;
         }
-        const pickRow = ev.target.closest?.('[data-piano-pick]');
-        if (pickRow && (ev.key === 'Enter' || ev.key === ' ')) {
+        if (
+            ev.target.matches?.('[data-piano-pick]') &&
+            (ev.key === 'Enter' || ev.key === ' ')
+        ) {
             ev.preventDefault();
             pickPianoTarget(
-                pickRow.dataset.pianoPiece,
-                pickRow.dataset.pianoSystem,
-                pickRow.dataset.pianoMeasure || '',
+                ev.target.dataset.pianoPiece,
+                ev.target.dataset.pianoSystem,
+                ev.target.dataset.pianoMeasure || '',
             );
             return;
         }
@@ -1828,9 +1865,15 @@ function bind() {
                 setPage('practice');
                 return;
             }
-            if (state.page === 'piano-pieces') {
-                setPage('piano');
-                return;
+            if (state.page === 'piano') {
+                if (state.pianoTarget) {
+                    cancelPianoInput();
+                    return;
+                }
+                if (state.pianoEditing) {
+                    togglePianoEditing();
+                    return;
+                }
             }
             if (state.page === 'stats') {
                 backToHabits();
@@ -1870,6 +1913,7 @@ function bind() {
         const wasLevel = state.page === 'level';
         state.page = nextPage;
         state.pianoTarget = null;
+        if (nextPage !== 'piano') state.pianoEditing = false;
         if (nextPage === 'level' && !wasLevel) {
             state.levelSection = '';
             state.levelPickerOpen = false;
@@ -1937,7 +1981,6 @@ registerPage('stats', renderStats);
 registerPage('practice', renderPractice);
 registerPage('focus-stat', renderFocusStat);
 registerPage('piano', renderPiano);
-registerPage('piano-pieces', renderPianoPieces);
 registerPage('level', renderLevel);
 registerPage('friends', renderFriends);
 registerPage('addfriend', renderAddFriend);

@@ -86,6 +86,17 @@ test('lineFromPianoEntry：系统记录省略小节字段；方括号换成全�
     assert.equal(parsePiano(`${line}\n`).entries.length, 1);
 });
 
+test('lineFromPianoEntry：错误标记行（系统级 / 小节级）', () => {
+    assert.equal(
+        lineFromPianoEntry(systemEntry({ id: 'e1', kind: 'error' })),
+        '- [x] Error [id:: e1] [date:: 2026-12-18] [err:: 1] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1]',
+    );
+    assert.equal(
+        lineFromPianoEntry(measureEntry({ id: 'e2', kind: 'error' })),
+        '- [x] Error [id:: e2] [date:: 2026-12-18] [err:: 1] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1] [mid:: m1] [measure:: 1]',
+    );
+});
+
 test('lineFromPianoEntry：缺字段或坏 BPM 返回 null', () => {
     assert.equal(lineFromPianoEntry({}), null);
     assert.equal(lineFromPianoEntry(measureEntry({ bpm: 0 })), null);
@@ -109,6 +120,8 @@ test('parsePiano：只收机器行，字段全部读回', () => {
         {
             id: 'r1',
             date: '2026-12-18',
+            kind: 'bpm',
+            error: false,
             bpm: 72,
             pieceId: 'p1',
             pieceName: '曲名',
@@ -124,6 +137,24 @@ test('parsePiano：只收机器行，字段全部读回', () => {
     );
     assert.equal(parsed.entries[1].measureId, '');
     assert.equal(parsed.entries[1].bpm, 80);
+    assert.equal(parsed.entries[1].kind, 'bpm');
+});
+
+test('parsePiano：错误标记行也能读回，不计成 BPM', () => {
+    const text = `${lineFromPianoEntry(measureEntry({ id: 'e1', kind: 'error' }))}\n`;
+    const [e] = parsePiano(text).entries;
+    assert.equal(e.kind, 'error');
+    assert.equal(e.error, true);
+    assert.equal(e.bpm, null);
+    assert.equal(e.measureId, 'm1');
+    assert.equal(e.pieceId, 'p1');
+    assert.equal(e.systemId, 's1');
+});
+
+test('addPianoEntry / removePianoEntry：错误记录追加与删除', () => {
+    const text = addPianoEntry('', { ...measureEntry({ id: 'e1' }), kind: 'error' });
+    assert.match(text, /^- \[x\] Error \[id:: e1\]/);
+    assert.equal(removePianoEntry(text, 'e1'), '');
 });
 
 test('addPianoEntry / removePianoEntry：追加、删除与非法输入', () => {
@@ -184,7 +215,36 @@ test('pianoStats：显示全部预设项，未练过的为 null / 0 / 空', () =
         assert.equal(r.latestBpm, null);
         assert.equal(r.days, 0);
         assert.equal(r.lastDate, '');
+        assert.equal(r.errors, 0);
     }
+});
+
+test('pianoStats：错误次数按项累计，纯错误日期不算 BPM 练习日', () => {
+    const entries = [
+        measureEntry({ id: 'a', date: '2026-12-17', bpm: 60 }),
+        { ...measureEntry({ id: 'e1', date: '2026-12-18' }), kind: 'error' },
+        { ...measureEntry({ id: 'e2', date: '2026-12-18' }), kind: 'error' },
+        { ...systemEntry({ id: 'e3', date: '2026-12-18' }), kind: 'error' },
+        { ...measureEntry({ id: 'e4', date: '2026-12-18', measureId: 'm2', measureLabel: '2' }), kind: 'error' },
+    ];
+    const rows = pianoStats(config(), entries);
+    const m1 = rows.find((r) => r.measureId === 'm1');
+    const m2 = rows.find((r) => r.measureId === 'm2');
+    const sys1 = rows.find((r) => r.kind === 'system' && r.systemId === 's1');
+
+    assert.equal(m1.maxBpm, 60);
+    assert.equal(m1.latestBpm, 60);
+    assert.equal(m1.days, 1);
+    assert.equal(m1.lastDate, '2026-12-17');
+    assert.equal(m1.errors, 2);
+
+    assert.equal(m2.maxBpm, null);
+    assert.equal(m2.days, 0);
+    assert.equal(m2.lastDate, '');
+    assert.equal(m2.errors, 1);
+
+    assert.equal(sys1.maxBpm, null);
+    assert.equal(sys1.errors, 1);
 });
 
 test('pianoStats：最高 / 最近 / 练习天数 / 最近日期口径', () => {

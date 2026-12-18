@@ -1,137 +1,163 @@
-/* ───────────── Piano 页 ───────────── */
+/* ───────────── Piano 页：曲目选择 + 视图切换 ───────────── */
 
-.pianocard {
-    padding: 14px;
+.pianobar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 12px;
 }
 
-.pianohead {
+.ppieceselect {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--sep);
+    background: var(--card);
+    color: var(--text);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.pviewtoggle {
+    flex: 0 0 auto;
+    appearance: none;
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 15px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.pianocard {
+    padding: 14px;
+}
+
+.pstatscard {
+    overflow: hidden;
+}
+
+.pcardhead {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 10px;
     margin-bottom: 10px;
 }
 
-.pianotitle {
+.pcardtitle {
+    min-width: 0;
     font-size: 17px;
     font-weight: 700;
     letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.pmanagebtn {
+.peditbtn {
+    flex: 0 0 auto;
     appearance: none;
     border: 0;
     background: var(--bg);
     color: var(--accent);
     font: inherit;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     padding: 7px 11px;
     border-radius: 999px;
     cursor: pointer;
+}
+
+.peditbtn.on {
+    background: var(--accent);
+    color: #fff;
+}
+
+.pstatsub {
     flex: 0 0 auto;
-}
-
-/* ── 曲目折叠列表 ── */
-
-.ppieces {
-    display: flex;
-    flex-direction: column;
-}
-
-.ppiece + .ppiece {
-    border-top: 1px solid var(--sep);
-}
-
-.ppiecehead {
-    appearance: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 46px;
-    padding: 7px 2px;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-}
-
-.parrow {
-    flex: 0 0 auto;
-    width: 14px;
-    font-size: 12px;
-    color: var(--muted);
-    text-align: center;
-}
-
-.ppiecename {
-    flex: 1 1 auto;
-    min-width: 0;
+    max-width: 50%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-weight: 600;
-}
-
-.ppiecemeta {
-    flex: 0 0 auto;
-    font-size: 11.5px;
+    font-size: 12.5px;
     color: var(--muted);
-    font-variant-numeric: tabular-nums;
 }
 
-.psystems {
-    padding: 0 0 8px 4px;
+/* ───────────── 谱面记录视图 ───────────── */
+
+.pscoreempty {
+    padding: 22px 8px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 14px;
 }
 
-.psys {
-    margin-bottom: 4px;
+.pscoreempty p {
+    margin: 0 0 6px;
 }
 
-.prow {
+.pscoreempty .hint {
+    margin-bottom: 14px;
+}
+
+.pscore {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.psystem {
+    min-width: 0;
+}
+
+.psystem + .psystem {
+    padding-top: 12px;
+    border-top: 1px dashed var(--sep);
+}
+
+.psyshead {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 40px;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.psyspick {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
     padding: 5px 6px;
     border-radius: 10px;
     cursor: pointer;
 }
 
-.prow:active {
-    background: color-mix(in srgb, var(--sep) 55%, transparent);
+.psyspick:active,
+.pmeasurecell:active {
+    background: color-mix(in srgb, var(--sep) 60%, transparent);
 }
 
-.prow.on {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+.psyspick.on,
+.pmeasurecell.on {
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-.prowname {
+.psysname {
     flex: 0 0 auto;
-    max-width: 42%;
+    max-width: 48%;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-}
-
-.psysrow .prowname {
-    font-weight: 600;
-}
-
-.pmeasure {
-    margin-left: 14px;
-    min-height: 34px;
-    padding-top: 3px;
-    padding-bottom: 3px;
-}
-
-.pmeasure .prowname {
-    color: var(--muted);
-    font-size: 14px;
+    font-size: 14.5px;
+    font-weight: 700;
 }
 
 .pchips {
@@ -139,21 +165,22 @@
     min-width: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
+    align-items: center;
+    gap: 4px;
 }
 
 .pchip {
     display: inline-flex;
     align-items: center;
     gap: 1px;
-    padding: 1px 3px 1px 8px;
+    padding: 1px 2px 1px 7px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--accent) 14%, var(--card));
     color: var(--text);
-    font-size: 12.5px;
+    font-size: 12px;
     font-weight: 600;
-    font-variant-numeric: tabular-nums;
     line-height: 1.4;
+    font-variant-numeric: tabular-nums;
 }
 
 .pchip-del {
@@ -161,43 +188,205 @@
     border: 0;
     background: transparent;
     color: var(--muted);
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     padding: 0;
     border-radius: 50%;
     font: inherit;
-    font-size: 14px;
+    font-size: 13px;
     line-height: 1;
     cursor: pointer;
 }
 
 .padd {
     flex: 0 0 auto;
-    width: 26px;
-    height: 26px;
-    display: grid;
-    place-items: center;
+    width: 20px;
+    text-align: center;
     color: var(--accent);
-    font-size: 19px;
+    font-size: 18px;
     font-weight: 500;
     line-height: 1;
 }
+
+.perrbox {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.perrbtn {
+    appearance: none;
+    flex: 0 0 auto;
+    border: 1px solid color-mix(in srgb, #ff3b30 32%, transparent);
+    background: color-mix(in srgb, #ff3b30 7%, var(--card));
+    color: #d70015;
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: 999px;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.perrpill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 2px 1px 7px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #ff3b30 12%, var(--card));
+    color: #d70015;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.perrpill-del {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #d70015;
+    opacity: 0.65;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border-radius: 50%;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* 五线谱式的小节区：五条横线 + 竖直小节线 */
+
+.pstaff {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    min-height: 78px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    border-radius: 10px;
+}
+
+.pstaff::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 20px;
+    height: 37px;
+    background: repeating-linear-gradient(
+        to bottom,
+        color-mix(in srgb, var(--text) 20%, transparent) 0 1px,
+        transparent 1px 9px
+    );
+    pointer-events: none;
+}
+
+.pmeasurecell {
+    position: relative;
+    z-index: 1;
+    flex: 1 0 74px;
+    min-width: 74px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 4px 5px 5px 8px;
+    border-left: 1.5px solid color-mix(in srgb, var(--text) 38%, transparent);
+    background: color-mix(in srgb, var(--card) 78%, transparent);
+    cursor: pointer;
+}
+
+.pmeasurecell:last-child {
+    border-right: 1.5px solid color-mix(in srgb, var(--text) 38%, transparent);
+}
+
+.pmlabel {
+    align-self: flex-start;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.3;
+}
+
+.pmeasurecell .pchips {
+    flex: 1 1 auto;
+    align-content: flex-start;
+    padding: 2px 0;
+}
+
+.pmeasurecell .pchip {
+    background: color-mix(in srgb, var(--accent) 16%, var(--card));
+    font-size: 11.5px;
+}
+
+.pmeasurefoot {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pmeasurefoot .perrbtn {
+    padding: 3px 7px;
+    font-size: 11px;
+}
+
+.pstaff-empty {
+    align-items: center;
+    justify-content: center;
+    min-height: 56px;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.pstaff-empty::before {
+    display: none;
+}
+
+/* 就地 BPM 输入 */
 
 .pinputrow {
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 2px 6px 8px;
+    margin-top: 8px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    background: var(--bg);
+}
+
+.pinputlabel {
+    flex: 0 0 auto;
+    max-width: 34%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
 }
 
 .pbpminput {
     flex: 1 1 auto;
     min-width: 0;
     width: 100%;
-    padding: 9px 10px;
-    border-radius: 10px;
+    padding: 8px 9px;
+    border-radius: 9px;
     border: 1px solid var(--sep);
-    background: var(--bg);
+    background: var(--card);
     color: var(--text);
     font: inherit;
     font-size: 16px;
@@ -210,257 +399,127 @@
 .pinputrow .savebtn,
 .pinputrow .editbtn {
     flex: 0 0 auto;
-    padding: 8px 10px;
-    font-size: 13px;
+    padding: 7px 10px;
+    font-size: 12.5px;
     border-radius: 9px;
 }
 
-.pempty {
-    padding: 12px 4px 6px;
-    text-align: center;
-    color: var(--muted);
-}
+/* ───────────── 页内编辑谱面 ───────────── */
 
-.pempty p {
-    margin: 0 0 12px;
-    font-size: 14px;
-}
-
-.ptodayempty {
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--sep);
-    font-size: 12.5px;
-    color: var(--muted);
-    text-align: center;
-}
-
-.pempty-hint {
-    padding: 8px 6px;
-    font-size: 12.5px;
-    color: var(--muted);
-}
-
-/* ── 统计表格 ── */
-
-.pstatscard {
-    overflow: hidden;
-}
-
-.psfilterrow {
-    margin: 0 0 10px;
-}
-
-.psfilter {
-    width: 100%;
-    padding: 9px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--sep);
-    background: var(--bg);
-    color: var(--text);
-    font: inherit;
-    font-size: 14px;
-}
-
-.pstatswrap {
-    margin: 0 -14px -14px;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-}
-
-.pstatstable {
-    width: 100%;
-    min-width: 360px;
-    border-collapse: collapse;
-    font-size: 12.5px;
-    font-variant-numeric: tabular-nums;
-}
-
-.pstatstable th,
-.pstatstable td {
-    padding: 8px 8px;
-    text-align: right;
-    white-space: nowrap;
-}
-
-.pstatstable th:first-child,
-.pstatstable td:first-child {
-    text-align: left;
-    padding-left: 14px;
-}
-
-.pstatstable th:last-child,
-.pstatstable td:last-child {
-    padding-right: 14px;
-}
-
-.pstatstable thead th {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    border-bottom: 1px solid var(--sep);
-}
-
-.pstatstable tbody td {
-    border-bottom: 1px solid var(--sep);
-}
-
-.pstatstable tbody tr:last-child td {
-    border-bottom: 0;
-}
-
-.ppiece-row th {
-    padding-top: 11px;
-    padding-bottom: 5px;
-    text-align: left !important;
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--text);
-    border: 0 !important;
-}
-
-.pstatname {
-    max-width: 190px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.pmeasurestat .pstatname {
-    padding-left: 22px !important;
-    color: var(--muted);
-}
-
-.pstatdate {
-    font-size: 11.5px;
-    color: var(--muted);
-}
-
-.pemptyrow td {
-    padding: 8px 14px !important;
-    text-align: left !important;
-    color: var(--muted);
-}
-
-/* ───────────── 曲目管理子页 ───────────── */
-
-.pmanagetop {
-    margin: 0 0 12px;
-}
-
-.pmanagetop .savebtn {
-    width: 100%;
-    padding: 12px 16px;
-}
-
-.pmanagetip {
-    margin: 8px 2px 0;
-    text-align: center;
-}
-
-.ppmgcard {
-    padding: 14px;
-    margin-bottom: 12px;
-}
-
-.ppmghead {
+.ppieceeditrow {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 8px;
+    flex-wrap: wrap;
+    margin: 0 0 2px;
 }
 
-.ppmgname {
+.ppieceeditrow .editbtn {
+    background: var(--bg);
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.ppieceeditrow .editbtn.danger {
+    color: #d70015;
+}
+
+.pedithint {
+    margin: 6px 2px 8px;
+}
+
+.psysedithead {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.psyseditname {
+    flex: 1 1 auto;
+    min-width: 0;
     appearance: none;
     border: 0;
     background: transparent;
     color: var(--text);
     font: inherit;
-    font-size: 17px;
+    font-size: 14.5px;
     font-weight: 700;
     text-align: left;
-    padding: 2px 0;
-    flex: 1 1 auto;
-    min-width: 0;
+    padding: 5px 6px;
+    border-radius: 8px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     cursor: pointer;
 }
 
-.ppmgdel {
+.psyseditname:active {
+    background: color-mix(in srgb, var(--sep) 55%, transparent);
+}
+
+.peditcopy {
+    flex: 0 0 auto;
     appearance: none;
+    border: 0;
+    background: var(--bg);
+    color: var(--accent);
+    font: inherit;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 5px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.peditdel {
+    appearance: none;
+    flex: 0 0 auto;
     border: 0;
     background: transparent;
     color: var(--faint);
     font: inherit;
     font-size: 20px;
-    width: 32px;
-    height: 32px;
-    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    padding: 0;
     cursor: pointer;
 }
 
-.ppmgsys {
-    margin-top: 8px;
-    padding: 10px 10px 8px;
-    border-radius: 10px;
-    background: var(--bg);
-}
-
-.ppmgsyshead {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.ppmgsysname {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--text);
-    font: inherit;
-    font-size: 15px;
-    font-weight: 600;
-    text-align: left;
-    padding: 2px 0;
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.ppmgmeasures {
+.pstaff-edit {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin-top: 8px;
-    padding-left: 2px;
+    padding: 8px;
+    border-radius: 10px;
+    background: var(--bg);
 }
 
-.ppmgmeasure {
+.pmeasureedit {
     display: inline-flex;
     align-items: center;
+    gap: 1px;
+    padding: 2px 2px 2px 8px;
     border-radius: 999px;
     background: var(--card);
     box-shadow: 0 0 0 1px var(--sep);
-    padding: 2px 2px 2px 9px;
     font-size: 13px;
 }
 
-.ppmgmeasurelabel {
+.pmeasureeditlabel {
     appearance: none;
     border: 0;
     background: transparent;
     color: var(--text);
     font: inherit;
-    padding: 2px 0;
+    padding: 3px 2px;
     cursor: pointer;
 }
 
-.ppmgmeasuredel {
+.pmeasureeditdel {
     appearance: none;
     border: 0;
     background: transparent;
@@ -474,8 +533,7 @@
     cursor: pointer;
 }
 
-.ppmgaddmeasure,
-.ppmgaddsys {
+.paddmeasure {
     appearance: none;
     border: 0;
     background: transparent;
@@ -483,18 +541,111 @@
     font: inherit;
     font-size: 13px;
     font-weight: 600;
-    padding: 6px 4px;
+    padding: 6px 6px;
     cursor: pointer;
 }
 
-.ppmgaddsys {
-    margin-top: 8px;
+.paddsysbtn {
+    display: block;
+    width: 100%;
+    margin-top: 12px;
+    appearance: none;
+    border: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+    background: color-mix(in srgb, var(--accent) 6%, var(--card));
+    color: var(--accent);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+/* ───────────── 统计表格 ───────────── */
+
+.pstatswrap {
+    margin: 0 -14px -14px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.pstatstable {
+    width: 100%;
+    min-width: 0;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pstatstable th,
+.pstatstable td {
+    padding: 7px 4px;
+    text-align: right;
+}
+
+.pstatstable td {
+    white-space: nowrap;
+}
+
+.pstatstable th {
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: var(--muted);
+    vertical-align: bottom;
+    white-space: normal;
+    border-bottom: 1px solid var(--sep);
+}
+
+.pstatstable th:first-child,
+.pstatstable td:first-child {
+    text-align: left;
     padding-left: 10px;
 }
 
-.ppmgempty {
-    margin-top: 4px;
-    padding: 6px 2px 2px;
-    font-size: 12.5px;
+.pstatstable th:last-child,
+.pstatstable td:last-child {
+    padding-right: 10px;
+}
+
+.pstatstable tbody td {
+    border-bottom: 1px solid var(--sep);
+}
+
+.pstatstable tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.pstatname {
+    max-width: 110px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pmeasurestat .pstatname {
+    padding-left: 18px !important;
     color: var(--muted);
+}
+
+.pstatdate {
+    font-size: 10.5px;
+    color: var(--muted);
+}
+
+.pstaterr.has {
+    color: #d70015;
+    font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+    .perrbtn,
+    .perrpill,
+    .perrpill-del {
+        color: #ff8a80;
+    }
+
+    .ppieceeditrow .editbtn.danger,
+    .pstaterr.has {
+        color: #ff8a80;
+    }
 }

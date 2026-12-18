@@ -8,6 +8,7 @@ import {
     deleteMeasure,
     deletePiece,
     deleteSystem,
+    duplicateSystem,
     emptyPianoConfig,
     findMeasure,
     findPiece,
@@ -150,6 +151,33 @@ test('小节 CRUD：新增 / 改名 / 删除，默认编号自动递增', () => 
     const removed = deleteMeasure(added, mid);
     assert.deepEqual(removed.pieces[0].systems[0].measures.map((m) => m.id), ['m1', 'm2']);
     assert.equal(deleteMeasure(added, 'nope'), null);
+});
+
+test('duplicateSystem：复制到下一个位置，小节标签保留、ID 全新', () => {
+    const base = addSystem(rawCfg(), 'p1', '系统 2');
+    const copied = duplicateSystem(base, 's1', { name: '系统 3' });
+    assert.ok(copied);
+    const systems = copied.pieces[0].systems;
+    assert.equal(systems.length, 3);
+    assert.deepEqual(
+        systems.map((s) => s.name),
+        ['系统 1', '系统 3', '系统 2'],
+    );
+    assert.notEqual(systems[1].id, systems[0].id);
+    assert.match(systems[1].id, /^s_/);
+    assert.deepEqual(
+        systems[1].measures.map((m) => m.label),
+        ['1', '2'],
+    );
+    const oldIds = new Set(systems[0].measures.map((m) => m.id));
+    for (const measure of systems[1].measures) {
+        assert.match(measure.id, /^m_/);
+        assert.equal(oldIds.has(measure.id), false);
+    }
+    // 原系统与其余系统不受影响
+    assert.deepEqual(systems[0], rawCfg().pieces[0].systems[0]);
+    assert.equal(systems[2].name, '系统 2');
+    assert.equal(duplicateSystem(base, 'nope'), null);
 });
 
 test('nextMeasureLabel：取纯数字最大值 +1，非数字忽略', () => {
