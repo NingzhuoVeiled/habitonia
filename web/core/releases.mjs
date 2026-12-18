@@ -8,6 +8,24 @@
 
 export const RELEASES = [
     {
+        version: '1.6.0',
+        date: '2026-12-18',
+        items: [
+            {
+                en: 'Piano now opens as a score-like page for the selected piece: systems are drawn as five-line staves with measure cells, and tapping a system or measure records today\'s BPM in place.',
+                zh: 'Piano 页改为选中曲目后的谱面视图：系统画成五线谱行、内部分成小节格；点系统或小节就地记录今天的 BPM。',
+            },
+            {
+                en: 'Each system and measure now has a Miss button that adds one error mark for today; today\'s error count can be removed one at a time with undo.',
+                zh: '每个系统和小节新增「错」按钮，点一次记今天一次错误标记；今日错误数可逐条删除并撤销。',
+            },
+            {
+                en: 'Use the top-right toggle to switch between the score view and statistics for the current piece, including cumulative error counts; "Edit score" lets you manage pieces, systems and measures in place, and Copy duplicates a system with its measures as the next system.',
+                zh: '右上角可一键在谱面记录与统计之间切换，统计包含累计错误次数；「编辑谱面」可就地维护曲目、系统和小节，系统旁的「复制」可连同小节复制为下一个系统。',
+            },
+        ],
+    },
+    {
         version: '1.5.0',
         date: '2026-12-18',
         items: [
