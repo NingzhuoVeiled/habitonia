@@ -8,6 +8,20 @@
 
 export const RELEASES = [
     {
+        version: '1.7.0',
+        date: '2026-12-19',
+        items: [
+            {
+                en: 'You can now record Miss marks between measures, between systems, and before or after the first and last system; each transition shows today\'s count and can be removed one at a time with undo.',
+                zh: '现在可以在小节之间、系统之间以及首尾记录 Miss；每个过渡位置显示今日次数，可逐条删除并撤销。',
+            },
+            {
+                en: 'The statistics table lists any transition with recorded misses as its own row (for example Measure 1 → 2 or System 1 → System 2) with the cumulative error count.',
+                zh: '统计表会把有 Miss 记录的过渡位置单独列一行（如小节 1 → 2、系统 1 → 系统 2），显示累计错误次数。',
+            },
+        ],
+    },
+    {
         version: '1.6.0',
         date: '2026-12-18',
         items: [
