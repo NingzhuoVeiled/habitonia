@@ -1,15 +1,23 @@
 /**
- * piano-log.mjs — BPM 练习记录在 markdown 里的行，以及统计汇总。
+ * piano-log.mjs — BPM / 错误标记记录在 markdown 里的行，以及统计汇总。
  *
- * 一行一条记录（日期 + 曲目 / 系统 / 可选小节 + BPM）：
+ * 普通记录（系统 / 小节）：
  *   - [x] BPM 72 [id:: r1] [date:: 2026-12-18] [bpm:: 72] [pid:: p1]
  *     [piece:: 曲名] [sid:: s1] [system:: 系统 1] [mid:: m1] [measure:: 1]
+ *   - [x] Error [id:: e1] [date:: 2026-12-18] [err:: 1] [pid:: p1]
+ *     [piece:: 曲名] [sid:: s1] [system:: 系统 1]
+ *
+ * 过渡位置（小节之间 / 系统之间 / 开头结尾）的错误：
+ *   - [x] Error [id:: e2] ... [gap:: measure] [after:: m1] [aftername:: 1]
+ *     [before:: m2] [beforename:: 2]
+ *   - [x] Error [id:: e3] ... [gap:: system] [after:: s1] [aftername:: 系统 1]
+ *     [before:: s2] [beforename:: 系统 2]
  *
  * 设计约束：
  *  1. id 是去重和冲突合并的键；删除 / 修改也按 id 找行。
- *  2. 结构改名只影响显示；统计按 pid/sid/mid 关联，所以历史不会丢。
- *  3. 只收 checked 且带 id / date / pid / sid / 正数 bpm 的机器行。
- *  4. 系统级记录没有 mid / measure；小节级记录两者都有。
+ *  2. 结构改名只影响显示；统计按 ID 关联，所以历史不会丢。
+ *  3. 只收 checked 且字段齐全的机器行。
+ *  4. 系统级 / 过渡记录没有 mid / measure。
  */
 
 import { padDate, parse } from './habit-log.mjs';
@@ -26,18 +34,28 @@ export function normalizeBpm(value) {
     return n;
 }
 
+function normalizeGap(value) {
+    return value === 'measure' || value === 'system' ? value : '';
+}
+
 /** 一条 BPM / 错误记录 → markdown 行；缺关键字段返回 null */
 export function lineFromPianoEntry(entry) {
     const kind = entry?.kind === 'error' ? 'error' : 'bpm';
+    const gap = kind === 'error' ? normalizeGap(entry?.gap) : '';
     const id = cleanText(entry?.id);
     const date = padDate(entry?.date);
     const pieceId = cleanText(entry?.pieceId);
     const systemId = cleanText(entry?.systemId);
     const measureId = cleanText(entry?.measureId);
+    const afterId = gap ? cleanText(entry?.afterId) : '';
+    const beforeId = gap ? cleanText(entry?.beforeId) : '';
     const bpm = kind === 'bpm' ? normalizeBpm(entry?.bpm) : null;
 
-    if (!id || !date || !pieceId || !systemId) return null;
-    if (kind === 'bpm' && !bpm) return null;
+    if (!id || !date || !pieceId) return null;
+    if (kind === 'bpm' && (!systemId || !bpm)) return null;
+    if (kind === 'error' && !gap && !systemId) return null;
+    if (gap === 'measure' && (!systemId || !afterId || !beforeId)) return null;
+    if (gap === 'system' && !afterId && !beforeId) return null;
 
     const parts = [
         kind === 'error' ? '- [x] Error' : `- [x] BPM ${bpm}`,
@@ -46,15 +64,39 @@ export function lineFromPianoEntry(entry) {
         kind === 'error' ? '[err:: 1]' : `[bpm:: ${bpm}]`,
         `[pid:: ${pieceId}]`,
         `[piece:: ${cleanText(entry?.pieceName)}]`,
-        `[sid:: ${systemId}]`,
-        `[system:: ${cleanText(entry?.systemName)}]`,
     ];
-    if (measureId) {
+
+    if (gap) {
+        if (gap === 'measure') {
+            parts.push(
+                `[sid:: ${systemId}]`,
+                `[system:: ${cleanText(entry?.systemName)}]`,
+            );
+        }
+        parts.push(`[gap:: ${gap}]`);
+        if (afterId) {
+            parts.push(`[after:: ${afterId}]`);
+            const name = cleanText(entry?.afterName);
+            if (name) parts.push(`[aftername:: ${name}]`);
+        }
+        if (beforeId) {
+            parts.push(`[before:: ${beforeId}]`);
+            const name = cleanText(entry?.beforeName);
+            if (name) parts.push(`[beforename:: ${name}]`);
+        }
+    } else {
         parts.push(
-            `[mid:: ${measureId}]`,
-            `[measure:: ${cleanText(entry?.measureLabel)}]`,
+            `[sid:: ${systemId}]`,
+            `[system:: ${cleanText(entry?.systemName)}]`,
         );
+        if (measureId) {
+            parts.push(
+                `[mid:: ${measureId}]`,
+                `[measure:: ${cleanText(entry?.measureLabel)}]`,
+            );
+        }
     }
+
     return parts.join(' ');
 }
 
@@ -72,17 +114,25 @@ export function parsePiano(text) {
         const isError = errorRaw === '1' || errorRaw === 'true';
         const kind = isBpm ? 'bpm' : isError ? 'error' : '';
         const pieceId = tokenValue(e, 'pid');
+        const gapRaw = tokenValue(e, 'gap').toLowerCase();
+        const gap =
+            gapRaw === 'measure' || gapRaw === 'system' ? gapRaw : '';
         const systemId = tokenValue(e, 'sid');
-        if (
-            !e.checked ||
-            !id ||
-            !e.date ||
-            !pieceId ||
-            !systemId ||
-            !kind
-        ) {
-            continue;
+        const afterId = gap ? tokenValue(e, 'after') : '';
+        const beforeId = gap ? tokenValue(e, 'before') : '';
+
+        if (!e.checked || !id || !e.date || !pieceId || !kind) continue;
+        if (kind === 'bpm' && !systemId) continue;
+        if (kind === 'error') {
+            if (gap === 'measure') {
+                if (!systemId || !afterId || !beforeId) continue;
+            } else if (gap === 'system') {
+                if (!afterId && !beforeId) continue;
+            } else if (!systemId) {
+                continue;
+            }
         }
+
         entries.push({
             line: e.line,
             raw: e.raw,
@@ -95,10 +145,15 @@ export function parsePiano(text) {
             bpm: kind === 'bpm' ? bpm : null,
             pieceId,
             pieceName: tokenValue(e, 'piece'),
-            systemId,
+            systemId: systemId || '',
             systemName: tokenValue(e, 'system'),
             measureId: tokenValue(e, 'mid'),
             measureLabel: tokenValue(e, 'measure'),
+            gap,
+            afterId,
+            afterName: gap ? tokenValue(e, 'aftername') : '',
+            beforeId,
+            beforeName: gap ? tokenValue(e, 'beforename') : '',
         });
     }
 
@@ -130,6 +185,24 @@ export function pianoItemKey(pieceId, systemId, measureId = '') {
     return `${pieceId ?? ''}\u0000${systemId ?? ''}\u0000${measureId ?? ''}`;
 }
 
+/** 过渡位置的唯一键：measure = 两个小节之间；system = 系统之间（含开头 / 结尾） */
+export function pianoGapKey(gapType, pieceId, afterId = '', beforeId = '') {
+    return `gap\u0000${gapType ?? ''}\u0000${pieceId ?? ''}\u0000${afterId ?? ''}\u0000${beforeId ?? ''}`;
+}
+
+/** 任意一条 BPM / 错误记录的统计键 */
+export function pianoEntryKey(entry) {
+    if (entry?.gap) {
+        return pianoGapKey(
+            entry.gap,
+            entry.pieceId,
+            entry.afterId,
+            entry.beforeId,
+        );
+    }
+    return pianoItemKey(entry?.pieceId, entry?.systemId, entry?.measureId);
+}
+
 /** 所有月份 → 按天 / 按 id / 按时间顺序的列表 */
 export function indexPiano(months = {}) {
     const byDate = new Map();
@@ -150,12 +223,12 @@ export function indexPiano(months = {}) {
     return { byDate, byId, all };
 }
 
-/** 某一天每个系统 / 小节的记录，保持录入顺序 */
+/** 某一天每个系统 / 小节 / 过渡位置的记录，保持录入顺序 */
 export function pianoToday(entries = [], date) {
     const map = new Map();
     for (const e of Array.isArray(entries) ? entries : []) {
         if (!e || e.date !== date) continue;
-        const key = pianoItemKey(e.pieceId, e.systemId, e.measureId);
+        const key = pianoEntryKey(e);
         if (!map.has(key)) map.set(key, []);
         map.get(key).push(e);
     }
@@ -163,7 +236,8 @@ export function pianoToday(entries = [], date) {
 }
 
 /**
- * 所有预设系统 / 小节的统计行（按 曲目 → 系统 → 小节 顺序）。
+ * 所有预设项（系统 / 小节 / 过渡位置）的统计行。
+ * 过渡位置按 开头 → 系统1 → 小节1 → [1→2] → 小节2 → 系统1→系统2 → 系统2 → 结尾 顺序排列。
  * 没记录过的项也会出现，值为 null / 0 / ''。
  */
 export function pianoStats(cfg, entries = []) {
@@ -173,7 +247,7 @@ export function pianoStats(cfg, entries = []) {
 
     const acc = new Map();
     for (const e of ordered) {
-        const key = pianoItemKey(e.pieceId, e.systemId, e.measureId);
+        const key = pianoEntryKey(e);
         let stat = acc.get(key);
         if (!stat) {
             stat = {
@@ -216,13 +290,70 @@ export function pianoStats(cfg, entries = []) {
             errors: stat?.errors ?? 0,
         };
     };
+    const gapRow = (piece, gapType, after, before, system = null) => {
+        const afterId = after?.id ?? '';
+        const beforeId = before?.id ?? '';
+        const stat = acc.get(pianoGapKey(gapType, piece.id, afterId, beforeId));
+        const nameOf = (item) =>
+            !item ? '' : gapType === 'measure' ? item.label : item.name;
+        return {
+            kind: 'gap',
+            gapType,
+            pieceId: piece.id,
+            pieceName: piece.name,
+            systemId: system?.id ?? '',
+            systemName: system?.name ?? '',
+            measureId: '',
+            measureLabel: '',
+            afterId,
+            afterName: nameOf(after),
+            beforeId,
+            beforeName: nameOf(before),
+            maxBpm: null,
+            latestBpm: null,
+            days: 0,
+            lastDate: '',
+            errors: stat?.errors ?? 0,
+        };
+    };
 
     for (const piece of cfg?.pieces ?? []) {
-        for (const system of piece.systems ?? []) {
+        const systems = piece.systems ?? [];
+        if (systems.length) {
+            rows.push(gapRow(piece, 'system', null, systems[0]));
+        }
+        systems.forEach((system, systemIndex) => {
             rows.push(row(piece, system, null));
-            for (const measure of system.measures ?? []) {
+            const measures = system.measures ?? [];
+            measures.forEach((measure, measureIndex) => {
                 rows.push(row(piece, system, measure));
+                if (measureIndex + 1 < measures.length) {
+                    rows.push(
+                        gapRow(
+                            piece,
+                            'measure',
+                            measure,
+                            measures[measureIndex + 1],
+                            system,
+                        ),
+                    );
+                }
+            });
+            if (systemIndex + 1 < systems.length) {
+                rows.push(
+                    gapRow(
+                        piece,
+                        'system',
+                        system,
+                        systems[systemIndex + 1],
+                    ),
+                );
             }
+        });
+        if (systems.length) {
+            rows.push(
+                gapRow(piece, 'system', systems[systems.length - 1], null),
+            );
         }
     }
 

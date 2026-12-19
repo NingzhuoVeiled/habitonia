@@ -291,8 +291,8 @@
 .pmeasurecell {
     position: relative;
     z-index: 1;
-    flex: 1 0 74px;
-    min-width: 74px;
+    flex: 1 0 60px;
+    min-width: 60px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
@@ -305,6 +305,92 @@
 
 .pmeasurecell:last-child {
     border-right: 1.5px solid color-mix(in srgb, var(--text) 38%, transparent);
+}
+
+/* 小节之间的过渡位置：沿小节线放一个窄的错标记 */
+
+.pgapcell {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 32px;
+    min-width: 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 4px 1px;
+}
+
+.pgapmiss {
+    appearance: none;
+    border: 1px solid color-mix(in srgb, #ff3b30 30%, transparent);
+    background: color-mix(in srgb, #ff3b30 6%, var(--card));
+    color: #d70015;
+    font: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 5px;
+    border-radius: 999px;
+    line-height: 1.15;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.pgapcount {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 1px 1px 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, #ff3b30 13%, var(--card));
+    color: #d70015;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.pgapcount-del {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    color: #d70015;
+    opacity: 0.65;
+    width: 15px;
+    height: 15px;
+    padding: 0;
+    border-radius: 50%;
+    font: inherit;
+    font-size: 11px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+/* 系统之间 / 开头结尾的过渡位置 */
+
+.psysgap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+}
+
+.psysgapline {
+    flex: 1 1 auto;
+    height: 1px;
+    background: var(--sep);
+}
+
+.psysgapact {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.psysgap + .psystem {
+    padding-top: 0;
+    border-top: 0;
 }
 
 .pmlabel {
@@ -637,10 +723,25 @@
     font-weight: 600;
 }
 
+.pgapstat .pstatname {
+    padding-left: 18px !important;
+    color: var(--muted);
+    font-style: italic;
+    white-space: normal;
+    line-height: 1.25;
+}
+
+.pgapstat .pgapdash {
+    color: var(--faint);
+}
+
 @media (prefers-color-scheme: dark) {
     .perrbtn,
     .perrpill,
-    .perrpill-del {
+    .perrpill-del,
+    .pgapmiss,
+    .pgapcount,
+    .pgapcount-del {
         color: #ff8a80;
     }
 

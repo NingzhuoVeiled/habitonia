@@ -129,6 +129,11 @@ test('parsePiano：只收机器行，字段全部读回', () => {
             systemName: '系统 1',
             measureId: 'm1',
             measureLabel: '1',
+            gap: '',
+            afterId: '',
+            afterName: '',
+            beforeId: '',
+            beforeName: '',
             line: undefined,
             raw: undefined,
             name: undefined,
@@ -138,6 +143,91 @@ test('parsePiano：只收机器行，字段全部读回', () => {
     assert.equal(parsed.entries[1].measureId, '');
     assert.equal(parsed.entries[1].bpm, 80);
     assert.equal(parsed.entries[1].kind, 'bpm');
+});
+
+test('lineFromPianoEntry：过渡位置错误行（小节之间 / 系统之间 / 开头结尾）', () => {
+    assert.equal(
+        lineFromPianoEntry({
+            ...measureEntry({ id: 'e3', kind: 'error' }),
+            gap: 'measure',
+            afterId: 'm1',
+            afterName: '1',
+            beforeId: 'm2',
+            beforeName: '2',
+        }),
+        '- [x] Error [id:: e3] [date:: 2026-12-18] [err:: 1] [pid:: p1] [piece:: 曲名] [sid:: s1] [system:: 系统 1] [gap:: measure] [after:: m1] [aftername:: 1] [before:: m2] [beforename:: 2]',
+    );
+    assert.equal(
+        lineFromPianoEntry({
+            ...systemEntry({ id: 'e4', kind: 'error' }),
+            gap: 'system',
+            afterId: 's1',
+            afterName: '系统 1',
+            beforeId: 's2',
+            beforeName: '系统 2',
+        }),
+        '- [x] Error [id:: e4] [date:: 2026-12-18] [err:: 1] [pid:: p1] [piece:: 曲名] [gap:: system] [after:: s1] [aftername:: 系统 1] [before:: s2] [beforename:: 系统 2]',
+    );
+    assert.equal(
+        lineFromPianoEntry({
+            ...systemEntry({ id: 'e5', kind: 'error' }),
+            gap: 'system',
+            afterId: '',
+            beforeId: 's1',
+            beforeName: '系统 1',
+        }),
+        '- [x] Error [id:: e5] [date:: 2026-12-18] [err:: 1] [pid:: p1] [piece:: 曲名] [gap:: system] [before:: s1] [beforename:: 系统 1]',
+    );
+    // 小节之间缺 after / before 非法；系统之间两端都空非法
+    assert.equal(
+        lineFromPianoEntry({
+            ...measureEntry({ id: 'x', kind: 'error' }),
+            gap: 'measure',
+            afterId: 'm1',
+            beforeId: '',
+        }),
+        null,
+    );
+    assert.equal(
+        lineFromPianoEntry({
+            ...systemEntry({ id: 'x', kind: 'error' }),
+            gap: 'system',
+        }),
+        null,
+    );
+});
+
+test('parsePiano：过渡位置错误行往返', () => {
+    const line = lineFromPianoEntry({
+        ...measureEntry({ id: 'e3', kind: 'error' }),
+        gap: 'measure',
+        afterId: 'm1',
+        afterName: '1',
+        beforeId: 'm2',
+        beforeName: '2',
+    });
+    const [e] = parsePiano(`${line}\n`).entries;
+    assert.equal(e.kind, 'error');
+    assert.equal(e.gap, 'measure');
+    assert.equal(e.systemId, 's1');
+    assert.equal(e.afterId, 'm1');
+    assert.equal(e.afterName, '1');
+    assert.equal(e.beforeId, 'm2');
+    assert.equal(e.beforeName, '2');
+
+    const sysLine = lineFromPianoEntry({
+        ...systemEntry({ id: 'e4', kind: 'error' }),
+        gap: 'system',
+        afterId: 's1',
+        afterName: '系统 1',
+        beforeId: '',
+        beforeName: '',
+    });
+    const [sys] = parsePiano(`${sysLine}\n`).entries;
+    assert.equal(sys.gap, 'system');
+    assert.equal(sys.systemId, '');
+    assert.equal(sys.afterName, '系统 1');
+    assert.equal(sys.beforeId, '');
 });
 
 test('parsePiano：错误标记行也能读回，不计成 BPM', () => {
@@ -200,14 +290,27 @@ test('pianoToday：按系统 / 小节分组，保留录入顺序', () => {
 
 test('pianoStats：显示全部预设项，未练过的为 null / 0 / 空', () => {
     const rows = pianoStats(config(), []);
-    assert.equal(rows.length, 4);
+    assert.equal(rows.length, 8);
     assert.deepEqual(
         rows.map((r) => [r.kind, r.measureLabel]),
         [
+            ['gap', ''],
             ['system', ''],
             ['measure', '1'],
+            ['gap', ''],
             ['measure', '2'],
+            ['gap', ''],
             ['system', ''],
+            ['gap', ''],
+        ],
+    );
+    assert.deepEqual(
+        rows.filter((r) => r.kind === 'gap').map((r) => [r.gapType, r.afterId, r.beforeId]),
+        [
+            ['system', '', 's1'],
+            ['measure', 'm1', 'm2'],
+            ['system', 's1', 's2'],
+            ['system', 's2', ''],
         ],
     );
     for (const r of rows) {
@@ -245,6 +348,91 @@ test('pianoStats：错误次数按项累计，纯错误日期不算 BPM 练习�
 
     assert.equal(sys1.maxBpm, null);
     assert.equal(sys1.errors, 1);
+});
+
+test('pianoStats：小节之间 / 系统之间 / 开头结尾的 miss 分别累计', () => {
+    const gapError = (over) => ({ ...measureEntry({ id: 'g1' }), kind: 'error', ...over });
+    const entries = [
+        gapError({
+            id: 'g1',
+            gap: 'measure',
+            systemId: 's1',
+            afterId: 'm1',
+            afterName: '1',
+            beforeId: 'm2',
+            beforeName: '2',
+        }),
+        gapError({
+            id: 'g2',
+            gap: 'measure',
+            systemId: 's1',
+            afterId: 'm1',
+            afterName: '1',
+            beforeId: 'm2',
+            beforeName: '2',
+        }),
+        gapError({
+            id: 'g3',
+            gap: 'system',
+            systemId: '',
+            afterId: '',
+            afterName: '',
+            beforeId: 's1',
+            beforeName: '系统 1',
+        }),
+        gapError({
+            id: 'g4',
+            gap: 'system',
+            systemId: '',
+            afterId: 's1',
+            afterName: '系统 1',
+            beforeId: 's2',
+            beforeName: '系统 2',
+        }),
+        gapError({
+            id: 'g5',
+            gap: 'system',
+            systemId: '',
+            afterId: 's2',
+            afterName: '系统 2',
+            beforeId: '',
+            beforeName: '',
+        }),
+    ];
+    const rows = pianoStats(config(), entries);
+    const gapOf = (type, afterId, beforeId) =>
+        rows.find(
+            (r) =>
+                r.kind === 'gap' &&
+                r.gapType === type &&
+                r.afterId === afterId &&
+                r.beforeId === beforeId,
+        );
+    assert.equal(gapOf('measure', 'm1', 'm2').errors, 2);
+    assert.equal(gapOf('measure', 'm1', 'm2').maxBpm, null);
+    assert.equal(gapOf('system', '', 's1').errors, 1);
+    assert.equal(gapOf('system', 's1', 's2').errors, 1);
+    assert.equal(gapOf('system', 's2', '').errors, 1);
+    assert.equal(gapOf('system', '', 's1').beforeName, '系统 1');
+    // 普通系统 / 小节错误不受过渡记录影响
+    const sys1 = rows.find((r) => r.kind === 'system' && r.systemId === 's1');
+    const m1 = rows.find((r) => r.measureId === 'm1');
+    assert.equal(sys1.errors, 0);
+    assert.equal(m1.errors, 0);
+});
+
+test('pianoToday：过渡错误也按自己的键分组', () => {
+    const gapErr = {
+        ...measureEntry({ id: 'g1' }),
+        kind: 'error',
+        gap: 'measure',
+        afterId: 'm1',
+        beforeId: 'm2',
+    };
+    const map = pianoToday([gapErr], '2026-12-18');
+    assert.equal(map.size, 1);
+    const [key] = map.keys();
+    assert.match(key, /^gap/);
 });
 
 test('pianoStats：最高 / 最近 / 练习天数 / 最近日期口径', () => {

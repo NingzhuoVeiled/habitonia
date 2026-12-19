@@ -28,6 +28,8 @@ import {
 import {
     addPianoEntry,
     normalizeBpm,
+    pianoEntryKey,
+    pianoGapKey,
     pianoItemKey,
     pianoStats,
     removePianoEntry,
@@ -153,6 +155,87 @@ export function recordPianoError(pieceId, systemId, measureId) {
         measureId: target.measure?.id ?? '',
         measureLabel: target.measure?.label ?? '',
     });
+    if (next === prev) {
+        return { ok: false, error: tr('Could not save error mark') };
+    }
+    commitPianoMonth(month, next);
+    return { ok: true };
+}
+
+/** 在小节之间 / 系统之间（含开头结尾）记一次错误标记 */
+export function recordPianoGapError({
+    pieceId,
+    gapType,
+    systemId = '',
+    afterId = '',
+    beforeId = '',
+}) {
+    const piece = findPiece(state.pianoCfg, pieceId);
+    if (!piece) return { ok: false, error: tr('Item not found') };
+
+    let entry = null;
+    if (gapType === 'measure') {
+        const found = findSystem(state.pianoCfg, systemId);
+        if (!found || found.piece.id !== pieceId) {
+            return { ok: false, error: tr('Item not found') };
+        }
+        const system = found.system;
+        const measures = system.measures ?? [];
+        const afterIndex = measures.findIndex((m) => m.id === afterId);
+        const beforeIndex = measures.findIndex((m) => m.id === beforeId);
+        if (afterIndex < 0 || beforeIndex !== afterIndex + 1) {
+            return { ok: false, error: tr('Item not found') };
+        }
+        entry = {
+            id: newId('e'),
+            date: state.today,
+            kind: 'error',
+            gap: 'measure',
+            pieceId: piece.id,
+            pieceName: piece.name,
+            systemId: system.id,
+            systemName: system.name,
+            afterId: measures[afterIndex].id,
+            afterName: measures[afterIndex].label,
+            beforeId: measures[beforeIndex].id,
+            beforeName: measures[beforeIndex].label,
+        };
+    } else if (gapType === 'system') {
+        const systems = piece.systems ?? [];
+        const afterIndex = afterId
+            ? systems.findIndex((s) => s.id === afterId)
+            : -1;
+        const beforeIndex = beforeId
+            ? systems.findIndex((s) => s.id === beforeId)
+            : -1;
+        let valid = false;
+        if (afterId && beforeId) {
+            valid = afterIndex >= 0 && beforeIndex === afterIndex + 1;
+        } else if (beforeId) {
+            valid = beforeIndex === 0;
+        } else if (afterId) {
+            valid = afterIndex === systems.length - 1;
+        }
+        if (!valid) return { ok: false, error: tr('Item not found') };
+        entry = {
+            id: newId('e'),
+            date: state.today,
+            kind: 'error',
+            gap: 'system',
+            pieceId: piece.id,
+            pieceName: piece.name,
+            afterId: afterId || '',
+            afterName: afterId ? systems[afterIndex].name : '',
+            beforeId: beforeId || '',
+            beforeName: beforeId ? systems[beforeIndex].name : '',
+        };
+    } else {
+        return { ok: false, error: tr('Item not found') };
+    }
+
+    const month = state.today.slice(0, 7);
+    const prev = state.piano[month] ?? '';
+    const next = addPianoEntry(prev, entry);
     if (next === prev) {
         return { ok: false, error: tr('Could not save error mark') };
     }
@@ -473,6 +556,34 @@ function errorButtonHtml(pieceId, systemId, measureId = '') {
     }>${esc(tr('Miss'))}</button>`;
 }
 
+function gapMissButtonHtml(
+    gapType,
+    pieceId,
+    { systemId = '', afterId = '', beforeId = '' } = {},
+) {
+    const systemAttr =
+        gapType === 'measure'
+            ? ` data-piano-system="${esc(systemId)}"`
+            : '';
+    return `<button class="pgapmiss" type="button" data-piano-gap-err="${esc(
+        gapType,
+    )}" data-piano-piece="${esc(pieceId)}"${systemAttr} data-piano-after="${esc(
+        afterId,
+    )}" data-piano-before="${esc(beforeId)}" aria-label="${esc(
+        tr('Miss'),
+    )}">${esc(tr('Miss'))}</button>`;
+}
+
+function gapCountPillHtml(errors = []) {
+    if (!errors.length) return '';
+    const last = errors.at(-1);
+    return `<span class="pgapcount" title="${esc(tr('Miss'))} ${
+        errors.length
+    }">${errors.length}<button class="pgapcount-del" type="button" data-piano-del="${esc(
+        last.id,
+    )}" aria-label="${esc(tr('Delete error mark'))}">×</button></span>`;
+}
+
 function bpmInputHtml(label) {
     return `<div class="pinputrow">
       <span class="pinputlabel">${esc(label)}</span>
@@ -503,31 +614,46 @@ function recordSystemHtml(piece, system, todayMap) {
 
     let activeInput = '';
     const measures = system.measures ?? [];
-    const measuresHtml = measures
-        .map((measure) => {
-            const key = pianoItemKey(piece.id, system.id, measure.id);
-            const bucket = bucketToday(todayMap, key);
-            const active = isPianoTarget(piece.id, system.id, measure.id);
-            if (active) {
-                activeInput = bpmInputHtml(
-                    tr('Measure {label}', { label: measure.label }),
-                );
-            }
-            return `<div class="pmeasurecell${active ? ' on' : ''}" data-piano-pick="1" data-piano-piece="${esc(
-                piece.id,
-            )}" data-piano-system="${esc(system.id)}" data-piano-measure="${esc(
-                measure.id,
-            )}" role="button" tabindex="0">
+    let measuresHtml = '';
+    measures.forEach((measure, index) => {
+        if (index > 0) {
+            const prev = measures[index - 1];
+            const gapBucket = bucketToday(
+                todayMap,
+                pianoGapKey('measure', piece.id, prev.id, measure.id),
+            );
+            measuresHtml += `<div class="pgapcell">${gapCountPillHtml(
+                gapBucket.errors,
+            )}${gapMissButtonHtml('measure', piece.id, {
+                systemId: system.id,
+                afterId: prev.id,
+                beforeId: measure.id,
+            })}</div>`;
+        }
+        const key = pianoItemKey(piece.id, system.id, measure.id);
+        const bucket = bucketToday(todayMap, key);
+        const active = isPianoTarget(piece.id, system.id, measure.id);
+        if (active) {
+            activeInput = bpmInputHtml(
+                tr('Measure {label}', { label: measure.label }),
+            );
+        }
+        measuresHtml += `<div class="pmeasurecell${active ? ' on' : ''}" data-piano-pick="1" data-piano-piece="${esc(
+            piece.id,
+        )}" data-piano-system="${esc(system.id)}" data-piano-measure="${esc(
+            measure.id,
+        )}" role="button" tabindex="0">
               <span class="pmlabel">${esc(measure.label)}</span>
               <span class="pchips">${chipsHtml(bucket.bpm)}</span>
-              <span class="pmeasurefoot">${errorPillHtml(bucket.errors)}${errorButtonHtml(
+              <span class="pmeasurefoot">${errorPillHtml(
+                  bucket.errors,
+              )}${errorButtonHtml(
                   piece.id,
                   system.id,
                   measure.id,
               )}</span>
             </div>`;
-        })
-        .join('');
+    });
 
     if (sysActive) activeInput = bpmInputHtml(system.name);
 
@@ -554,6 +680,23 @@ function recordSystemHtml(piece, system, todayMap) {
       </div>
       ${staff}
       ${activeInput}
+    </div>`;
+}
+
+function systemGapHtml(piece, afterSystem, beforeSystem, todayMap) {
+    const afterId = afterSystem?.id ?? '';
+    const beforeId = beforeSystem?.id ?? '';
+    const bucket = bucketToday(
+        todayMap,
+        pianoGapKey('system', piece.id, afterId, beforeId),
+    );
+    return `<div class="psysgap">
+      <span class="psysgapline"></span>
+      <span class="psysgapact">
+        ${errorPillHtml(bucket.errors)}
+        ${gapMissButtonHtml('system', piece.id, { afterId, beforeId })}
+      </span>
+      <span class="psysgapline"></span>
     </div>`;
 }
 
@@ -634,10 +777,24 @@ function recordViewHtml(piece, todayMap) {
           </div>`;
     }
 
-    return `${head}
-      <div class="pscore">${systems
-          .map((system) => recordSystemHtml(piece, system, todayMap))
-          .join('')}</div>`;
+    const parts = [];
+    if (systems.length) {
+        parts.push(systemGapHtml(piece, null, systems[0], todayMap));
+    }
+    systems.forEach((system, index) => {
+        parts.push(recordSystemHtml(piece, system, todayMap));
+        if (index + 1 < systems.length) {
+            parts.push(
+                systemGapHtml(piece, system, systems[index + 1], todayMap),
+            );
+        }
+    });
+    if (systems.length) {
+        parts.push(
+            systemGapHtml(piece, systems[systems.length - 1], null, todayMap),
+        );
+    }
+    return `${head}<div class="pscore">${parts.join('')}</div>`;
 }
 
 /* ───────────── 渲染：统计视图 ───────────── */
@@ -656,6 +813,29 @@ function statRowHtml(label, cls, stat) {
     </tr>`;
 }
 
+function gapLabel(row) {
+    if (row.gapType === 'measure') {
+        return tr('Measure {a} → {b}', {
+            a: row.afterName,
+            b: row.beforeName,
+        });
+    }
+    if (!row.afterId) return tr('Start → {name}', { name: row.beforeName });
+    if (!row.beforeId) return tr('{name} → End', { name: row.afterName });
+    return tr('{from} → {to}', { from: row.afterName, to: row.beforeName });
+}
+
+function gapStatRowHtml(row) {
+    return `<tr class="pgapstat">
+      <td class="pstatname">${esc(gapLabel(row))}</td>
+      <td class="pgapdash">—</td>
+      <td class="pgapdash">—</td>
+      <td class="pgapdash">—</td>
+      <td class="pgapdash">—</td>
+      <td class="pstaterr has">${row.errors}</td>
+    </tr>`;
+}
+
 function statsViewHtml(piece) {
     const systems = piece.systems ?? [];
     const head = `<div class="pcardhead">
@@ -667,31 +847,21 @@ function statsViewHtml(piece) {
     }
 
     const stats = pianoStats(state.pianoCfg, state.pianoEntries);
-    const byKey = new Map(
-        stats.map((r) => [
-            pianoItemKey(r.pieceId, r.systemId, r.measureId),
-            r,
-        ]),
-    );
     const rows = [];
-    for (const system of systems) {
-        rows.push(
-            statRowHtml(
-                system.name,
-                'psysstat',
-                byKey.get(pianoItemKey(piece.id, system.id, '')),
-            ),
-        );
-        for (const measure of system.measures ?? []) {
+    for (const row of stats) {
+        if (row.pieceId !== piece.id) continue;
+        if (row.kind === 'system') {
+            rows.push(statRowHtml(row.systemName, 'psysstat', row));
+        } else if (row.kind === 'measure') {
             rows.push(
                 statRowHtml(
-                    tr('Measure {label}', { label: measure.label }),
+                    tr('Measure {label}', { label: row.measureLabel }),
                     'pmeasurestat',
-                    byKey.get(
-                        pianoItemKey(piece.id, system.id, measure.id),
-                    ),
+                    row,
                 ),
             );
+        } else if (row.kind === 'gap' && row.errors > 0) {
+            rows.push(gapStatRowHtml(row));
         }
     }
 
@@ -718,11 +888,7 @@ function statsViewHtml(piece) {
 function todayMapOf() {
     const map = new Map();
     for (const entry of state.pianoByDate.get(state.today) ?? []) {
-        const key = pianoItemKey(
-            entry.pieceId,
-            entry.systemId,
-            entry.measureId,
-        );
+        const key = pianoEntryKey(entry);
         let bucket = map.get(key);
         if (!bucket) {
             bucket = { bpm: [], errors: [] };

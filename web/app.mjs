@@ -131,6 +131,7 @@ import {
     savePianoInput,
     cancelPianoInput,
     recordPianoError,
+    recordPianoGapError,
     deletePianoRecord,
     openPianoPieceSheet,
     openPianoSystemSheet,
@@ -1423,6 +1424,18 @@ function bind() {
                         res.undo,
                     );
                 }
+                return;
+            }
+            const gapBtn = ev.target.closest('[data-piano-gap-err]');
+            if (gapBtn) {
+                const res = recordPianoGapError({
+                    pieceId: gapBtn.dataset.pianoPiece,
+                    gapType: gapBtn.dataset.pianoGapErr,
+                    systemId: gapBtn.dataset.pianoSystem || '',
+                    afterId: gapBtn.dataset.pianoAfter || '',
+                    beforeId: gapBtn.dataset.pianoBefore || '',
+                });
+                if (!res.ok) flash(res.error, true);
                 return;
             }
             const errBtn = ev.target.closest('[data-piano-error]');
